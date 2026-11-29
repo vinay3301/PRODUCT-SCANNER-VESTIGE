@@ -2712,6 +2712,7 @@ function updateCheckoutButton(){
 function productSnapshot(item){return {key:item.key,product:{name:String(item.product.name||""),MRP:numericValue(item.product.MRP),DP:numericValue(item.product.DP),pv:numericValue(item.product.pv)}};}
 function getCartDP(item){const dp=numericValue(item?.product?.DP);if(cartMode!=="selling"||saleType!=="record")return dp;return getRecordSaleDP(item.product);}
 function getRecordSaleDP(product){const dp=numericValue(product?.DP),name=String(product?.name||"").trim().toLocaleLowerCase("en");return name==="assure hair shampoo 200ml"?200:Math.ceil(dp/10)*10;}
+function hasStockValueSnapshot(value){return value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value));}
 function stockEntryTotalDP(record){return (record?.items||[]).reduce((sum,item)=>sum+numericValue(item.product?.DP)*Number(item.quantity||0),0);}
 function shiftLaterStockValueSnapshots(records,edited,delta){if(!Number.isFinite(delta)||Math.abs(delta)<0.000001)return;const time=new Date(edited.createdAt).getTime();(records||[]).forEach(r=>{if(r.id===edited.id||new Date(r.createdAt).getTime()<=time)return;["stockValueBefore","stockValueAfter"].forEach(k=>{if(Number.isFinite(Number(r[k])))r[k]=Number((Number(r[k])+delta).toFixed(2));});});}
 function getInventoryTotals(){return Object.values(businessData.inventory).reduce((t,i)=>{const q=Math.max(0,Number(i.quantity)||0);t.mrp+=numericValue(i.product?.MRP)*q;t.dp+=numericValue(i.product?.DP)*q;t.pv+=numericValue(i.product?.pv)*q;return t;},{mrp:0,dp:0,pv:0});}
@@ -2722,7 +2723,7 @@ function renderStockHistory(){
     const qty=items.reduce((sum,i)=>sum+Number(i.quantity||0),0);
     const lines=items.map(i=>escapeHtml(i.product.name)+" × "+i.quantity+" (MRP "+formatMoney(i.product.MRP)+", DP "+formatMoney(i.product.DP)+", PV "+i.product.pv+")").join("<br>");
     const stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN");
-    const stockBefore=Number.isFinite(Number(r.stockValueBefore))?formatCartMoney(r.stockValueBefore):"Not recorded",stockAfter=Number.isFinite(Number(r.stockValueAfter))?formatCartMoney(r.stockValueAfter):"Not recorded";
+    const stockBefore=hasStockValueSnapshot(r.stockValueBefore)?formatCartMoney(r.stockValueBefore):"Not recorded",stockAfter=hasStockValueSnapshot(r.stockValueAfter)?formatCartMoney(r.stockValueAfter):"Not recorded";
     const detailsId="stock-history-details-"+index;
     return '<article class="history-card"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'"><span><strong>'+escapeHtml(r.name||"Stock-in")+'</strong><small>'+escapeHtml(stamp)+' · '+items.length+' product types · '+qty+' total quantity</small><small>DP '+formatCartMoney(r.totalDP)+' · MRP '+formatCartMoney(r.totalMRP)+' · PV '+Number(r.totalPV||0).toLocaleString("en-IN")+'</small><small>Stock Value Before: '+stockBefore+'</small><small>Stock Value After: '+stockAfter+'</small></span><span class="history-chevron" aria-hidden="true">＋</span></button><div class="history-detail" id="'+detailsId+'" hidden>'+lines+'</div><div class="business-actions"><button type="button" class="secondary" data-stock-action="edit" data-stock-id="'+escapeHtml(r.id)+'">Edit Stock-in</button><button type="button" class="secondary history-share-button" data-history-share="stock" data-history-id="'+escapeHtml(r.id)+'">Share this Stock-in PDF</button></div></article>';
   }).join(""):'<div class="business-muted">No stock-in history yet.</div>';
@@ -2735,7 +2736,7 @@ function postStockIn(){
   let record;
   if(editingStockInId){
     record=next.stockIns.find(r=>r.id===editingStockInId);if(!record){showAppAlert("Stock-in entry not found. Reload and try again.");return;}
-    const oldItems=record.items||[],oldDP=Number.isFinite(Number(record.totalDP))?Number(record.totalDP):stockEntryTotalDP(record),before=Number.isFinite(Number(record.stockValueBefore))?Number(record.stockValueBefore):null;
+    const oldItems=record.items||[],oldDP=Number.isFinite(Number(record.totalDP))?Number(record.totalDP):stockEntryTotalDP(record),before=hasStockValueSnapshot(record.stockValueBefore)?Number(record.stockValueBefore):null;
     const keys=new Set([...oldItems.map(i=>i.key),...snapshot.map(i=>i.key)]);
     for(const key of keys){const old=oldItems.find(i=>i.key===key),fresh=snapshot.find(i=>i.key===key),delta=(Number(fresh?.quantity)||0)-(Number(old?.quantity)||0),current=Number(next.inventory[key]?.quantity)||0,quantity=current+delta;if(quantity<0){showAppAlert("Cannot update this entry because stock would become negative for "+(fresh?.product.name||old?.product.name||"a product")+".");return;}if(old||fresh||next.inventory[key])next.inventory[key]={product:fresh?.product||old?.product||next.inventory[key]?.product,quantity,updatedAt:now};}
     Object.assign(record,{name:cartName.trim()||"Stock-in",items:snapshot,totalDP,totalMRP,totalPV,updatedAt:now,stockValueBefore:before,stockValueAfter:before===null?null:Number((before+totalDP).toFixed(2))});
@@ -3228,7 +3229,7 @@ async function shareHistoryPdf(type,id=null,range=null){
       const rows=items.map(item=>[item.product?.name||"Unknown product",Number(item.quantity||0),historyPdfMoney(Number(item.product?.MRP||0)*Number(item.quantity||0)),historyPdfMoney(Number(item.product?.DP||0)*Number(item.quantity||0)),Number((Number(item.product?.pv||0)*Number(item.quantity||0)).toFixed(2)).toLocaleString("en-IN")]);
       y=pdfDrawTable(doc,[{label:"PRODUCT NAME"},{label:"QTY",align:"right"},{label:"MRP VALUE",align:"right"},{label:"DP VALUE",align:"right"},{label:"PV",align:"right"}],rows,y,{type:pdfType,title,subtitle,widths:[50,13,20,22,15]});
       y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL QUANTITY",value:items.reduce((sum,item)=>sum+Number(item.quantity||0),0)},{label:"TOTAL DP",value:historyPdfMoney(r.totalDP)},{label:"TOTAL PV",value:Number(r.totalPV||0).toLocaleString("en-IN")}],y,pdfType);
-      doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(38,51,43);doc.text("STOCK VALUE BEFORE: "+(Number.isFinite(Number(r.stockValueBefore))?historyPdfMoney(r.stockValueBefore):"Not recorded"),10,y);doc.text("STOCK VALUE AFTER: "+(Number.isFinite(Number(r.stockValueAfter))?historyPdfMoney(r.stockValueAfter):"Not recorded"),10,y+5);y+=10;
+      doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(38,51,43);doc.text("STOCK VALUE BEFORE: "+(hasStockValueSnapshot(r.stockValueBefore)?historyPdfMoney(r.stockValueBefore):"Not recorded"),10,y);doc.text("STOCK VALUE AFTER: "+(hasStockValueSnapshot(r.stockValueAfter)?historyPdfMoney(r.stockValueAfter):"Not recorded"),10,y+5);y+=10;
     }
     y=pdfEnsureSpace(doc,y,7,title,subtitle,pdfType);doc.setDrawColor(205,218,209);doc.line(14,y,pw-14,y);y+=8;
   });
