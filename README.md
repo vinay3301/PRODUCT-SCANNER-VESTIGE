@@ -28,7 +28,7 @@ A mobile-friendly, browser-based Vestige product and dealer sales manager. The a
 The application has two connected purposes:
 
 1. **Identify products:** Read a Vestige product name from its packaging with a phone camera, match the OCR text against the product catalogue, and show the product's MRP, DP, and PV.
-2. **Manage dealer activity:** Maintain stock, record stock-in transactions, prepare sale carts, check out actual sales, record sales without changing stock, and review transaction history.
+2. **Manage dealer activity:** Maintain stock, record stock-in transactions, prepare sale carts, check out Actual sales, record Record sales using rounded DP without changing stock, and review transaction history.
 
 The interface is designed for mobile browsers and also works on desktop browsers. No separate Android installation is required.
 
@@ -137,7 +137,7 @@ The camera OCR matching engine displays up to five candidates. A sufficiently hi
 
 | Button | What it does |
 |---|---|
-| **Stock** | Switches to the stock-in workflow. Shows Current Stock and the Stock-in Cart. Stock List and Stock-in History are initially hidden and can be opened independently with their respective controls. The transaction button becomes **SAVE STOCK-IN**. |
+| **Stock** | Switches to the stock-in workflow. Shows Current Stock and the Stock-in Cart. Stock List and Stock-in History are initially hidden and can be opened independently with their respective controls. The transaction button becomes **SAVE STOCK-IN** (or **UPDATE STOCK-IN** while editing a saved entry). |
 | **Selling** | Switches to the selling workflow and changes the cart to Sale Cart. The manual search, scanner, and product details remain visible; Sale History starts hidden and is opened from the button at the bottom of the Sale Cart. The transaction button becomes **CHECK OUT SALE**. |
 
 The application opens in **Selling** mode when there is no unfinished cart. If an unfinished cart exists, its saved purpose (Stock or Selling) is restored instead. The active cart is stored locally; switching modes does not silently clear the cart or change its purpose.
@@ -148,13 +148,13 @@ The Current Stock panel is visible in Stock mode.
 
 | Button | What it does |
 |---|---|
-| **View stock list** | Opens or closes the current inventory list. Only products with a positive on-hand quantity are displayed, in alphabetical order. Each row shows DP, PV, and current quantity. Stock List rows are informational; they do not provide direct plus/minus quantity editing. |
-| **Stock-in history** | Opens or closes the list of saved stock-in transactions. Select a history summary to expand or collapse its product details. |
+| **View stock list** | Opens or closes the current inventory list. Only products with a positive on-hand quantity are displayed, in alphabetical order. Each row shows DP, PV, and current quantity. A maximum of 10 product rows are visible at a time; longer lists scroll internally and allow page scrolling to continue at the list boundaries. Stock List rows are informational; they do not provide direct plus/minus quantity editing. |
+| **Stock-in history** | Opens or closes the list of saved stock-in transactions. Select a history summary to expand or collapse its product details. Each entry shows Stock Value Before and Stock Value After (total inventory DP value) and has an Edit Stock-in action. |
 | **Share Stock** | Creates a PDF of the current positive-quantity stock list, including product name, quantity, DP, and PV. On supported devices it opens the device share sheet; otherwise it downloads the PDF for sharing. |
 | **Share Stock-In History** | Opens a date-range selector and creates a PDF containing matching stock-in history records. Individual records can also be shared from their history cards. |
 | **Clear Stock** | After a custom in-app confirmation, sets all current stock quantities to zero. It keeps product entries and stock-in/sale history; it does not delete the product catalogue. This action cannot be undone unless a backup is available. |
 | **＋ Add to Cart** (on the product card) | Adds one unit of the selected catalogue product to the Stock-in Cart. |
-| **SAVE STOCK-IN** | Saves all positive quantities in the Stock-in Cart as a stock-in transaction, increases the corresponding inventory quantities, adds a record to Stock-in History, and clears the completed cart. |
+| **SAVE STOCK-IN** | Saves all positive quantities in the Stock-in Cart as a stock-in transaction, increases the corresponding inventory quantities, records the total DP value of inventory immediately before and after the entry, adds a record to Stock-in History, and clears the completed cart. |
 
 The Stock-in Cart name field is optional. It can be used for a supplier name, invoice/reference, or a short note. If left blank, the transaction is labelled **Stock-in**.
 
@@ -164,8 +164,8 @@ Selling mode provides the customer sale workflow.
 
 | Button / control | What it does |
 |---|---|
-| **Actual** | Selects an Actual Sale. On successful checkout, the sold units—including units marked free—are deducted from stock. The application checks stock availability before allowing checkout. |
-| **Record** | Selects a Record Sale. It records the sale details and amount without changing current stock. |
+| **Actual** | Selects an Actual Sale. This workflow remains unchanged: original catalogue DP is used, and on successful checkout sold units—including units marked free—are deducted from stock. The application checks stock availability before allowing checkout. |
+| **Record** | Selects a Record Sale. It records the sale without changing current stock. Each product DP is rounded upward to the next multiple of ₹10 for the Record Sale cart and recorded sale total. Assure Hair Shampoo 200ML is fixed at ₹200 in Record mode. |
 | **Record Sale date and time** | Appears when Record is selected. Sets the date and time stored with that Record Sale. |
 | **Select product from available stock** | Dropdown containing products with a positive stock quantity. It is an alternative to scanning a product. |
 | **ADD** | Adds one unit of the selected dropdown product to the Sale Cart. The dropdown is cleared after adding. |
@@ -205,7 +205,7 @@ Stock-in History is in Stock mode; Sale History is in Selling mode. Both history
 | Control | What it does |
 |---|---|
 | **History summary (＋ / −)** | Tap a stock-in or sale summary to expand its product details. Tap it again to collapse those details. Each record expands independently. |
-| **Share this Stock-in PDF / Share this Sale PDF** | Creates a PDF for that individual history record. |
+| **Share this Stock-in PDF / Share this Sale PDF** | Creates a PDF for that individual history record. PDFs use a compact A5 portrait layout designed for phone viewing. Record Sale PDFs display and calculate using original catalogue DP, not rounded Record-mode DP. Stock-in PDFs include the saved Stock Value Before and Stock Value After amounts. |
 | **Share Stock-In History / Share Sale History PDF** | Opens a date-range selector. Choose inclusive From and To dates to create a PDF containing all matching records in that range. |
 | **UNPAID SALES** | When unpaid records exist, the filter button can show only unpaid sales; tap it again to show all sales. |
 | **Edit / Return** | Available on eligible recent sale records (within seven days of their original creation). Loads the saved sale into the Sale Cart so it can be corrected and saved again. When editing an Actual Sale, the stock adjustment is recalculated against the original transaction. |
@@ -272,7 +272,7 @@ When **Record** is selected:
 To keep the page compact on phones:
 
 - Manual catalogue search shows up to **five matching products** in its visible area.
-- The Stock List shows up to **five products** in its visible area; only positive stock quantities are listed.
+- The Stock List shows up to **10 products** in its visible area; only positive stock quantities are listed.
 - Stock-in History and Sale History each show up to **five transaction summaries** in their visible areas.
 - Additional items remain accessible by scrolling within each list. When a list reaches its top or bottom, continued scrolling can move the surrounding page rather than trapping the gesture.
 - History summaries start collapsed. Product details appear only when an individual record is expanded.
@@ -290,7 +290,7 @@ Warnings, notices, and confirmation prompts are displayed in the application's o
 
 All generated PDF reports use a descriptive **Vestige** filename that identifies the document type and reporting date. Date-range history exports include both selected dates; individual history records include their transaction date and time.
 
-PDFs share a consistent, colourful, cart-inspired layout with a branded header, readable product tables, alternating row backgrounds, highlighted totals, and page numbers. Current Stock, Stock-in History, and Sale History use layouts appropriate to their data. Sale reports also display payment status and sale type. PDF sharing continues to use the device share sheet when supported, with a download fallback.
+PDFs share a consistent, colourful, cart-inspired layout with a branded header, readable product tables, alternating row backgrounds, highlighted totals, and page numbers. Current Stock, Stock-in History, and Sale History use layouts appropriate to their data. Sale reports also display payment status and sale type. PDF reports use a compact A5 portrait page size for mobile viewing and continue to use the device share sheet when supported, with a download fallback.
 
 Examples:
 - `Vestige_Current_Stock_YYYY-MM-DD.pdf`
