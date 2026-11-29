@@ -45,7 +45,7 @@ function createHarness() {
     document: fakeDocument,
     businessData: { schemaVersion: 1, inventory: {}, stockIns: [], sales: [] },
     cart: [], cartName: "", modeCarts: { stocking: { cart: [], cartName: "" }, selling: { cart: [], cartName: "" } }, savedCarts: [], currentMode: "stocking",
-    editingSaleId: null, transactionBusy: false, saleType: "actual", cartMode: "stocking",
+    editingSaleId: null, editingStockInId: null, transactionBusy: false, saleType: "actual", cartMode: "stocking",
     BUSINESS_STORAGE_KEY: "test-business", CART_STORAGE_KEY: "test-cart", SAVED_CARTS_STORAGE_KEY: "test-saved",
     $, localStorage: {
       setItem: (k, v) => { if (failStorageWrites) throw new Error("QuotaExceededError"); storage.set(k, v); },
@@ -190,7 +190,54 @@ test("Record Sale stores a manually selected date and does not deduct stock", ()
   assert.equal(x.context.getStockQuantity(k1), 5);
   assert.equal(sale.saleType, "record");
   assert.equal(new Date(sale.saleDate).toISOString(), new Date("2026-11-20T14:35").toISOString());
-  assert.equal(sale.total, 146);
+  assert.equal(sale.total, 160);
+  assert.equal(sale.items[0].product.DP, 73, "Original catalogue DP must remain unchanged");
+});
+
+test("Record Sale rounds DP upward while preserving original catalogue DP", () => {
+  const x = createHarness();
+  seedStock(x, k1, assure, 5);
+  x.context.currentMode = "selling";
+  x.context.cartMode = "selling";
+  x.context.saleType = "record";
+  const rounded = x.context.getRecordSaleDP(assure);
+  assert.equal(rounded, 80);
+  assert.equal(x.context.getRecordSaleDP(product("Assure Hair Shampoo 200ML", 250, 166, 3)), 200);
+  x.context.cart = [{ key: k1, product: assure, quantity: 3, freeQuantity: 1 }];
+  x.$("saleDateInput").value = "2026-11-20T14:35";
+  x.context.postSale();
+  assert.equal(x.context.businessData.sales[0].total, 160);
+  assert.equal(x.context.businessData.sales[0].items[0].product.DP, 73);
+});
+
+test("New stock-in stores total inventory DP value before and after the entry", () => {
+  const x = createHarness();
+  seedStock(x, k1, assure, 2);
+  x.context.cart = [{ key: k1, product: assure, quantity: 3, freeQuantity: 0 }];
+  x.context.postStockIn();
+  const record = x.context.businessData.stockIns[0];
+  assert.equal(record.stockValueBefore, 146);
+  assert.equal(record.stockValueAfter, 365);
+});
+
+test("Editing stock-in adjusts inventory and later saved stock-value snapshots", () => {
+  const x = createHarness();
+  seedStock(x, k1, assure, 6);
+  const original = { id: "older", name: "Older", createdAt: "2026-11-01T10:00:00.000Z",
+    items: [{ key: k1, product: assure, quantity: 3 }], totalDP: 219, totalMRP: 309, totalPV: 5.97,
+    stockValueBefore: 146, stockValueAfter: 365 };
+  const later = { id: "later", name: "Later", createdAt: "2026-11-02T10:00:00.000Z",
+    items: [{ key: k1, product: assure, quantity: 1 }], totalDP: 73, totalMRP: 103, totalPV: 1.99,
+    stockValueBefore: 365, stockValueAfter: 438 };
+  x.context.businessData.stockIns = [later, original];
+  x.context.editingStockInId = "older";
+  x.context.cart = [{ key: k1, product: assure, quantity: 4, freeQuantity: 0 }];
+  x.context.postStockIn();
+  assert.equal(x.context.getStockQuantity(k1), 7);
+  assert.equal(x.context.businessData.stockIns.find(r => r.id === "older").stockValueAfter, 438);
+  assert.equal(x.context.businessData.stockIns.find(r => r.id === "later").stockValueBefore, 438);
+  assert.equal(x.context.businessData.stockIns.find(r => r.id === "later").stockValueAfter, 511);
+  assert.equal(x.context.editingStockInId, null);
 });
 
 test("Overselling is rejected for Actual Sale without changing stock or history", () => {
@@ -392,17 +439,17 @@ test("Every static event-listener target is present in the HTML or generated UI 
   assert.doesNotMatch(html, /\$\(["']savedList["']\)\.addEventListener/);
 });
 
-test("Stock List retains five-entry viewport while histories use five-entry scroll chaining", () => {
-  assert.match(html, /limitListToFive\(el\)/);
+test("Stock List shows ten products while histories retain five-entry scroll chaining", () => {
+  assert.match(html, /limitListToTen\(el\)/);
   assert.match(html, /limitListTo\(el,5,"auto"\)/);
   assert.match(html, /function limitListTo\(el,visibleCount,overscrollBehavior="auto"\)/);
   const x = createHarness();
-  const children = Array.from({ length: 7 }, (_, i) => ({
+  const children = Array.from({ length: 12 }, (_, i) => ({
     getBoundingClientRect: () => ({ top: i * 58, bottom: i * 58 + 50 })
   }));
   const list = { children, style: {}, scrollTop: 116 };
-  x.context.limitListToFive(list);
-  assert.equal(list.style.maxHeight, "282px");
+  x.context.limitListToTen(list);
+  assert.equal(list.style.maxHeight, "572px");
   assert.equal(list.style.overflowY, "auto");
   assert.equal(list.style.overscrollBehavior, "auto");
   assert.equal(list.style.scrollbarGutter, "stable");
@@ -796,7 +843,7 @@ test("Sale and Stock-in histories expose individual and date-range PDF sharing",
   assert.match(html, /historyLocalDate\(d\)>=range\.from&&historyLocalDate\(d\)<=range\.to/);
 });
 
-test("All PDF exports use descriptive Vestige filenames and cart-inspired branded layouts", () => {
+test("All PDF exports use descriptive Vestige filenames, mobile portrait layout and cart-inspired branded layouts", () => {
   assert.match(html, /function pdfStartPage\(/);
   assert.match(html, /function pdfDrawSummaryCards\(/);
   assert.match(html, /function pdfDrawTable\(/);
@@ -812,6 +859,8 @@ test("All PDF exports use descriptive Vestige filenames and cart-inspired brande
   assert.match(html, /STOCK DP VALUE/);
   assert.match(html, /doc\.roundedRect/);
   assert.match(html, /doc\.output\("blob"\)/);
+  assert.equal([...html.matchAll(/new window\.jspdf\.jsPDF\(\{unit:"mm",format:"a5",orientation:"portrait"\}\)/g)].length, 2);
+  assert.match(html, /originalSaleAmount=items\.reduce/);
 });
 test("All warning and confirmation prompts use the app's themed dialog, not browser dialogs", () => {
   assert.doesNotMatch(html, /\b(?:alert|confirm|prompt)\s*\(/);
