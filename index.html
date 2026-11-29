@@ -2665,7 +2665,7 @@ $("cartList").addEventListener("change",event=>{
 // ==========================================
 // DEALER STOCK, SALES AND BACKUP
 // ==========================================
-function emptyBusinessData(){return {schemaVersion:1,inventory:{},stockIns:[],sales:[]};}
+function emptyBusinessData(){return {schemaVersion:1,inventory:{},stockIns:[],stockClears:[],sales:[]};}
 function showAppDialog(message,{confirm=false,title}={}){
   let dialog=$("appDialog");
   if(!dialog){dialog=document.createElement("div");dialog.id="appDialog";dialog.className="app-dialog";dialog.hidden=true;dialog.innerHTML='<div class="app-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle" aria-describedby="appDialogMessage"><h3 id="appDialogTitle"></h3><p id="appDialogMessage"></p><div class="app-dialog-actions"><button type="button" class="app-dialog-cancel" id="appDialogCancel">Cancel</button><button type="button" class="app-dialog-confirm" id="appDialogOk">OK</button></div></div>';document.body.appendChild(dialog);}
@@ -2714,7 +2714,8 @@ function getCartDP(item){const dp=numericValue(item?.product?.DP);if(cartMode!==
 function getRecordSaleDP(product){const dp=numericValue(product?.DP),name=String(product?.name||"").trim().toLocaleLowerCase("en");return name==="assure hair shampoo 200ml"?200:Math.ceil(dp/10)*10;}
 function hasStockValueSnapshot(value){return value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value));}
 function stockEntryTotalDP(record){return (record?.items||[]).reduce((sum,item)=>sum+numericValue(item.product?.DP)*Number(item.quantity||0),0);}
-function shiftLaterStockValueSnapshots(records,edited,delta){if(!Number.isFinite(delta)||Math.abs(delta)<0.000001)return;const time=new Date(edited.createdAt).getTime();(records||[]).forEach(r=>{if(r.id===edited.id||new Date(r.createdAt).getTime()<=time)return;["stockValueBefore","stockValueAfter"].forEach(k=>{if(hasStockValueSnapshot(r[k]))r[k]=Number((Number(r[k])+delta).toFixed(2));});});}
+function firstStockClearAfter(record,clears=[]){const time=new Date(record.createdAt).getTime();return (clears||[]).map(c=>new Date(c.createdAt).getTime()).filter(t=>Number.isFinite(t)&&t>time).sort((a,b)=>a-b)[0]??Infinity;}
+function shiftLaterStockValueSnapshots(records,edited,delta,stopAt=Infinity){if(!Number.isFinite(delta)||Math.abs(delta)<0.000001)return;const time=new Date(edited.createdAt).getTime();(records||[]).forEach(r=>{const t=new Date(r.createdAt).getTime();if(r.id===edited.id||t<=time||t>=stopAt)return;["stockValueBefore","stockValueAfter"].forEach(k=>{if(hasStockValueSnapshot(r[k]))r[k]=Number((Number(r[k])+delta).toFixed(2));});});}
 function getInventoryTotals(){return Object.values(businessData.inventory).reduce((t,i)=>{const q=Math.max(0,Number(i.quantity)||0);t.mrp+=numericValue(i.product?.MRP)*q;t.dp+=numericValue(i.product?.DP)*q;t.pv+=numericValue(i.product?.pv)*q;return t;},{mrp:0,dp:0,pv:0});}
 function renderStockHistory(){
   const el=$("stockHistoryList"),records=[...(businessData.stockIns||[])].sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime());
@@ -2737,10 +2738,11 @@ function postStockIn(){
   if(editingStockInId){
     record=next.stockIns.find(r=>r.id===editingStockInId);if(!record){showAppAlert("Stock-in entry not found. Reload and try again.");return;}
     const oldItems=record.items||[],oldDP=Number.isFinite(Number(record.totalDP))?Number(record.totalDP):stockEntryTotalDP(record),before=hasStockValueSnapshot(record.stockValueBefore)?Number(record.stockValueBefore):null;
+    const firstClear=firstStockClearAfter(record,next.stockClears),clearResetsCurrentInventory=Number.isFinite(firstClear);
     const keys=new Set([...oldItems.map(i=>i.key),...snapshot.map(i=>i.key)]);
-    for(const key of keys){const old=oldItems.find(i=>i.key===key),fresh=snapshot.find(i=>i.key===key),delta=(Number(fresh?.quantity)||0)-(Number(old?.quantity)||0),current=Number(next.inventory[key]?.quantity)||0,quantity=current+delta;if(quantity<0){showAppAlert("Cannot update this entry because stock would become negative for "+(fresh?.product.name||old?.product.name||"a product")+".");return;}if(old||fresh||next.inventory[key])next.inventory[key]={product:fresh?.product||old?.product||next.inventory[key]?.product,quantity,updatedAt:now};}
+    if(!clearResetsCurrentInventory){for(const key of keys){const old=oldItems.find(i=>i.key===key),fresh=snapshot.find(i=>i.key===key),delta=(Number(fresh?.quantity)||0)-(Number(old?.quantity)||0),current=Number(next.inventory[key]?.quantity)||0,quantity=current+delta;if(quantity<0){showAppAlert("Cannot update this entry because stock would become negative for "+(fresh?.product.name||old?.product.name||"a product")+".");return;}if(old||fresh||next.inventory[key])next.inventory[key]={product:fresh?.product||old?.product||next.inventory[key]?.product,quantity,updatedAt:now};}}
     Object.assign(record,{name:cartName.trim()||"Stock-in",items:snapshot,totalDP,totalMRP,totalPV,updatedAt:now,stockValueBefore:before,stockValueAfter:before===null?null:Number((before+totalDP).toFixed(2))});
-    shiftLaterStockValueSnapshots(next.stockIns,record,Number((totalDP-oldDP).toFixed(2)));
+    shiftLaterStockValueSnapshots(next.stockIns,record,Number((totalDP-oldDP).toFixed(2)),firstClear);
   }else{
     const before=Number(getInventoryTotals().dp.toFixed(2));
     snapshot.forEach(i=>{const old=next.inventory[i.key];next.inventory[i.key]={product:i.product,quantity:(Number(old?.quantity)||0)+i.quantity,updatedAt:now};});
@@ -2836,11 +2838,12 @@ function formatLocalDateTimeInput(value){
 }
 function normalizeBusinessData(data){
   const copy=JSON.parse(JSON.stringify(data));
+  copy.stockClears=Array.isArray(copy.stockClears)?copy.stockClears:[];
   copy.sales=(copy.sales||[]).map(s=>{const n={...s,saleType:s.saleType==="record"?"record":"actual",saleDate:s.saleDate||s.createdAt,paymentStatus:["paid","unpaid"].includes(s.paymentStatus)?s.paymentStatus:"unknown"};delete n.payments;delete n.refunds;return n;});
   return copy;
 }
 function validBusinessData(d){
-  if(!d||d.schemaVersion!==1||!d.inventory||typeof d.inventory!=="object"||Array.isArray(d.inventory)||!Array.isArray(d.stockIns)||!Array.isArray(d.sales))return false;
+  if(!d||d.schemaVersion!==1||!d.inventory||typeof d.inventory!=="object"||Array.isArray(d.inventory)||!Array.isArray(d.stockIns)||!Array.isArray(d.sales)||(d.stockClears!==undefined&&!Array.isArray(d.stockClears)))return false;
   const vp=p=>p&&typeof p.name==="string"&&Number.isFinite(Number(p.MRP))&&Number.isFinite(Number(p.DP))&&Number.isFinite(Number(p.pv));
   const vl=i=>i&&typeof i.key==="string"&&vp(i.product),vq=q=>Number.isFinite(Number(q))&&Number(q)>=0;
   if(!Object.values(d.inventory).every(i=>i&&vp(i.product)&&vq(i.quantity)))return false;
@@ -2921,6 +2924,7 @@ async function clearAllStock(){
   if(!await showAppConfirm("Clear all stock quantities? Product names and sale/stock-in history will be kept. This cannot be undone unless you have a backup."))return;
   const next=JSON.parse(JSON.stringify(businessData)),now=new Date().toISOString();
   Object.values(next.inventory).forEach(row=>{row.quantity=0;row.updatedAt=now;});
+  next.stockClears=Array.isArray(next.stockClears)?next.stockClears:[];next.stockClears.push({createdAt:now});
   if(saveBusinessData(next)){renderInventory();renderCart();renderStockHistory();setStatus("All stock quantities cleared. Product catalogue and history were kept.");}
 }
 function pdfDateStamp(value=new Date()){
