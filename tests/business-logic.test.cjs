@@ -240,6 +240,24 @@ test("Editing stock-in adjusts inventory and later saved stock-value snapshots",
   assert.equal(x.context.editingStockInId, null);
 });
 
+test("Editing a stock-in from before Clear Stock does not recreate cleared inventory", () => {
+  const x = createHarness();
+  seedStock(x, k1, assure, 2);
+  x.context.businessData.stockIns = [
+    { id: "later", createdAt: "2026-11-04T10:00:00.000Z", items: [{ key: k1, product: assure, quantity: 1 }],
+      totalDP: 73, totalMRP: 103, totalPV: 1.99, stockValueBefore: 73, stockValueAfter: 146 },
+    { id: "older", createdAt: "2026-11-01T10:00:00.000Z", items: [{ key: k1, product: assure, quantity: 3 }],
+      totalDP: 219, totalMRP: 309, totalPV: 5.97, stockValueBefore: 146, stockValueAfter: 365 }
+  ];
+  x.context.businessData.stockClears = [{ createdAt: "2026-11-03T10:00:00.000Z" }];
+  x.context.editingStockInId = "older";
+  x.context.cart = [{ key: k1, product: assure, quantity: 4, freeQuantity: 0 }];
+  x.context.postStockIn();
+  assert.equal(x.context.getStockQuantity(k1), 2, "A later Clear Stock must remain authoritative");
+  assert.equal(x.context.businessData.stockIns.find(r => r.id === "later").stockValueBefore, 73);
+  assert.equal(x.context.businessData.stockIns.find(r => r.id === "later").stockValueAfter, 146);
+});
+
 test("Overselling is rejected for Actual Sale without changing stock or history", () => {
   const x = createHarness();
   seedStock(x, k1, assure, 2);
