@@ -2714,7 +2714,7 @@ function getCartDP(item){const dp=numericValue(item?.product?.DP);if(cartMode!==
 function getRecordSaleDP(product){const dp=numericValue(product?.DP),name=String(product?.name||"").trim().toLocaleLowerCase("en");return name==="assure hair shampoo 200ml"?200:Math.ceil(dp/10)*10;}
 function hasStockValueSnapshot(value){return value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value));}
 function stockEntryTotalDP(record){return (record?.items||[]).reduce((sum,item)=>sum+numericValue(item.product?.DP)*Number(item.quantity||0),0);}
-function shiftLaterStockValueSnapshots(records,edited,delta){if(!Number.isFinite(delta)||Math.abs(delta)<0.000001)return;const time=new Date(edited.createdAt).getTime();(records||[]).forEach(r=>{if(r.id===edited.id||new Date(r.createdAt).getTime()<=time)return;["stockValueBefore","stockValueAfter"].forEach(k=>{if(Number.isFinite(Number(r[k])))r[k]=Number((Number(r[k])+delta).toFixed(2));});});}
+function shiftLaterStockValueSnapshots(records,edited,delta){if(!Number.isFinite(delta)||Math.abs(delta)<0.000001)return;const time=new Date(edited.createdAt).getTime();(records||[]).forEach(r=>{if(r.id===edited.id||new Date(r.createdAt).getTime()<=time)return;["stockValueBefore","stockValueAfter"].forEach(k=>{if(hasStockValueSnapshot(r[k]))r[k]=Number((Number(r[k])+delta).toFixed(2));});});}
 function getInventoryTotals(){return Object.values(businessData.inventory).reduce((t,i)=>{const q=Math.max(0,Number(i.quantity)||0);t.mrp+=numericValue(i.product?.MRP)*q;t.dp+=numericValue(i.product?.DP)*q;t.pv+=numericValue(i.product?.pv)*q;return t;},{mrp:0,dp:0,pv:0});}
 function renderStockHistory(){
   const el=$("stockHistoryList"),records=[...(businessData.stockIns||[])].sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime());
@@ -3229,6 +3229,7 @@ async function shareHistoryPdf(type,id=null,range=null){
       const rows=items.map(item=>[item.product?.name||"Unknown product",Number(item.quantity||0),historyPdfMoney(Number(item.product?.MRP||0)*Number(item.quantity||0)),historyPdfMoney(Number(item.product?.DP||0)*Number(item.quantity||0)),Number((Number(item.product?.pv||0)*Number(item.quantity||0)).toFixed(2)).toLocaleString("en-IN")]);
       y=pdfDrawTable(doc,[{label:"PRODUCT NAME"},{label:"QTY",align:"right"},{label:"MRP VALUE",align:"right"},{label:"DP VALUE",align:"right"},{label:"PV",align:"right"}],rows,y,{type:pdfType,title,subtitle,widths:[50,13,20,22,15]});
       y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL QUANTITY",value:items.reduce((sum,item)=>sum+Number(item.quantity||0),0)},{label:"TOTAL DP",value:historyPdfMoney(r.totalDP)},{label:"TOTAL PV",value:Number(r.totalPV||0).toLocaleString("en-IN")}],y,pdfType);
+      y=pdfEnsureSpace(doc,y,12,title,subtitle,pdfType);
       doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(38,51,43);doc.text("STOCK VALUE BEFORE: "+(hasStockValueSnapshot(r.stockValueBefore)?historyPdfMoney(r.stockValueBefore):"Not recorded"),10,y);doc.text("STOCK VALUE AFTER: "+(hasStockValueSnapshot(r.stockValueAfter)?historyPdfMoney(r.stockValueAfter):"Not recorded"),10,y+5);y+=10;
     }
     y=pdfEnsureSpace(doc,y,7,title,subtitle,pdfType);doc.setDrawColor(205,218,209);doc.line(14,y,pw-14,y);y+=8;
