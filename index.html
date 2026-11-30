@@ -2858,7 +2858,7 @@ function loadBusinessData(){
 }
 function getSaleStockLimit(key){
   let limit=getStockQuantity(key);
-  if(editingSaleId){const old=businessData.sales.find(s=>s.id===editingSaleId),line=old?.items?.find(i=>i.key===key);if((old?.saleType||"actual")==="actual")limit+=(Number(line?.quantity)||0)+(Number(line?.freeQuantity)||0);}
+  if(editingSaleId){const old=businessData.sales.find(s=>s.id===editingSaleId),line=old?.items?.find(i=>i.key===key);if((old?.saleType||"actual")==="actual"||old?.stockDeducted===true)limit+=(Number(line?.quantity)||0)+(Number(line?.freeQuantity)||0);}
   return limit;
 }
 function addSelectedProductToCart(){
