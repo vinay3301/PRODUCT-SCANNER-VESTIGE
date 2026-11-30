@@ -1045,13 +1045,15 @@ test("Shared PDFs use the pale-green live-cart snapshot with transaction metadat
   assert.match(html, /totalValue=unitDP\*q/);
   assert.match(html, /formatMoney\(totalValue\)/);
   assert.match(html, /columns=isSale\?\{info:448,available:138,quantity:218,total:156\}/);
-  assert.match(html, /h=w\*imageHeight\/1024/);
+  assert.match(html, /maxW=pageW-margin\*2,maxH=pageH-margin\*2/);
   assert.match(html, /Customer: /);
   assert.match(html, /Payment: /);
   assert.match(html, /Cart Summary/);
   assert.match(html, /Paid: /);
   assert.match(html, /Free qty/);
   assert.match(html, /async function pdfAddCartSnapshot\(doc,data\)/);
+  assert.match(html, /const detailY=55\+names\.length\*36\+10/);
+  assert.match(html, /contentBottom\+24/);
   assert.match(html, /PAYMENT STATUS:/);
   assert.match(html, /STOCK REFERENCE:/);
 });
@@ -1064,7 +1066,10 @@ test("All PDF exports use cart snapshot layout and the requested filenames", () 
   assert.match(html, /pdfDateStamp\(date\)/);
   assert.match(html, /_TO_/);
   assert.match(html, /async function pdfAddCartSnapshot/);
-  assert.match(html, /doc\.addImage\(url,"PNG",margin,-offset,w,h\)/);
+  assert.match(html, /for\(let start=0;start<rows\.length;start\+=8\)/);
+  assert.match(html, /pages\.push\(\{top:summaryY,bottom:source\.height\}\)/);
+  assert.match(html, /crop\.getContext\("2d"\)\.drawImage\(source,0,page\.top,width,cropH,0,0,width,cropH\)/);
+  assert.match(html, /doc\.addImage\(pageUrl,"PNG"/);
   assert.match(html, /doc\.output\("blob"\)/);
 });
 test("All warning and confirmation prompts use the app's themed dialog, not browser dialogs", () => {
