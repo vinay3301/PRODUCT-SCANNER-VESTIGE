@@ -839,7 +839,7 @@ test("Sale PDF sharing requires an explicit Actual or Record calculation choice"
   assert.match(html, /type==="sale"&&!calculationMode/);
   assert.match(html, /Please choose ACTUAL MODE or RECORD MODE calculations/);
   assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):item\.product\?\.DP/);
-  assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):numericValue\(item\.product\?\.DP\)/);
+  assert.match(html, /pdfDP:isSale&&saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):item\.product\?\.DP/);
   assert.match(html, /saleCalculationMode\.toUpperCase\(\)/);
   assert.match(html, /RECORD MODE calculations/);
   assert.match(html, /if\(share\.dataset\.historyShare==="sale"\)openHistoryShareDialog\("sale",share\.dataset\.historyId\)/);
@@ -1073,7 +1073,7 @@ test("Sale History typography matches the larger Stock-in History details", () =
 
 test("PDF filename formats retain sale/customer and stock/reference conventions", () => {
   assert.match(html, /function pdfFilenamePart\(value,fallback\)/);
-  assert.match(html, /filename=label\+"_ "\+\(isSale\?"SALE":"STOCK"\)/);
+  assert.ok(html.includes('filename=label+"_"+(isSale?"SALE":"STOCK")+"_"+stamp+".PDF"'));
   assert.match(html, /\(isSale\?"SALE":"STOCK"\)\+"_HISTORY_"\+dateRange\+"\.PDF"/);
   assert.match(html, /PAYMENT STATUS:/);
   assert.match(html, /STOCK REFERENCE:/);
