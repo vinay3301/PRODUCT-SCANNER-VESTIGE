@@ -1033,7 +1033,7 @@ test("Sale and Stock-in histories expose individual and date-range PDF sharing",
 });
 
 test("Shared PDFs use the pale-green live-cart snapshot with transaction metadata", () => {
-  assert.match(html, /function createCartImage\(cartData\)/);
+  assert.match(html, /function createCartImage\(cartData, includeLayout = false\)/);
   assert.match(html, /#eef6ee/);
   assert.match(html, /#c6d9cc/);
   assert.match(html, /Cart Summary/);
@@ -1066,8 +1066,12 @@ test("All PDF exports use cart snapshot layout and the requested filenames", () 
   assert.match(html, /pdfDateStamp\(date\)/);
   assert.match(html, /_TO_/);
   assert.match(html, /async function pdfAddCartSnapshot/);
-  assert.match(html, /for\(let start=0;start<rows\.length;start\+=8\)/);
-  assert.match(html, /pages\.push\(\{top:summaryY,bottom:source\.height\}\)/);
+  assert.match(html, /const cardBounds=\[\]/);
+  assert.match(html, /cardBounds\.push\(\{top:y,bottom:y\+h\}\)/);
+  assert.match(html, /const layout=await createCartImage\(data,true\)/);
+  assert.match(html, /for\(let start=0;start<cardBounds\.length;start\+=8\)/);
+  assert.match(html, /cardBounds\[end-1\]\.bottom\+pad/);
+  assert.match(html, /pages\.push\(\{top:Math\.max\(0,summaryTop-pad\),bottom:source\.height\}\)/);
   assert.match(html, /crop\.getContext\("2d"\)\.drawImage\(source,0,page\.top,width,cropH,0,0,width,cropH\)/);
   assert.match(html, /doc\.addImage\(pageUrl,"PNG"/);
   assert.match(html, /doc\.output\("blob"\)/);
