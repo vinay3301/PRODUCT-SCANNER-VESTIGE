@@ -455,6 +455,22 @@ test("Changing Actual Sale to Record Sale keeps the previously deducted units de
   assert.equal(c.businessData.sales[0].stockDeducted, true);
 });
 
+test("Editing a stock-deducting Record Sale counts its original quantity as available", () => {
+  const x = createHarness();
+  const sale = addSale(x, "record", 1, 0);
+  const c = x.context;
+  assert.equal(c.getStockQuantity(k1), 9);
+  c.editingSaleId = sale.id;
+  c.cartMode = "selling";
+  c.saleType = "record";
+  c.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
+  assert.equal(c.getSaleStockLimit(k1), 10, "the original Record Sale quantity must be added back while editing");
+  assert.deepEqual(JSON.parse(JSON.stringify(c.getSaleStockShortages(c.cart))), []);
+  c.postSale();
+  assert.equal(c.businessData.sales.length, 1);
+  assert.equal(c.getStockQuantity(k1), 9, "saving the unchanged sale must not double-deduct stock");
+});
+
 test("Changing Record Sale to Actual Sale keeps stock deducted without double-deducting", () => {
   const x = createHarness();
   const sale = addSale(x, "record", 2, 0);
