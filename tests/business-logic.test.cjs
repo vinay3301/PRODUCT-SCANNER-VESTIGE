@@ -195,6 +195,18 @@ test("Record Sale stores a manually selected date and deducts paid plus free sto
   assert.equal(sale.items[0].product.DP, 73, "Original catalogue DP must remain unchanged");
 });
 
+test("Record Sale rejects quantities above available stock", () => {
+  const x = createHarness();
+  seedStock(x, k1, assure, 2);
+  x.context.currentMode = "selling";
+  x.context.saleType = "record";
+  x.context.cart = [{ key: k1, product: assure, quantity: 3, freeQuantity: 0 }];
+  x.context.postSale();
+  assert.equal(x.context.businessData.sales.length, 0);
+  assert.equal(x.context.getStockQuantity(k1), 2);
+  assert.match(x.alerts.join(" "), /Insufficient stock/);
+});
+
 test("Record Sale rounds DP upward while preserving original catalogue DP", () => {
   const x = createHarness();
   seedStock(x, k1, assure, 5);
@@ -361,7 +373,7 @@ test("Changing Actual Sale to Record Sale keeps the previously deducted units de
   c.cart = [{ key: k1, product: assure, quantity: 2, freeQuantity: 0 }];
   x.$("saleDateInput").value = "2026-11-20T14:35";
   c.postSale();
-  assert.equal(c.getStockQuantity(k1), 7);
+  assert.equal(c.getStockQuantity(k1), 8);
   assert.equal(c.businessData.sales[0].saleType, "record");
   assert.equal(c.businessData.sales[0].stockDeducted, true);
 });
@@ -370,7 +382,7 @@ test("Changing Record Sale to Actual Sale keeps stock deducted without double-de
   const x = createHarness();
   const sale = addSale(x, "record", 2, 0);
   const c = x.context;
-  assert.equal(c.getStockQuantity(k1), 10);
+  assert.equal(c.getStockQuantity(k1), 8);
   c.editingSaleId = sale.id;
   c.saleType = "actual";
   c.cart = [{ key: k1, product: assure, quantity: 3, freeQuantity: 1 }];
