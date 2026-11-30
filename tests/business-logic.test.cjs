@@ -915,7 +915,7 @@ test("All PDF exports use descriptive Vestige filenames, mobile portrait layout 
   assert.match(html, /doc\.roundedRect/);
   assert.match(html, /doc\.output\("blob"\)/);
   assert.equal([...html.matchAll(/new window\.jspdf\.jsPDF\(\{unit:"mm",format:"a5",orientation:"portrait"\}\)/g)].length, 2);
-  assert.match(html, /originalSaleAmount=items\.reduce/);
+  assert.match(html, /calculatedSaleAmount=items\.reduce/);
 });
 test("All warning and confirmation prompts use the app's themed dialog, not browser dialogs", () => {
   assert.doesNotMatch(html, /\b(?:alert|confirm|prompt)\s*\(/);
