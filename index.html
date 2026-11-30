@@ -2961,13 +2961,13 @@ function pdfEnsureSpace(doc,y,height,title,subtitle,type){
 }
 function pdfDrawSummaryCards(doc,cards,y,type,title="REPORT",subtitle=""){
   y=pdfEnsureSpace(doc,y,32,title,subtitle,type);
-  const pw=doc.internal.pageSize.getWidth(),gap=2,left=10,totalW=pw-20,w=(totalW-gap*(cards.length-1))/cards.length,h=24;
+  const pw=doc.internal.pageSize.getWidth(),gap=2,left=10,totalW=pw-20,w=(totalW-gap*(cards.length-1))/cards.length,h=28;
   const palette=pdfPalette(type),fills=[[232,245,236],[231,242,251],[246,240,255],[255,244,225]];
   cards.forEach((card,i)=>{
     const x=left+i*(w+gap),fill=fills[i%fills.length];
     doc.setFillColor(...fill);doc.roundedRect(x,y,w,h,2.5,2.5,"F");
-    doc.setFont("helvetica","normal");doc.setFontSize(6.8);doc.setTextColor(75,91,81);doc.text(String(card.label).slice(0,18),x+2,y+7);
-    doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(...(i===0?palette.primary:palette.secondary));
+    doc.setFont("helvetica","normal");doc.setFontSize(7.8);doc.setTextColor(75,91,81);doc.text(String(card.label).slice(0,22),x+2,y+8);
+    doc.setFont("helvetica","bold");doc.setFontSize(10.5);doc.setTextColor(...(i===0?palette.primary:palette.secondary));
     const value=doc.splitTextToSize(String(card.value),w-4);doc.text(value.slice(0,2),x+2,y+15);
   });
   return y+h+7;
@@ -2997,6 +2997,36 @@ function pdfDrawTable(doc,columns,rows,y,meta){
     y+=h;
   });
   return y+5;
+}
+function pdfDrawProductCards(doc,items,y,type,title,subtitle){
+  const pw=doc.internal.pageSize.getWidth(),left=10,w=pw-20,c=pdfPalette(type);
+  items.forEach(item=>{
+    const nameLines=doc.splitTextToSize(String(item.name||"Unknown product"),w-9).slice(0,2);
+    const detailLines=doc.splitTextToSize(String(item.details||""),w-9).slice(0,2);
+    const secondaryLines=doc.splitTextToSize(String(item.secondary||""),w-9).slice(0,2);
+    const h=9+nameLines.length*5+detailLines.length*4+secondaryLines.length*4+5;
+    y=pdfEnsureSpace(doc,y,h+3,title,subtitle,type);
+    doc.setFillColor(243,248,244);doc.setDrawColor(185,210,193);doc.setLineWidth(.35);doc.roundedRect(left,y,w,h,3,3,"FD");
+    let cy=y+6;
+    doc.setFont("helvetica","bold");doc.setFontSize(10.5);doc.setTextColor(23,37,28);doc.text(nameLines,left+4,cy);cy+=nameLines.length*5+1;
+    doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(75,91,81);
+    if(detailLines.length){doc.text(detailLines,left+4,cy);cy+=detailLines.length*4;}
+    if(secondaryLines.length){doc.setFont("helvetica","bold");doc.setFontSize(8.2);doc.setTextColor(...c.secondary);doc.text(secondaryLines,left+4,cy);}
+    y+=h+3;
+  });
+  return y+2;
+}
+function pdfDrawInfoPanel(doc,lines,y,type,title,subtitle){
+  const pw=doc.internal.pageSize.getWidth(),left=10,w=pw-20,c=pdfPalette(type);
+  const clean=lines.filter(Boolean).map(String);
+  if(!clean.length)return y;
+  const wrapped=clean.flatMap(line=>doc.splitTextToSize(line,w-10));
+  const h=8+wrapped.length*4.2;
+  y=pdfEnsureSpace(doc,y,h+3,title,subtitle,type);
+  doc.setFillColor(...c.soft);doc.setDrawColor(...c.secondary);doc.roundedRect(left,y,w,h,2.5,2.5,"FD");
+  doc.setFont("helvetica","bold");doc.setFontSize(8.4);doc.setTextColor(...c.primary);
+  doc.text(wrapped,left+4,y+6);
+  return y+h+4;
 }
 function pdfDrawRecordHeading(doc,label,stamp,y,type,title,subtitle){
   const pw=doc.internal.pageSize.getWidth(),c=pdfPalette(type);
@@ -3036,7 +3066,9 @@ async function shareCurrentStockPdf(){
     y,{type:"stock",title,subtitle,widths:[8,48,16,25,23]});
   const pages=doc.getNumberOfPages();
   for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(105,119,109);doc.text("Product Scanner Vestige  •  Current Stock",10,202);doc.text("Page "+p+" of "+pages,pw-10,202,{align:"right"});}
-  const filename="Vestige_Current_Stock_"+stamp+".pdf";
+  y=pdfDrawProductCards(doc,entries.map(([,row])=>({name:row.product?.name||"Unknown product",details:"DP: "+historyPdfMoney(row.product?.DP)+"   PV: "+Number(row.product?.pv||0).toLocaleString("en-IN"),secondary:"Available: "+Number(row.quantity||0)})),y,"stock",title,subtitle);
+  y=pdfDrawInfoPanel(doc,["REFERENCE: CURRENT STOCK","Generated: "+pdfDisplayDate(new Date())],y,"stock",title,subtitle);
+  const filename="CURRENT_STOCK_"+stamp+".PDF";
   await pdfShareOrDownload(doc,filename,"Current Stock","Current stock inventory from Product Scanner Vestige.");
 }
 function renderSalesOverview(){
@@ -3231,34 +3263,33 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual")
     y=pdfDrawRecordHeading(doc,isSale?(r.customerName||"Sale #"+(index+1)):(r.name||"Stock-in #"+(index+1)),stamp,y,pdfType,title,subtitle);
     const items=r.items||[];
     if(isSale){
-      const rows=items.map(item=>[item.product?.name||"Unknown product",Number(item.quantity||0),Number(item.freeQuantity||0),historyPdfMoney(saleCalculationMode==="record"?getRecordSaleDP(item.product):item.product?.DP),Number(item.product?.pv||0).toLocaleString("en-IN")]);
-      y=pdfDrawTable(doc,[{label:"PRODUCT NAME"},{label:"PAID",align:"right"},{label:"FREE",align:"right"},{label:"DP (Rs.)",align:"right"},{label:"PV",align:"right"}],rows,y,{type:pdfType,title,subtitle,widths:[55,13,13,22,17]});
+      const rows=items.map(item=>({name:item.product?.name||"Unknown product",details:"DP: "+historyPdfMoney(saleCalculationMode==="record"?getRecordSaleDP(item.product):item.product?.DP)+"   PV: "+Number(item.product?.pv||0).toLocaleString("en-IN"),secondary:"Paid: "+Number(item.quantity||0)+"   ·   Free: "+Number(item.freeQuantity||0)+"   ·   Total: "+(Number(item.quantity||0)+Number(item.freeQuantity||0))}));
+      y=pdfDrawProductCards(doc,rows,y,pdfType,title,subtitle);
       const pv=items.reduce((sum,item)=>sum+Number(item.product?.pv||0)*Number(item.quantity||0),0),calculatedSaleAmount=items.reduce((sum,item)=>sum+(saleCalculationMode==="record"?getRecordSaleDP(item.product):numericValue(item.product?.DP))*Number(item.quantity||0),0);
-      y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL UNITS",value:items.reduce((sum,item)=>sum+Number(item.quantity||0)+Number(item.freeQuantity||0),0)},{label:saleCalculationMode==="record"?"RECORD SALE AMOUNT":"ACTUAL SALE AMOUNT",value:historyPdfMoney(calculatedSaleAmount)},{label:"TOTAL PV",value:Number(pv.toFixed(2)).toLocaleString("en-IN")}],y,pdfType,title,subtitle);
+      y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL QUANTITY",value:items.reduce((sum,item)=>sum+Number(item.quantity||0)+Number(item.freeQuantity||0),0)},{label:saleCalculationMode==="record"?"RECORD SALE AMOUNT":"ACTUAL SALE AMOUNT",value:historyPdfMoney(calculatedSaleAmount)},{label:"TOTAL PV",value:Number(pv.toFixed(2)).toLocaleString("en-IN")}],y,pdfType,title,subtitle);
       const status=r.paymentStatus==="paid"?"PAID":r.paymentStatus==="unpaid"?"UNPAID":"NOT SPECIFIED";
-      y=pdfEnsureSpace(doc,y,12,title,subtitle,pdfType);
-      doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...(r.paymentStatus==="paid"?[22,125,65]:r.paymentStatus==="unpaid"?[174,76,48]:[83,96,87]));
-      doc.text("PAYMENT STATUS: "+status,16,y);doc.setFont("helvetica","normal");doc.setTextColor(80,91,83);doc.text("SALE TYPE: "+((r.saleType||"actual")==="record"?"RECORD SALE":"ACTUAL SALE"),pw-16,y,{align:"right"});y+=10;
+      y=pdfDrawInfoPanel(doc,["CUSTOMER: "+(r.customerName||"Not specified"),"PAYMENT STATUS: "+status,"SALE TYPE: "+((r.saleType||"actual")==="record"?"RECORD SALE":"ACTUAL SALE"),"SALE DATE: "+stamp],y,pdfType,title,subtitle);
     }else{
-      const rows=items.map(item=>[item.product?.name||"Unknown product",Number(item.quantity||0),historyPdfMoney(Number(item.product?.MRP||0)*Number(item.quantity||0)),historyPdfMoney(Number(item.product?.DP||0)*Number(item.quantity||0)),Number((Number(item.product?.pv||0)*Number(item.quantity||0)).toFixed(2)).toLocaleString("en-IN")]);
-      y=pdfDrawTable(doc,[{label:"PRODUCT NAME"},{label:"QTY",align:"right"},{label:"MRP VALUE",align:"right"},{label:"DP VALUE",align:"right"},{label:"PV",align:"right"}],rows,y,{type:pdfType,title,subtitle,widths:[50,13,20,22,15]});
-      y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL QUANTITY",value:items.reduce((sum,item)=>sum+Number(item.quantity||0),0)},{label:"TOTAL DP",value:historyPdfMoney(r.totalDP)},{label:"TOTAL PV",value:Number(r.totalPV||0).toLocaleString("en-IN")}],y,pdfType);
-      y=pdfEnsureSpace(doc,y,12,title,subtitle,pdfType);
-      doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(38,51,43);doc.text("STOCK VALUE BEFORE: "+(hasStockValueSnapshot(r.stockValueBefore)?historyPdfMoney(r.stockValueBefore):"Not recorded"),10,y);doc.text("STOCK VALUE AFTER: "+(hasStockValueSnapshot(r.stockValueAfter)?historyPdfMoney(r.stockValueAfter):"Not recorded"),10,y+5);y+=10;
+      const rows=items.map(item=>({name:item.product?.name||"Unknown product",details:"MRP: "+historyPdfMoney(Number(item.product?.MRP||0))+"   DP: "+historyPdfMoney(Number(item.product?.DP||0))+"   PV: "+Number(item.product?.pv||0).toLocaleString("en-IN"),secondary:"QUANTITY ADDED: "+Number(item.quantity||0)}));
+      y=pdfDrawProductCards(doc,rows,y,pdfType,title,subtitle);
+      y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL QUANTITY",value:items.reduce((sum,item)=>sum+Number(item.quantity||0),0)},{label:"TOTAL DP",value:historyPdfMoney(r.totalDP)},{label:"TOTAL PV",value:Number(r.totalPV||0).toLocaleString("en-IN")}],y,pdfType,title,subtitle);
+      y=pdfDrawInfoPanel(doc,["STOCK REFERENCE: "+(r.name||"Not specified"),"STOCK-IN DATE: "+stamp,"STOCK VALUE BEFORE: "+(hasStockValueSnapshot(r.stockValueBefore)?historyPdfMoney(r.stockValueBefore):"Not recorded"),"STOCK VALUE AFTER: "+(hasStockValueSnapshot(r.stockValueAfter)?historyPdfMoney(r.stockValueAfter):"Not recorded")],y,pdfType,title,subtitle);
     }
     y=pdfEnsureSpace(doc,y,7,title,subtitle,pdfType);doc.setDrawColor(205,218,209);doc.line(14,y,pw-14,y);y+=8;
   });
   const pages=doc.getNumberOfPages();
   for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(105,119,109);doc.text("Product Scanner Vestige  •  "+(isSale?"Sale History":"Stock-in History"),10,202);doc.text("Page "+p+" of "+pages,pw-10,202,{align:"right"});}
-  let suffix;
-  if(id){const record=records[0],date=historyRecordDate(record,type)||new Date();suffix=pdfDateTimeStamp(date);}
-  else if(range)suffix=range.from+"_to_"+range.to;
-  else suffix="All_"+pdfDateStamp();
-  const recordLabels=[...new Set(records.map(record=>String((isSale?record.customerName:record.name)||"").trim()).filter(Boolean))];
-  const recordLabel=recordLabels.length===1?recordLabels[0]:(isSale?"Multiple_Customers":"Multiple_References");
-  const filename="Vestige_"+(isSale?"Sale":"Stock_In")+(id?"_Record":"_History")+(isSale?"_"+saleCalculationMode.toUpperCase()+"_CALCULATIONS":"")+"_"+pdfFilenamePart(recordLabel,isSale?"Customer":"Reference")+"_"+suffix+".pdf";
-  const shareDetail=id?(isSale?"Customer: "+(records[0].customerName||"Not specified"):"Reference: "+(records[0].name||"Not specified")):(isSale?"Customers: multiple":"References: multiple");
-  await pdfShareOrDownload(doc,filename,isSale?"Sale History":"Stock-in History",title+" · "+shareDetail+" · "+(isSale?saleCalculationMode.toUpperCase()+" MODE calculations":"Stock-in reference")+".");
+  let filename;
+  if(id){
+    const record=records[0],date=historyRecordDate(record,type)||new Date(),stamp=pdfDateStamp(date);
+    const label=pdfFilenamePart(isSale?record.customerName:record.name,isSale?"SALE":"STOCK");
+    filename=label+"_"+(isSale?"SALE":"STOCK")+"_"+stamp+".PDF";
+  }else{
+    const dateRange=range?range.from+"_TO_"+range.to:"ALL_"+pdfDateStamp();
+    filename=(isSale?"SALE":"STOCK")+"_HISTORY_"+dateRange+".PDF";
+  }
+  const shareDetail=id?(isSale?"Customer: "+(records[0].customerName||"Not specified"):"Stock reference: "+(records[0].name||"Not specified")):(isSale?"Sale history for selected date range":"Stock-in history for selected date range");
+  await pdfShareOrDownload(doc,filename,isSale?"Sale PDF":"Stock PDF",title+" · "+shareDetail+" · "+(isSale?saleCalculationMode.toUpperCase()+" MODE calculations":"Stock-in reference text included")+".");
 }
 async function handleSalesHistoryClick(event){const b=event.target.closest("button[data-sale-action]");if(!b)return;const id=b.dataset.saleId;if(b.dataset.saleAction==="edit")await beginSaleEdit(id);if(b.dataset.saleAction==="delete")await deleteSale(id);}
 function exportBusinessBackup(){
