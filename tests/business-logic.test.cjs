@@ -1069,7 +1069,7 @@ test("All PDF exports use cart snapshot layout and the requested filenames", () 
   assert.match(html, /const cardBounds=\[\]/);
   assert.match(html, /cardBounds\.push\(\{top:y,bottom:y\+h\}\)/);
   assert.match(html, /const layout=await createCartImage\(data,true\)/);
-  assert.match(html, /for\(let start=0;start<cardBounds\.length;start\+=8\)/);
+  assert.match(html, /for\(let start=0;start<cardBounds\.length;start\\+=7\)/);
   assert.match(html, /cardBounds\[end-1\]\.bottom\+pad/);
   assert.match(html, /pages\.push\(\{top:Math\.max\(0,summaryTop-pad\),bottom:source\.height\}\)/);
   assert.match(html, /crop\.getContext\("2d"\)\.drawImage\(source,0,page\.top,width,cropH,0,0,width,cropH\)/);
