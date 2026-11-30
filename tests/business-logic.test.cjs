@@ -898,6 +898,19 @@ test("Sale and Stock-in histories expose individual and date-range PDF sharing",
   assert.match(html, /historyLocalDate\(d\)>=range\.from&&historyLocalDate\(d\)<=range\.to/);
 });
 
+test("Shared Sale and Stock-in PDFs include customer or reference names and use larger typography", () => {
+  assert.match(html, /function pdfFilenamePart\(value,fallback\)/);
+  assert.match(html, /isSale\?record\.customerName:record\.name/);
+  assert.match(html, /recordLabels\.length===1\?recordLabels\[0\]/);
+  assert.match(html, /pdfFilenamePart\(recordLabel,isSale\?"Customer":"Reference"\)/);
+  assert.match(html, /Customer: .*records\[0\]\.customerName/);
+  assert.match(html, /Reference: .*records\[0\]\.name/);
+  assert.match(html, /doc\.setFontSize\(15\).*doc\.text\(title,13,26\)/);
+  assert.match(html, /doc\.setFontSize\(8\);doc\.setTextColor\(38,51,43\)/);
+  assert.match(html, /doc\.setFontSize\(7\.2\)/);
+  assert.match(html, /doc\.setFontSize\(9\).*palette\.primary/);
+});
+
 test("All PDF exports use descriptive Vestige filenames, mobile portrait layout and cart-inspired branded layouts", () => {
   assert.match(html, /function pdfStartPage\(/);
   assert.match(html, /function pdfDrawSummaryCards\(/);

@@ -288,9 +288,9 @@ Warnings, notices, and confirmation prompts are displayed in the application's o
 
 ### PDF filenames and document design
 
-All generated PDF reports use a descriptive **Vestige** filename that identifies the document type and reporting date. Date-range history exports include both selected dates; individual history records include their transaction date and time.
+All generated PDF reports use a descriptive **Vestige** filename that identifies the document type and reporting date. Individual Sale PDFs include the customer's name, and individual Stock-in PDFs include the stock-in reference text. Date-range history exports include both selected dates and include a customer/reference in the filename when all selected records share the same one; otherwise the filename indicates multiple customers/references.
 
-PDFs share a consistent, colourful, cart-inspired layout with a branded header, readable product tables, alternating row backgrounds, highlighted totals, and page numbers. Current Stock, Stock-in History, and Sale History use layouts appropriate to their data. Sale reports also display payment status and sale type. PDF reports use a compact A5 portrait page size for mobile viewing and continue to use the device share sheet when supported, with a download fallback.
+PDFs share a consistent, colourful, cart-inspired layout with a branded header, larger and more readable text, larger product-table rows and headings, alternating row backgrounds, highlighted totals, and page numbers. Current Stock, Stock-in History, and Sale History use layouts appropriate to their data. Sale reports also display payment status and sale type. PDF reports use a compact A5 portrait page size for mobile viewing and continue to use the device share sheet when supported, with a download fallback.
 
 Examples:
 - `Vestige_Current_Stock_YYYY-MM-DD.pdf`
