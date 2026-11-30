@@ -2191,7 +2191,7 @@ async function pdfAddCartSnapshot(doc,data){
     pageContext.fillRect(0,0,pageCanvas.width,pageCanvas.height);
     const scale=Math.min(width/width,pageCanvas.height/cropH);
     const drawW=width*scale,drawH=cropH*scale;
-    pageContext.drawImage(crop,(pageCanvas.width-drawW)/2,(pageCanvas.height-drawH)/2,drawW,drawH);
+    pageContext.drawImage(crop,(pageCanvas.width-drawW)/2,0,drawW,drawH);
     const finalBlob=await new Promise((resolve,reject)=>pageCanvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not prepare evenly margined PDF page.")),"image/png"));
     const finalUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(finalBlob);});
     doc.addImage(finalUrl,"PNG",margin,margin,maxW,maxH);

@@ -1046,6 +1046,7 @@ test("Shared PDFs use the pale-green live-cart snapshot with transaction metadat
   assert.match(html, /formatMoney\(totalValue\)/);
   assert.match(html, /columns=isSale\?\{info:448,available:138,quantity:218,total:156\}/);
   assert.match(html, /maxW=pageW-margin\*2,maxH=pageH-margin\*2/);
+  assert.match(html, /pageContext\.drawImage\(crop,\(pageCanvas\.width-drawW\)\/2,0,drawW,drawH\)/);
   assert.match(html, /Customer: /);
   assert.match(html, /Payment: /);
   assert.match(html, /Cart Summary/);
