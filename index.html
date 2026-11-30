@@ -2044,428 +2044,61 @@ function drawTextLines(ctx, lines, x, y, lineHeight) {
 // ==========================================
 
 function createCartImage(cartData) {
-
-  return new Promise((resolve, reject) => {
-
-    try {
-
-      const items = Array.isArray(cartData.cart)
-        ? cartData.cart
-        : [];
-
-      const totals = calculateCartTotals(items);
-
-      const width = 900;
-      const padding = 42;
-      const contentWidth = width - padding * 2;
-
-      const rowLayouts = [];
-
-      const measureCanvas = document.createElement("canvas");
-      const measureCtx = measureCanvas.getContext("2d");
-
-      const nameFont = "bold 25px Arial";
-      const detailFont = "19px Arial";
-
-      // Calculate each cart row's height based on product name.
-      items.forEach(item => {
-
-        measureCtx.font = nameFont;
-
-        const nameLines = wrapCanvasText(
-          measureCtx,
-          item.product?.name || "Product",
-          540
-        );
-
-        const rowHeight = Math.max(
-          105,
-          43 + nameLines.length * 32 + 30
-        );
-
-        rowLayouts.push({
-          item,
-          nameLines,
-          rowHeight
-        });
+  return new Promise((resolve,reject)=>{
+    try{
+      const items=Array.isArray(cartData.cart)?cartData.cart:[];
+      const width=900,padding=42,cw=width-padding*2,isSale=cartData.cartMode==="selling";
+      const dp=item=>Number(item.pdfDP??item.product?.DP??0)||0;
+      const paid=item=>Math.max(0,Number(item.quantity||0)-(isSale?Number(item.freeQuantity||0):0));
+      const active=items.filter(item=>Number(item.quantity)>0);
+      const qty=active.reduce((s,i)=>s+Number(i.quantity||0),0);
+      const amount=active.reduce((s,i)=>s+dp(i)*paid(i),0);
+      const pv=active.reduce((s,i)=>s+Number(i.product?.pv||0)*paid(i),0);
+      const ctx=document.createElement("canvas").getContext("2d");
+      const rows=items.map(item=>{ctx.font="bold 27px Arial";return {item,names:wrapCanvasText(ctx,item.product?.name||"Product",cw-44),h:isSale?218:170};});
+      const meta=cartData.metaLines||[],metaH=meta.length?30+meta.length*31:0;
+      const headerH=105,summaryH=265,gap=13;
+      const height=padding+headerH+rows.reduce((s,r)=>s+r.h+gap,0)+20+summaryH+metaH+110;
+      const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+      const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,width,height);
+      const bg="#f2f7f3",border="#c7d5cc",muted="#68766d",ink="#17251c",green="#28794d";
+      let y=padding;c.fillStyle=ink;c.font="bold 29px Arial";c.fillText(String(cartData.name||"CART"),padding,y+34);
+      c.fillStyle=muted;c.font="17px Arial";c.fillText(String(cartData.dateText||""),padding,y+65);y+=headerH;
+      rows.forEach(({item,names,h})=>{
+        const q=Number(item.quantity||0),free=Math.min(q,Number(item.freeQuantity||0)),paidQ=q-free;
+        c.fillStyle=bg;roundedRect(c,padding,y,cw,h,18);c.fill();c.strokeStyle=border;c.lineWidth=2;c.stroke();
+        c.fillStyle=ink;c.font="bold 27px Arial";drawTextLines(c,names,padding+22,y+43,34);
+        const dy=y+55+names.length*34;c.fillStyle=muted;c.font="21px Arial";
+        c.fillText("DP: "+formatMoney(dp(item)),padding+22,dy);c.fillText("PV: "+String(item.product?.pv??"—"),padding+230,dy);
+        if(isSale)c.fillText("Available: "+String(item.availableStock??(typeof getStockQuantity==="function"?getStockQuantity(item.key):"—")),padding+410,dy);
+        const cx=width-padding-238,cy=y+h/2-35;c.fillStyle="#e8f0eb";roundedRect(c,cx,cy,218,70,17);c.fill();
+        [cx+9,cx+151].forEach((x,i)=>{c.fillStyle="#dcebe1";roundedRect(c,x,cy+8,58,54,13);c.fill();c.fillStyle=ink;c.font="bold 34px Arial";c.textAlign="center";c.fillText(i?" + ":"−",x+29,cy+46);});
+        c.fillStyle=ink;c.font="bold 30px Arial";c.textAlign="center";c.fillText(String(q),cx+109,cy+46);c.textAlign="left";
+        if(isSale){c.fillStyle=muted;c.font="20px Arial";c.fillText("Paid: "+paidQ+"  ·  Free: "+free,padding+22,dy+42);c.fillText("Free qty",padding+22,dy+89);c.fillStyle="#fff";roundedRect(c,padding+145,dy+58,125,49,10);c.fill();c.strokeStyle=border;c.stroke();c.fillStyle=ink;c.textAlign="center";c.font="22px Arial";c.fillText(String(free),padding+207,dy+91);c.textAlign="left";}
+        else{c.fillStyle=muted;c.font="20px Arial";c.fillText("Quantity added: "+q,padding+22,dy+47);}
+        y+=h+gap;
       });
-
-      const headerHeight = 190;
-      const cartHeadingHeight = 85;
-      const rowGap = 12;
-      const rowsHeight = rowLayouts.reduce(
-        (sum, row) => sum + row.rowHeight + rowGap,
-        0
-      );
-
-      const summaryHeight = 260;
-      const footerHeight = 75;
-
-      const height =
-        padding +
-        headerHeight +
-        cartHeadingHeight +
-        rowsHeight +
-        25 +
-        summaryHeight +
-        footerHeight +
-        padding;
-
-      const output = document.createElement("canvas");
-
-      output.width = width;
-      output.height = height;
-
-      const c = output.getContext("2d");
-
-      // Background matches the webpage.
-      c.fillStyle = "#08130e";
-      c.fillRect(0, 0, width, height);
-
-      // Main cart header.
-      c.fillStyle = "#11251a";
-      roundedRect(
-        c,
-        padding,
-        padding,
-        contentWidth,
-        headerHeight,
-        22
-      );
-      c.fill();
-
-      c.strokeStyle = "#294536";
-      c.lineWidth = 2;
-      c.stroke();
-
-      c.fillStyle = "#70d69b";
-      c.font = "bold 32px Arial";
-      c.fillText("🛒 SHOPPING CART", padding + 25, padding + 48);
-
-      // Cart/customer name.
-      const cartTitle = String(
-        cartData.name || "Shopping Cart"
-      );
-
-      c.fillStyle = "#ffffff";
-      c.font = "bold 29px Arial";
-
-      const titleLines = wrapCanvasText(
-        c,
-        cartTitle,
-        contentWidth - 50
-      );
-
-      drawTextLines(
-        c,
-        titleLines.slice(0, 2),
-        padding + 25,
-        padding + 95,
-        34
-      );
-
-      // Date and time.
-      const dateText = cartData.savedAt
-        ? new Date(cartData.savedAt).toLocaleString("en-IN")
-        : new Date().toLocaleString("en-IN");
-
-      c.fillStyle = "#a8b9ae";
-      c.font = "17px Arial";
-      c.fillText(dateText, padding + 25, padding + 160);
-
-      // Cart section heading and item count.
-      let y = padding + headerHeight + 48;
-
-      c.fillStyle = "#ffffff";
-      c.font = "bold 27px Arial";
-      c.fillText("Your Products", padding + 5, y);
-
-      c.fillStyle = "#bce9cc";
-      c.font = "bold 19px Arial";
-
-      const itemCountText =
-        totals.totalQuantity + " items";
-
-      const countWidth = c.measureText(itemCountText).width;
-
-      c.fillText(
-        itemCountText,
-        width - padding - countWidth - 5,
-        y
-      );
-
-      y += 28;
-
-      // Draw cart product rows in the same visual style as webpage.
-      rowLayouts.forEach(layout => {
-
-        const item = layout.item;
-        const quantity = Number(item.quantity);
-        const active = quantity > 0;
-
-        y += 10;
-
-        // Product row background.
-        c.fillStyle = active ? "#1a3324" : "#202923";
-
-        roundedRect(
-          c,
-          padding,
-          y,
-          contentWidth,
-          layout.rowHeight,
-          16
-        );
-
-        c.fill();
-
-        c.strokeStyle = active ? "#294536" : "#26372c";
-        c.lineWidth = 1.5;
-        c.stroke();
-
-        c.save();
-
-        if (!active) {
-          c.globalAlpha = 0.42;
-        }
-
-        // Product name.
-        c.fillStyle = "#ffffff";
-        c.font = nameFont;
-
-        drawTextLines(
-          c,
-          layout.nameLines,
-          padding + 19,
-          y + 35,
-          32
-        );
-
-        // DP and PV details, matching webpage placement.
-        const detailY =
-          y + 43 + layout.nameLines.length * 32;
-
-        c.fillStyle = "#a8b9ae";
-        c.font = detailFont;
-
-        c.fillText(
-          "DP: " + formatMoney(item.product?.DP),
-          padding + 20,
-          detailY
-        );
-
-        c.fillText(
-          "PV: " + String(item.product?.pv ?? "—"),
-          padding + 220,
-          detailY
-        );
-
-        // Quantity control visual, similar to webpage.
-        const controlWidth = 145;
-        const controlHeight = 49;
-        const controlX = width - padding - controlWidth - 15;
-        const controlY = y + (layout.rowHeight - controlHeight) / 2;
-
-        c.fillStyle = "#0c2014";
-
-        roundedRect(
-          c,
-          controlX,
-          controlY,
-          controlWidth,
-          controlHeight,
-          10
-        );
-
-        c.fill();
-
-        // Minus box.
-        c.fillStyle = "#294936";
-
-        roundedRect(
-          c,
-          controlX + 7,
-          controlY + 7,
-          35,
-          35,
-          7
-        );
-
-        c.fill();
-
-        c.fillStyle = "#ffffff";
-        c.font = "bold 25px Arial";
-        c.textAlign = "center";
-        c.fillText("−", controlX + 24, controlY + 33);
-
-        // Quantity.
-        c.fillStyle = "#ffffff";
-        c.font = "bold 22px Arial";
-        c.textAlign = "center";
-        c.fillText(
-          String(quantity),
-          controlX + 72,
-          controlY + 32
-        );
-
-        // Plus box.
-        c.fillStyle = "#294936";
-
-        roundedRect(
-          c,
-          controlX + 103,
-          controlY + 7,
-          35,
-          35,
-          7
-        );
-
-        c.fill();
-
-        c.fillStyle = "#ffffff";
-        c.font = "bold 25px Arial";
-        c.textAlign = "center";
-        c.fillText("+", controlX + 120, controlY + 33);
-
-        c.textAlign = "left";
-
-        if (!active) {
-          c.fillStyle = "#f0b6a9";
-          c.font = "italic 15px Arial";
-          c.fillText(
-            "Excluded from totals",
-            padding + 20,
-            y + layout.rowHeight - 10
-          );
-        }
-
-        c.restore();
-
-        y += layout.rowHeight + rowGap;
-      });
-
-      // Cart summary panel, matching webpage.
-      y += 10;
-
-      c.fillStyle = "#0b1d12";
-
-      roundedRect(
-        c,
-        padding,
-        y,
-        contentWidth,
-        summaryHeight,
-        16
-      );
-
-      c.fill();
-
-      c.strokeStyle = "#294536";
-      c.lineWidth = 2;
-      c.stroke();
-
-      c.fillStyle = "#ffffff";
-      c.font = "bold 25px Arial";
-      c.fillText("Cart Summary", padding + 22, y + 43);
-
-      // Total products.
-      c.fillStyle = "#c5d8cb";
-      c.font = "20px Arial";
-      c.fillText("Total products", padding + 22, y + 88);
-
-      c.fillStyle = "#ffffff";
-      c.font = "bold 21px Arial";
-      c.textAlign = "right";
-      c.fillText(
-        String(totals.activeItems.length),
-        width - padding - 22,
-        y + 88
-      );
-
-      // Total quantity.
-      c.textAlign = "left";
-      c.fillStyle = "#c5d8cb";
-      c.font = "20px Arial";
-      c.fillText("Total quantity", padding + 22, y + 128);
-
-      c.fillStyle = "#ffffff";
-      c.font = "bold 21px Arial";
-      c.textAlign = "right";
-      c.fillText(
-        String(totals.totalQuantity),
-        width - padding - 22,
-        y + 128
-      );
-
-      // Separator.
-      c.beginPath();
-      c.moveTo(padding + 20, y + 150);
-      c.lineTo(width - padding - 20, y + 150);
-      c.strokeStyle = "#294536";
-      c.lineWidth = 1.5;
-      c.stroke();
-
-      // Total DP.
-      c.textAlign = "left";
-      c.fillStyle = "#c5d8cb";
-      c.font = "bold 21px Arial";
-      c.fillText("Total DP", padding + 22, y + 190);
-
-      c.fillStyle = "#70d69b";
-      c.font = "bold 26px Arial";
-      c.textAlign = "right";
-      c.fillText(
-        formatCartMoney(totals.totalDP),
-        width - padding - 22,
-        y + 190
-      );
-
-      // Total PV.
-      c.textAlign = "left";
-      c.fillStyle = "#c5d8cb";
-      c.font = "20px Arial";
-      c.fillText("Total PV", padding + 22, y + 225);
-
-      c.fillStyle = "#ffffff";
-      c.font = "bold 21px Arial";
-      c.textAlign = "right";
-      c.fillText(
-        totals.totalPV.toLocaleString("en-IN", {
-          maximumFractionDigits:2
-        }),
-        width - padding - 22,
-        y + 225
-      );
-
-      // Footer.
-      c.textAlign = "center";
-      c.fillStyle = "#83988a";
-      c.font = "16px Arial";
-      c.fillText(
-        "Generated by Product Scanner",
-        width / 2,
-        height - 32
-      );
-
-      c.textAlign = "left";
-
-      output.toBlob(blob => {
-
-        if (!blob) {
-          reject(new Error("Could not generate cart image."));
-          return;
-        }
-
-        resolve(blob);
-
-      }, "image/png");
-
-    } catch (error) {
-      reject(error);
-    }
+      y+=8;c.fillStyle=bg;roundedRect(c,padding,y,cw,summaryH,18);c.fill();c.strokeStyle=border;c.lineWidth=2;c.stroke();
+      c.fillStyle=ink;c.font="bold 28px Arial";c.fillText("Cart Summary",padding+25,y+48);
+      const summary=(label,value,yy,big)=>{c.fillStyle=muted;c.font=big?"bold 24px Arial":"22px Arial";c.fillText(label,padding+25,yy);c.fillStyle=big?green:ink;c.font=big?"bold 34px Arial":"bold 25px Arial";c.textAlign="right";c.fillText(String(value),width-padding-25,yy);c.textAlign="left";};
+      summary("Total products",active.length,y+101,false);summary("Total quantity",qty,y+146,false);
+      c.beginPath();c.moveTo(padding+22,y+170);c.lineTo(width-padding-22,y+170);c.strokeStyle=border;c.stroke();
+      summary(isSale?"Sale amount":"Total DP",formatCartMoney(amount),y+220,true);summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+252,false);
+      y+=summaryH+14;
+      if(meta.length){const mh=metaH;c.fillStyle="#fff";roundedRect(c,padding,y,cw,mh,14);c.fill();c.strokeStyle=border;c.stroke();c.fillStyle=muted;c.font="bold 19px Arial";meta.forEach((line,i)=>c.fillText(String(line),padding+20,y+34+i*31));}
+      c.fillStyle="#839087";c.font="16px Arial";c.textAlign="center";c.fillText("Product Scanner",width/2,height-28);
+      canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not generate cart image.")),"image/png");
+    }catch(error){reject(error);}
   });
 }
-
+async function pdfAddCartSnapshot(doc,data){
+  const blob=await createCartImage(data);
+  const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
+  const imageHeight=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image.height);image.onerror=reject;image.src=url;});
+  const pageW=doc.internal.pageSize.getWidth(),pageH=doc.internal.pageSize.getHeight(),margin=7,w=pageW-margin*2,h=w*imageHeight/900;
+  let offset=0,first=true;
+  while(offset<h){if(!first)doc.addPage();doc.addImage(url,"PNG",margin,-offset,w,h);offset+=pageH;first=false;}
+}
 // ==========================================
 // SHARE OR DOWNLOAD CART IMAGE
 // ==========================================
@@ -3053,23 +2686,11 @@ async function shareCurrentStockPdf(){
   const entries=Object.entries(businessData.inventory||{}).filter(([,row])=>Number(row.quantity)>0).sort(compareProductEntriesByName);
   if(!entries.length){showAppAlert("There is no stock quantity to share.");return;}
   if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a5",orientation:"portrait"}),pw=doc.internal.pageSize.getWidth();
-  const stamp=pdfDateStamp(),title="CURRENT STOCK",subtitle="As on "+pdfDisplayDate(new Date()),c=pdfPalette("stock");
-  doc.setProperties({title:"Vestige Current Stock",subject:"Current stock inventory report",creator:"Product Scanner Vestige"});
-  let y=pdfStartPage(doc,title,subtitle,"stock");
-  const totalQty=entries.reduce((sum,[,row])=>sum+Number(row.quantity||0),0);
-  const totalDP=entries.reduce((sum,[,row])=>sum+Number(row.product?.DP||0)*Number(row.quantity||0),0);
-  const totalPV=entries.reduce((sum,[,row])=>sum+Number(row.product?.pv||0)*Number(row.quantity||0),0);
-  y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:entries.length},{label:"TOTAL QUANTITY",value:totalQty},{label:"STOCK DP VALUE",value:historyPdfMoney(totalDP)},{label:"TOTAL PV",value:Number(totalPV.toFixed(2)).toLocaleString("en-IN")}],y,"stock",title,subtitle);
-  y=pdfDrawTable(doc,[{label:"#",align:"left"},{label:"PRODUCT NAME"},{label:"QTY",align:"right"},{label:"DP (Rs.)",align:"right"},{label:"PV",align:"right"}],
-    entries.map(([key,row],i)=>[i+1,row.product?.name||"Unknown product",Number(row.quantity||0),Number(row.product?.DP||0).toFixed(2),Number(row.product?.pv||0).toLocaleString("en-IN")]),
-    y,{type:"stock",title,subtitle,widths:[8,48,16,25,23]});
-  const pages=doc.getNumberOfPages();
-  for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(105,119,109);doc.text("Product Scanner Vestige  •  Current Stock",10,202);doc.text("Page "+p+" of "+pages,pw-10,202,{align:"right"});}
-  y=pdfDrawProductCards(doc,entries.map(([,row])=>({name:row.product?.name||"Unknown product",details:"DP: "+historyPdfMoney(row.product?.DP)+"   PV: "+Number(row.product?.pv||0).toLocaleString("en-IN"),secondary:"Available: "+Number(row.quantity||0)})),y,"stock",title,subtitle);
-  y=pdfDrawInfoPanel(doc,["REFERENCE: CURRENT STOCK","Generated: "+pdfDisplayDate(new Date())],y,"stock",title,subtitle);
-  const filename="CURRENT_STOCK_"+stamp+".PDF";
-  await pdfShareOrDownload(doc,filename,"Current Stock","Current stock inventory from Product Scanner Vestige.");
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a5",orientation:"portrait"}),stamp=pdfDateStamp();
+  doc.setProperties({title:"Current Stock",subject:"Current stock inventory",creator:"Product Scanner"});
+  const items=entries.map(([key,row])=>({key,product:row.product,quantity:Number(row.quantity||0),freeQuantity:0}));
+  await pdfAddCartSnapshot(doc,{name:"CURRENT STOCK",dateText:"As on "+pdfDisplayDate(new Date()),cart:items,cartMode:"stocking",metaLines:["STOCK REFERENCE: CURRENT STOCK","GENERATED: "+pdfDisplayDate(new Date())]});
+  await pdfShareOrDownload(doc,"CURRENT_STOCK_"+stamp+".PDF","Current Stock","Current stock in the same layout as the app cart.");
 }
 function renderSalesOverview(){
   const now=new Date();let today=0,month=0;
@@ -3251,45 +2872,42 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual")
   if(!records.length){showAppAlert("No history records found for the selected date range.");return;}
   if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
   records.sort((a,b)=>(historyRecordDate(b,type)?.getTime()||0)-(historyRecordDate(a,type)?.getTime()||0));
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a5",orientation:"portrait"}),pw=doc.internal.pageSize.getWidth(),pdfType=isSale?"sale":"stock";
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a5",orientation:"portrait"});
   const saleCalculationMode=isSale?(calculationMode==="record"?"record":"actual"):null;
-  const title=isSale?"SALE HISTORY":"STOCK-IN HISTORY";
-  const subtitle=(id?"Individual transaction":range?(range.from+" to "+range.to):"All saved records")+(isSale?" · "+(saleCalculationMode==="record"?"RECORD MODE CALCULATIONS":"ACTUAL MODE CALCULATIONS"):"");
-  doc.setProperties({title:"Vestige "+(isSale?"Sale":"Stock-in")+" History",subject:"Product Scanner Vestige transaction history",creator:"Product Scanner Vestige"});
-  let y=pdfStartPage(doc,title,subtitle,pdfType);
-  const itemRows=[];
-  records.forEach((r,index)=>{
-    const d=historyRecordDate(r,type),stamp=d?d.toLocaleString("en-IN"):"Date unavailable";
-    y=pdfDrawRecordHeading(doc,isSale?(r.customerName||"Sale #"+(index+1)):(r.name||"Stock-in #"+(index+1)),stamp,y,pdfType,title,subtitle);
-    const items=r.items||[];
-    if(isSale){
-      const rows=items.map(item=>({name:item.product?.name||"Unknown product",details:"DP: "+historyPdfMoney(saleCalculationMode==="record"?getRecordSaleDP(item.product):item.product?.DP)+"   PV: "+Number(item.product?.pv||0).toLocaleString("en-IN"),secondary:"Paid: "+Number(item.quantity||0)+"   ·   Free: "+Number(item.freeQuantity||0)+"   ·   Total: "+(Number(item.quantity||0)+Number(item.freeQuantity||0))}));
-      y=pdfDrawProductCards(doc,rows,y,pdfType,title,subtitle);
-      const pv=items.reduce((sum,item)=>sum+Number(item.product?.pv||0)*Number(item.quantity||0),0),calculatedSaleAmount=items.reduce((sum,item)=>sum+(saleCalculationMode==="record"?getRecordSaleDP(item.product):numericValue(item.product?.DP))*Number(item.quantity||0),0);
-      y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL QUANTITY",value:items.reduce((sum,item)=>sum+Number(item.quantity||0)+Number(item.freeQuantity||0),0)},{label:saleCalculationMode==="record"?"RECORD SALE AMOUNT":"ACTUAL SALE AMOUNT",value:historyPdfMoney(calculatedSaleAmount)},{label:"TOTAL PV",value:Number(pv.toFixed(2)).toLocaleString("en-IN")}],y,pdfType,title,subtitle);
-      const status=r.paymentStatus==="paid"?"PAID":r.paymentStatus==="unpaid"?"UNPAID":"NOT SPECIFIED";
-      y=pdfDrawInfoPanel(doc,["CUSTOMER: "+(r.customerName||"Not specified"),"PAYMENT STATUS: "+status,"SALE TYPE: "+((r.saleType||"actual")==="record"?"RECORD SALE":"ACTUAL SALE"),"SALE DATE: "+stamp],y,pdfType,title,subtitle);
-    }else{
-      const rows=items.map(item=>({name:item.product?.name||"Unknown product",details:"MRP: "+historyPdfMoney(Number(item.product?.MRP||0))+"   DP: "+historyPdfMoney(Number(item.product?.DP||0))+"   PV: "+Number(item.product?.pv||0).toLocaleString("en-IN"),secondary:"QUANTITY ADDED: "+Number(item.quantity||0)}));
-      y=pdfDrawProductCards(doc,rows,y,pdfType,title,subtitle);
-      y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL QUANTITY",value:items.reduce((sum,item)=>sum+Number(item.quantity||0),0)},{label:"TOTAL DP",value:historyPdfMoney(r.totalDP)},{label:"TOTAL PV",value:Number(r.totalPV||0).toLocaleString("en-IN")}],y,pdfType,title,subtitle);
-      y=pdfDrawInfoPanel(doc,["STOCK REFERENCE: "+(r.name||"Not specified"),"STOCK-IN DATE: "+stamp,"STOCK VALUE BEFORE: "+(hasStockValueSnapshot(r.stockValueBefore)?historyPdfMoney(r.stockValueBefore):"Not recorded"),"STOCK VALUE AFTER: "+(hasStockValueSnapshot(r.stockValueAfter)?historyPdfMoney(r.stockValueAfter):"Not recorded")],y,pdfType,title,subtitle);
-    }
-    y=pdfEnsureSpace(doc,y,7,title,subtitle,pdfType);doc.setDrawColor(205,218,209);doc.line(14,y,pw-14,y);y+=8;
-  });
-  const pages=doc.getNumberOfPages();
-  for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(105,119,109);doc.text("Product Scanner Vestige  •  "+(isSale?"Sale History":"Stock-in History"),10,202);doc.text("Page "+p+" of "+pages,pw-10,202,{align:"right"});}
+  doc.setProperties({title:isSale?"Sale PDF":"Stock PDF",subject:"Product Scanner transaction",creator:"Product Scanner"});
+  for(let index=0;index<records.length;index++){
+    const record=records[index],date=historyRecordDate(record,type),stamp=date?date.toLocaleString("en-IN"):"Date unavailable";
+    if(index>0)doc.addPage();
+    const items=(record.items||[]).map(item=>({
+      key:item.key,product:item.product,
+      quantity:Number(item.quantity||0)+Number(item.freeQuantity||0),
+      freeQuantity:Number(item.freeQuantity||0),
+      pdfDP:isSale&&saleCalculationMode==="record"?getRecordSaleDP(item.product):item.product?.DP,
+      availableStock:undefined
+    }));
+    const metaLines=isSale?[
+      "CUSTOMER: "+(record.customerName||"Not specified"),
+      "PAYMENT STATUS: "+(record.paymentStatus==="paid"?"PAID":record.paymentStatus==="unpaid"?"UNPAID":"NOT SPECIFIED"),
+      "SALE TYPE: "+((record.saleType||"actual")==="record"?"RECORD SALE":"ACTUAL SALE"),
+      "SALE DATE: "+stamp,
+      "CALCULATION: "+saleCalculationMode.toUpperCase()+" MODE"
+    ]:[
+      "STOCK REFERENCE: "+(record.name||"Not specified"),
+      "STOCK-IN DATE: "+stamp,
+      "STOCK VALUE BEFORE: "+(hasStockValueSnapshot(record.stockValueBefore)?historyPdfMoney(record.stockValueBefore):"Not recorded"),
+      "STOCK VALUE AFTER: "+(hasStockValueSnapshot(record.stockValueAfter)?historyPdfMoney(record.stockValueAfter):"Not recorded")
+    ];
+    await pdfAddCartSnapshot(doc,{name:isSale?"SALE CART":"STOCK-IN CART",dateText:stamp,cart:items,cartMode:isSale?"selling":"stocking",metaLines});
+  }
+  const dateRange=range?range.from+"_TO_"+range.to:"ALL_"+pdfDateStamp();
   let filename;
   if(id){
     const record=records[0],date=historyRecordDate(record,type)||new Date(),stamp=pdfDateStamp(date);
     const label=pdfFilenamePart(isSale?record.customerName:record.name,isSale?"SALE":"STOCK");
     filename=label+"_"+(isSale?"SALE":"STOCK")+"_"+stamp+".PDF";
-  }else{
-    const dateRange=range?range.from+"_TO_"+range.to:"ALL_"+pdfDateStamp();
-    filename=(isSale?"SALE":"STOCK")+"_HISTORY_"+dateRange+".PDF";
-  }
-  const shareDetail=id?(isSale?"Customer: "+(records[0].customerName||"Not specified"):"Stock reference: "+(records[0].name||"Not specified")):(isSale?"Sale history for selected date range":"Stock-in history for selected date range");
-  await pdfShareOrDownload(doc,filename,isSale?"Sale PDF":"Stock PDF",title+" · "+shareDetail+" · "+(isSale?saleCalculationMode.toUpperCase()+" MODE calculations":"Stock-in reference text included")+".");
+  }else filename=(isSale?"SALE":"STOCK")+"_HISTORY_"+dateRange+".PDF";
+  const detail=id?(isSale?"Customer: "+(records[0].customerName||"Not specified"):"Stock reference: "+(records[0].name||"Not specified")):(isSale?"Sale history":"Stock-in history");
+  await pdfShareOrDownload(doc,filename,isSale?"Sale PDF":"Stock PDF",detail+" · Cart-style PDF layout.");
 }
 async function handleSalesHistoryClick(event){const b=event.target.closest("button[data-sale-action]");if(!b)return;const id=b.dataset.saleId;if(b.dataset.saleAction==="edit")await beginSaleEdit(id);if(b.dataset.saleAction==="delete")await deleteSale(id);}
 function exportBusinessBackup(){

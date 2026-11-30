@@ -839,7 +839,7 @@ test("Sale PDF sharing requires an explicit Actual or Record calculation choice"
   assert.match(html, /type==="sale"&&!calculationMode/);
   assert.match(html, /Please choose ACTUAL MODE or RECORD MODE calculations/);
   assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):item\.product\?\.DP/);
-  assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):numericValue\(item\.product\?\.DP\)/);
+  assert.match(html, /pdfDP:isSale&&saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):item\.product\?\.DP/);
   assert.match(html, /saleCalculationMode\.toUpperCase\(\)/);
   assert.match(html, /RECORD MODE calculations/);
   assert.match(html, /if\(share\.dataset\.historyShare==="sale"\)openHistoryShareDialog\("sale",share\.dataset\.historyId\)/);
@@ -1032,34 +1032,29 @@ test("Sale and Stock-in histories expose individual and date-range PDF sharing",
   assert.match(html, /historyLocalDate\(d\)>=range\.from&&historyLocalDate\(d\)<=range\.to/);
 });
 
-test("Shared Sale and Stock-in PDFs include customer or reference names and use larger typography", () => {
-  assert.match(html, /function pdfFilenamePart\(value,fallback\)/);
-  assert.match(html, /isSale\?record\.customerName:record\.name/);
-  assert.match(html, /label=pdfFilenamePart\(isSale\?record\.customerName:record\.name/);
-  assert.match(html, /Customer: .*records\[0\]\.customerName/);
-  assert.match(html, /Stock reference: .*records\[0\]\.name/);
-  assert.match(html, /function pdfDrawProductCards\(/);
-  assert.match(html, /doc\.setFontSize\(10\.5\);doc\.setTextColor\(23,37,28\)/);
-  assert.match(html, /doc\.setFontSize\(7\.8\)/);
+test("Shared PDFs use the pale-green live-cart snapshot with transaction metadata", () => {
+  assert.match(html, /function createCartImage\(cartData\)/);
+  assert.match(html, /#f2f7f3/);
+  assert.match(html, /#c7d5cc/);
+  assert.match(html, /Cart Summary/);
+  assert.match(html, /Available:/);
+  assert.match(html, /Paid: /);
+  assert.match(html, /Free qty/);
+  assert.match(html, /async function pdfAddCartSnapshot\(doc,data\)/);
+  assert.match(html, /PAYMENT STATUS:/);
+  assert.match(html, /STOCK REFERENCE:/);
 });
 
-test("All PDF exports use descriptive Vestige filenames, mobile portrait layout and cart-inspired branded layouts", () => {
+test("All PDF exports use cart snapshot layout and the requested filenames", () => {
   assert.match(html, /function pdfStartPage\(/);
-  assert.match(html, /function pdfDrawSummaryCards\(/);
-  assert.match(html, /function pdfDrawTable\(/);
   assert.match(html, /function pdfShareOrDownload\(/);
-  assert.match(html, /CURRENT_STOCK_/);
-  assert.match(html, /filename=label\+"_"\+\(isSale\?"SALE":"STOCK"\)/);
-  assert.match(html, /\(isSale\?"SALE":"STOCK"\)\+"_HISTORY_"\+dateRange/);
+  assert.ok(html.includes('filename=label+"_"+(isSale?"SALE":"STOCK")+"_"+stamp+".PDF"'));
+  assert.ok(html.includes('(isSale?"SALE":"STOCK")+"_HISTORY_"+dateRange+".PDF"'));
   assert.match(html, /pdfDateStamp\(date\)/);
   assert.match(html, /_TO_/);
-  assert.match(html, /PAYMENT STATUS:/);
-  assert.match(html, /SALE TYPE:/);
-  assert.match(html, /STOCK DP VALUE/);
-  assert.match(html, /doc\.roundedRect/);
+  assert.match(html, /async function pdfAddCartSnapshot/);
+  assert.match(html, /doc\.addImage\(url,"PNG",margin,-offset,w,h\)/);
   assert.match(html, /doc\.output\("blob"\)/);
-  assert.equal([...html.matchAll(/new window\.jspdf\.jsPDF\(\{unit:"mm",format:"a5",orientation:"portrait"\}\)/g)].length, 2);
-  assert.match(html, /calculatedSaleAmount=items\.reduce/);
 });
 test("All warning and confirmation prompts use the app's themed dialog, not browser dialogs", () => {
   assert.doesNotMatch(html, /\b(?:alert|confirm|prompt)\s*\(/);
@@ -1076,16 +1071,12 @@ test("Sale History typography matches the larger Stock-in History details", () =
 });
 
 
-test("PDF exports use cart-style product cards and requested individual/history filename patterns", () => {
-  assert.ok(html.includes("function pdfDrawProductCards(doc,items,y,type,title,subtitle)"));
-  assert.ok(html.includes("function pdfDrawInfoPanel(doc,lines,y,type,title,subtitle)"));
-  assert.ok(html.includes('const filename="CURRENT_STOCK_"+stamp+".PDF"'));
-  assert.ok(html.includes('label=pdfFilenamePart(isSale?record.customerName:record.name,isSale?"SALE":"STOCK")'));
+test("PDF filename formats retain sale/customer and stock/reference conventions", () => {
+  assert.match(html, /function pdfFilenamePart\(value,fallback\)/);
   assert.ok(html.includes('filename=label+"_"+(isSale?"SALE":"STOCK")+"_"+stamp+".PDF"'));
-  assert.ok(html.includes('(isSale?"SALE":"STOCK")+"_HISTORY_"+dateRange+".PDF"'));
-  assert.ok(html.includes('"PAYMENT STATUS: "+status'));
-  assert.ok(html.includes('"STOCK REFERENCE: "+(r.name||"Not specified")'));
-  assert.ok(!html.includes('Vestige_"+(isSale?"Sale":"Stock_In")'));
+  assert.match(html, /\(isSale\?"SALE":"STOCK"\)\+"_HISTORY_"\+dateRange\+"\.PDF"/);
+  assert.match(html, /PAYMENT STATUS:/);
+  assert.match(html, /STOCK REFERENCE:/);
 });
 
 (async () => {
