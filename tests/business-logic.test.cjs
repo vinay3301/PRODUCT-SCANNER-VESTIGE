@@ -178,7 +178,7 @@ test("An entirely free one-unit Actual Sale is valid and deducts one unit", () =
   assert.equal(x.context.businessData.sales[0].total, 0);
 });
 
-test("Record Sale stores a manually selected date and does not deduct stock", () => {
+test("Record Sale stores a manually selected date and deducts paid plus free stock", () => {
   const x = createHarness();
   seedStock(x, k1, assure, 5);
   x.context.currentMode = "selling";
@@ -187,7 +187,8 @@ test("Record Sale stores a manually selected date and does not deduct stock", ()
   x.context.cart = [{ key: k1, product: assure, quantity: 3, freeQuantity: 1 }];
   x.context.postSale();
   const sale = x.context.businessData.sales[0];
-  assert.equal(x.context.getStockQuantity(k1), 5);
+  assert.equal(x.context.getStockQuantity(k1), 2);
+  assert.equal(sale.stockDeducted, true);
   assert.equal(sale.saleType, "record");
   assert.equal(new Date(sale.saleDate).toISOString(), new Date("2026-11-20T14:35").toISOString());
   assert.equal(sale.total, 160);
@@ -207,6 +208,8 @@ test("Record Sale rounds DP upward while preserving original catalogue DP", () =
   x.$("saleDateInput").value = "2026-11-20T14:35";
   x.context.postSale();
   assert.equal(x.context.businessData.sales[0].total, 160);
+  assert.equal(x.context.getStockQuantity(k1), 2);
+  assert.equal(x.context.businessData.sales[0].stockDeducted, true);
   assert.equal(x.context.businessData.sales[0].items[0].product.DP, 73);
 });
 
@@ -348,7 +351,7 @@ test("Editing Actual Sale applies only the inventory difference", () => {
   assert.equal(c.businessData.sales[0].revisions.length, 1);
 });
 
-test("Changing Actual Sale to Record Sale returns the previously deducted units", () => {
+test("Changing Actual Sale to Record Sale keeps the previously deducted units deducted", () => {
   const x = createHarness();
   const sale = addSale(x, "actual", 3, 1);
   const c = x.context;
@@ -358,11 +361,12 @@ test("Changing Actual Sale to Record Sale returns the previously deducted units"
   c.cart = [{ key: k1, product: assure, quantity: 2, freeQuantity: 0 }];
   x.$("saleDateInput").value = "2026-11-20T14:35";
   c.postSale();
-  assert.equal(c.getStockQuantity(k1), 10);
+  assert.equal(c.getStockQuantity(k1), 7);
   assert.equal(c.businessData.sales[0].saleType, "record");
+  assert.equal(c.businessData.sales[0].stockDeducted, true);
 });
 
-test("Changing Record Sale to Actual Sale deducts the new quantities", () => {
+test("Changing Record Sale to Actual Sale keeps stock deducted without double-deducting", () => {
   const x = createHarness();
   const sale = addSale(x, "record", 2, 0);
   const c = x.context;
@@ -373,6 +377,7 @@ test("Changing Record Sale to Actual Sale deducts the new quantities", () => {
   c.postSale();
   assert.equal(c.getStockQuantity(k1), 7);
   assert.equal(c.businessData.sales[0].saleType, "actual");
+  assert.equal(c.businessData.sales[0].stockDeducted, true);
 });
 
 test("Deleting Actual Sale restores all paid and free units", async () => {
@@ -383,7 +388,7 @@ test("Deleting Actual Sale restores all paid and free units", async () => {
   assert.equal(x.context.businessData.sales.length, 0);
 });
 
-test("Deleting Record Sale leaves stock unchanged", async () => {
+test("Deleting a stock-deducting Record Sale restores paid and free quantities", async () => {
   const x = createHarness();
   const sale = addSale(x, "record", 3, 1);
   await x.context.deleteSale(sale.id);
@@ -683,12 +688,15 @@ test("Sale history shows five compact summaries, expands product details, and so
   assert.match(businessSource, /class="history-summary-toggle" data-history-toggle aria-expanded="false"/);
   assert.match(businessSource, /class="history-detail" id=.*hidden/);
   assert.match(businessSource, /function handleHistoryToggle\(event\)/);
+  assert.match(businessSource, /if\(opening\)limitListToTen\(details\)/);
+  assert.match(businessSource, /history-product-row/);
   assert.ok(html.includes('$("salesHistoryList").addEventListener("click",handleHistoryToggle);'));
   assert.match(businessSource, /data-sale-action="edit"/);
   assert.match(businessSource, /data-sale-action="delete"/);
 });
 test("Stock-in history sorts newest first and products alphabetically", () => {
   assert.match(businessSource, /stockIns\|\|\[\]\)\]\.sort\(\(a,b\)=>new Date\(b\.createdAt\)/);
+  assert.match(businessSource, /history-product-row/);
   assert.match(businessSource, /\(r\.items\|\|\[\]\)\]\.sort\(\(a,b\)=>String\(a\?\.product\?\.name/);
 });
 
