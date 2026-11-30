@@ -2055,7 +2055,7 @@ function createCartImage(cartData) {
       const amount=active.reduce((sum,item)=>sum+dp(item)*paid(item),0);
       const pv=active.reduce((sum,item)=>sum+Number(item.product?.pv||0)*paid(item),0);
       const measure=document.createElement("canvas").getContext("2d");
-      const columns={info:500,available:145,quantity:260,total:175};
+      const columns={info:500,available:isSale?145:0,quantity:260,total:175};
       const productWidth=columns.info-30;
       const rows=items.map(item=>{
         measure.font="bold 29px Arial";
@@ -2099,6 +2099,10 @@ function createCartImage(cartData) {
         if(isSale){
           c.font="20px Arial";
           c.fillText("Paid: "+paidQ+"  ·  Free: "+free,xInfo,detailY+39);
+          c.fillText("Free qty",xInfo,detailY+82);
+          c.fillStyle="#fff";roundedRect(c,xInfo+135,detailY+54,112,42,9);c.fill();
+          c.strokeStyle=border;c.lineWidth=2;c.stroke();
+          c.fillStyle=ink;c.font="20px Arial";c.textAlign="center";c.fillText(String(free),xInfo+191,detailY+82);c.textAlign="left";
         }else{
           c.font="20px Arial";
           c.fillText("Quantity added: "+q,xInfo,detailY+39);
