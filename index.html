@@ -2047,49 +2047,110 @@ function createCartImage(cartData) {
   return new Promise((resolve,reject)=>{
     try{
       const items=Array.isArray(cartData.cart)?cartData.cart:[];
-      const width=900,padding=42,cw=width-padding*2,isSale=cartData.cartMode==="selling";
+      const width=1024,padding=32,cw=width-padding*2,isSale=cartData.cartMode==="selling";
       const dp=item=>Number(item.pdfDP??item.product?.DP??0)||0;
       const paid=item=>Math.max(0,Number(item.quantity||0)-(isSale?Number(item.freeQuantity||0):0));
       const active=items.filter(item=>Number(item.quantity)>0);
-      const qty=active.reduce((s,i)=>s+Number(i.quantity||0),0);
-      const amount=active.reduce((s,i)=>s+dp(i)*paid(i),0);
-      const pv=active.reduce((s,i)=>s+Number(i.product?.pv||0)*paid(i),0);
-      const ctx=document.createElement("canvas").getContext("2d");
-      const rows=items.map(item=>{ctx.font="bold 27px Arial";return {item,names:wrapCanvasText(ctx,item.product?.name||"Product",cw-44),h:isSale?218:170};});
-      const meta=cartData.metaLines||[],metaH=meta.length?30+meta.length*31:0;
-      const headerH=105,summaryH=265,gap=13;
-      const height=padding+headerH+rows.reduce((s,r)=>s+r.h+gap,0)+20+summaryH+metaH+110;
+      const qty=active.reduce((sum,item)=>sum+Number(item.quantity||0),0);
+      const amount=active.reduce((sum,item)=>sum+dp(item)*paid(item),0);
+      const pv=active.reduce((sum,item)=>sum+Number(item.product?.pv||0)*paid(item),0);
+      const measure=document.createElement("canvas").getContext("2d");
+      const columns=isSale?{info:448,available:138,quantity:218,total:156}:{info:586,available:0,quantity:218,total:156};
+      const xInfo=padding+26,xAvail=padding+columns.info,xQty=xAvail+columns.available,xTotal=xQty+columns.quantity;
+      const productWidth=columns.info-48;
+      const rows=items.map(item=>{
+        measure.font="bold 30px Arial";
+        const names=wrapCanvasText(measure,item.product?.name||"Product",productWidth);
+        return {item,names,h:names.length>1?164:145};
+      });
+      const meta=Array.isArray(cartData.metaLines)?cartData.metaLines:[];
+      const metaValue=prefix=>meta.find(line=>String(line).toUpperCase().startsWith(prefix))||"";
+      const customer=metaValue("CUSTOMER:");
+      const payment=metaValue("PAYMENT STATUS:");
+      const saleDate=metaValue("SALE DATE:");
+      const stockRef=metaValue("STOCK REFERENCE:");
+      const stockDate=metaValue("STOCK-IN DATE:");
+      const extraMeta=meta.filter(line=>/^(SALE TYPE:|CALCULATION:|STOCK VALUE BEFORE:|STOCK VALUE AFTER:)/i.test(String(line)));
+      const topH=isSale?104:140,summaryH=375,gap=12,summaryGap=28;
+      const rowsHeight=rows.reduce((sum,row)=>sum+row.h,0)+Math.max(0,rows.length-1)*gap;
+      const height=padding+topH+rowsHeight+summaryGap+summaryH+70;
       const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
       const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,width,height);
-      const bg="#f2f7f3",border="#c7d5cc",muted="#68766d",ink="#17251c",green="#28794d";
-      let y=padding;c.fillStyle=ink;c.font="bold 29px Arial";c.fillText(String(cartData.name||"CART"),padding,y+34);
-      c.fillStyle=muted;c.font="17px Arial";c.fillText(String(cartData.dateText||""),padding,y+65);y+=headerH;
+      const bg="#eef6ee",border="#c6d9cc",muted="#59645e",ink="#101b15",green="#08783e",soft="#e1eee3",divider="#d5e3d8";
+      let y=padding;
+      c.fillStyle=ink;
+      if(isSale){
+        c.font="bold 35px Arial";
+        c.fillText(customer.replace(/^CUSTOMER:\s*/i,"")?("Customer: "+customer.replace(/^CUSTOMER:\s*/i,"")):"Customer: Not specified",padding+10,y+36);
+        c.font="30px Arial";c.fillText("Payment: "+(payment.replace(/^PAYMENT STATUS:\s*/i,"")||"NOT SPECIFIED"),padding+10,y+78);
+        c.fillStyle="#aab8ae";c.fillText("|",padding+230,y+78);
+        c.fillStyle=ink;c.fillText("Sale Date: "+saleDate.replace(/^SALE DATE:\s*/i,""),padding+255,y+78);
+      }else{
+        c.font="bold 35px Arial";c.fillText("Stock Reference: "+stockRef.replace(/^STOCK REFERENCE:\s*/i,""),padding+10,y+38);
+        c.font="28px Arial";c.fillStyle=muted;c.fillText("Stock-in Date: "+stockDate.replace(/^STOCK-IN DATE:\s*/i,""),padding+10,y+80);
+        if(extraMeta.length){c.font="19px Arial";c.fillText(extraMeta.map(v=>String(v)).join("  |  "),padding+10,y+106);}
+      }
+      y+=topH;
       rows.forEach(({item,names,h})=>{
-        const q=Number(item.quantity||0),free=Math.min(q,Number(item.freeQuantity||0)),paidQ=q-free;
-        c.fillStyle=bg;roundedRect(c,padding,y,cw,h,18);c.fill();c.strokeStyle=border;c.lineWidth=2;c.stroke();
-        c.fillStyle=ink;c.font="bold 27px Arial";drawTextLines(c,names,padding+22,y+43,34);
-        const dy=y+55+names.length*34;c.fillStyle=muted;c.font="21px Arial";
-        const totalValue=dp(item)*q;
-        c.fillText("DP: "+formatMoney(dp(item)),padding+22,dy);
-        c.fillText("PV: "+String(item.product?.pv??"—"),padding+230,dy);
-        c.fillText("TOTAL VALUE: "+formatMoney(totalValue),padding+410,dy);
-        if(isSale)c.fillText("Available: "+String(item.availableStock??(typeof getStockQuantity==="function"?getStockQuantity(item.key):"—")),padding+22,dy+42);
-        const cx=width-padding-238,cy=y+h/2-35;c.fillStyle="#e8f0eb";roundedRect(c,cx,cy,218,70,17);c.fill();
-        [cx+9,cx+151].forEach((x,i)=>{c.fillStyle="#dcebe1";roundedRect(c,x,cy+8,58,54,13);c.fill();c.fillStyle=ink;c.font="bold 34px Arial";c.textAlign="center";c.fillText(i?" + ":"−",x+29,cy+46);});
-        c.fillStyle=ink;c.font="bold 30px Arial";c.textAlign="center";c.fillText(String(q),cx+109,cy+46);c.textAlign="left";
-        if(isSale){c.fillStyle=muted;c.font="20px Arial";c.fillText("Paid: "+paidQ+"  ·  Free: "+free,padding+22,dy+42);c.fillText("Free qty",padding+22,dy+89);c.fillStyle="#fff";roundedRect(c,padding+145,dy+58,125,49,10);c.fill();c.strokeStyle=border;c.stroke();c.fillStyle=ink;c.textAlign="center";c.font="22px Arial";c.fillText(String(free),padding+207,dy+91);c.textAlign="left";}
-        else{c.fillStyle=muted;c.font="20px Arial";c.fillText("Quantity added: "+q,padding+22,dy+47);}
+        const q=Math.max(0,Number(item.quantity||0));
+        const free=Math.min(q,Math.max(0,Number(item.freeQuantity||0)));
+        const paidQ=Math.max(0,q-free),unitDP=dp(item),totalValue=unitDP*q;
+        c.fillStyle=bg;roundedRect(c,padding,y,cw,h,22);c.fill();
+        c.strokeStyle=border;c.lineWidth=2;c.stroke();
+        c.strokeStyle=divider;c.lineWidth=1.5;
+        [xAvail,xQty,xTotal].filter(x=>x>padding&&x<padding+cw).forEach(x=>{c.beginPath();c.moveTo(x,y+18);c.lineTo(x,y+h-18);c.stroke();});
+        const nameY=y+55;
+        c.fillStyle=ink;c.font="bold 30px Arial";drawTextLines(c,names,xInfo,nameY,36);
+        const detailY=nameY+names.length*36+10;
+        c.fillStyle=muted;c.font="27px Arial";
+        c.fillText("DP: "+formatMoney(unitDP),xInfo,detailY);
+        c.fillText("PV: "+String(item.product?.pv??"—"),xInfo+180,detailY);
+        if(isSale){
+          c.fillStyle=muted;c.font="18px Arial";
+          c.fillText("Paid: "+paidQ+"  ·  Free: "+free,xInfo,detailY+28);
+        }else{
+          c.fillStyle=muted;c.font="19px Arial";
+          c.fillText("Quantity added: "+q,xInfo,detailY+28);
+        }
+        const headY=y+31;
+        c.fillStyle=ink;c.font="bold 22px Arial";c.textAlign="center";
+        if(isSale)c.fillText("Available",xAvail+columns.available/2,headY);
+        c.fillText("Quantity",xQty+columns.quantity/2,headY);
+        c.fillText("Total Value",xTotal+columns.total/2,headY);
+        if(isSale){
+          const available=Number(item.availableStock??(typeof getStockQuantity==="function"?getStockQuantity(item.key):0));
+          c.fillStyle=green;c.font="bold 31px Arial";
+          c.fillText(String(available),xAvail+columns.available/2,y+83);
+        }
+        const controlW=184,controlH=58,controlX=xQty+(columns.quantity-controlW)/2,controlY=y+Math.round((h-controlH)/2)+10;
+        c.fillStyle=soft;roundedRect(c,controlX,controlY,controlW,controlH,26);c.fill();
+        const buttonW=42,buttonH=42,buttonY=controlY+8;
+        [controlX+8,controlX+controlW-buttonW-8].forEach((x,index)=>{
+          c.fillStyle="#d6e8da";roundedRect(c,x,buttonY,buttonW,buttonH,13);c.fill();
+          c.fillStyle="#07351f";c.font="bold 31px Arial";c.textAlign="center";
+          c.fillText(index===0?"−":"+",x+buttonW/2,buttonY+31);
+        });
+        c.fillStyle=ink;c.font="bold 31px Arial";c.textAlign="center";
+        c.fillText(String(q),controlX+controlW/2,controlY+40);
+        c.fillStyle=ink;c.font="bold 30px Arial";
+        c.fillText(formatMoney(totalValue),xTotal+columns.total/2,y+h/2+10);
+        c.textAlign="left";
         y+=h+gap;
       });
-      y+=8;c.fillStyle=bg;roundedRect(c,padding,y,cw,summaryH,18);c.fill();c.strokeStyle=border;c.lineWidth=2;c.stroke();
-      c.fillStyle=ink;c.font="bold 28px Arial";c.fillText("Cart Summary",padding+25,y+48);
-      const summary=(label,value,yy,big)=>{c.fillStyle=muted;c.font=big?"bold 24px Arial":"22px Arial";c.fillText(label,padding+25,yy);c.fillStyle=big?green:ink;c.font=big?"bold 34px Arial":"bold 25px Arial";c.textAlign="right";c.fillText(String(value),width-padding-25,yy);c.textAlign="left";};
-      summary("Total products",active.length,y+101,false);summary("Total quantity",qty,y+146,false);
-      c.beginPath();c.moveTo(padding+22,y+170);c.lineTo(width-padding-22,y+170);c.strokeStyle=border;c.stroke();
-      summary(isSale?"Sale amount":"Total DP",formatCartMoney(amount),y+220,true);summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+252,false);
-      y+=summaryH+14;
-      if(meta.length){const mh=metaH;c.fillStyle="#fff";roundedRect(c,padding,y,cw,mh,14);c.fill();c.strokeStyle=border;c.stroke();c.fillStyle=muted;c.font="bold 19px Arial";meta.forEach((line,i)=>c.fillText(String(line),padding+20,y+34+i*31));}
-      c.fillStyle="#839087";c.font="16px Arial";c.textAlign="center";c.fillText("Product Scanner",width/2,height-28);
+      y+=summaryGap-gap;
+      c.fillStyle=bg;roundedRect(c,padding,y,cw,summaryH,22);c.fill();
+      c.strokeStyle=border;c.lineWidth=2;c.stroke();
+      c.fillStyle=ink;c.font="bold 35px Arial";c.fillText("Cart Summary",padding+34,y+62);
+      const summary=(label,value,yy,big)=>{
+        c.fillStyle=ink;c.font=big?"30px Arial":"29px Arial";c.textAlign="left";c.fillText(label,padding+34,yy);
+        c.fillStyle=big?green:ink;c.font=big?"bold 48px Arial":"bold 31px Arial";c.textAlign="right";c.fillText(String(value),width-padding-34,yy);c.textAlign="left";
+      };
+      summary("Total products",active.length,y+132,false);
+      summary("Total quantity",qty,y+188,false);
+      c.beginPath();c.moveTo(padding+34,y+218);c.lineTo(width-padding-34,y+218);c.strokeStyle=divider;c.lineWidth=2;c.stroke();
+      summary(isSale?"Sale amount":"Total DP",formatCartMoney(amount),y+286,true);
+      summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+344,false);
+      c.fillStyle="#839087";c.font="17px Arial";c.textAlign="center";c.fillText("Product Scanner",width/2,height-24);c.textAlign="left";
       canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not generate cart image.")),"image/png");
     }catch(error){reject(error);}
   });
@@ -2098,7 +2159,7 @@ async function pdfAddCartSnapshot(doc,data){
   const blob=await createCartImage(data);
   const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
   const imageHeight=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image.height);image.onerror=reject;image.src=url;});
-  const pageW=doc.internal.pageSize.getWidth(),pageH=doc.internal.pageSize.getHeight(),margin=7,w=pageW-margin*2,h=w*imageHeight/900;
+  const pageW=doc.internal.pageSize.getWidth(),pageH=doc.internal.pageSize.getHeight(),margin=7,w=pageW-margin*2,h=w*imageHeight/1024;
   let offset=0,first=true;
   while(offset<h){if(!first)doc.addPage();doc.addImage(url,"PNG",margin,-offset,w,h);offset+=pageH;first=false;}
 }
@@ -2689,7 +2750,7 @@ async function shareCurrentStockPdf(){
   const entries=Object.entries(businessData.inventory||{}).filter(([,row])=>Number(row.quantity)>0).sort(compareProductEntriesByName);
   if(!entries.length){showAppAlert("There is no stock quantity to share.");return;}
   if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a5",orientation:"portrait"}),stamp=pdfDateStamp();
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"}),stamp=pdfDateStamp();
   doc.setProperties({title:"Current Stock",subject:"Current stock inventory",creator:"Product Scanner"});
   const items=entries.map(([key,row])=>({key,product:row.product,quantity:Number(row.quantity||0),freeQuantity:0}));
   await pdfAddCartSnapshot(doc,{name:"CURRENT STOCK",dateText:"As on "+pdfDisplayDate(new Date()),cart:items,cartMode:"stocking",metaLines:["STOCK REFERENCE: CURRENT STOCK","GENERATED: "+pdfDisplayDate(new Date())]});
@@ -2875,7 +2936,7 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual")
   if(!records.length){showAppAlert("No history records found for the selected date range.");return;}
   if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
   records.sort((a,b)=>(historyRecordDate(b,type)?.getTime()||0)-(historyRecordDate(a,type)?.getTime()||0));
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a5",orientation:"portrait"});
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
   const saleCalculationMode=isSale?(calculationMode==="record"?"record":"actual"):null;
   doc.setProperties({title:isSale?"Sale PDF":"Stock PDF",subject:"Product Scanner transaction",creator:"Product Scanner"});
   for(let index=0;index<records.length;index++){
