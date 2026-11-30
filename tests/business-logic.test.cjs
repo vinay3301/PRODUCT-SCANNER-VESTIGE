@@ -1038,9 +1038,14 @@ test("Shared PDFs use the pale-green live-cart snapshot with transaction metadat
   assert.match(html, /#c7d5cc/);
   assert.match(html, /Cart Summary/);
   assert.match(html, /Available:/);
-  assert.match(html, /const totalValue=dp\(item\)\*q/);
-  assert.match(html, /TOTAL VALUE:/);
+  assert.match(html, /const width=1200,padding=40,cw=width-padding\*2/);
+  assert.match(html, /QUANTITY/);
+  assert.match(html, /TOTAL VALUE/);
+  assert.match(html, /const totalValue=unitDP\*q/);
   assert.match(html, /formatMoney\(totalValue\)/);
+  assert.match(html, /columns=\{info:500,available:145,quantity:260,total:175\}/);
+  assert.match(html, /format:"a4",orientation:"portrait"/);
+  assert.match(html, /imageW\*imageHeight\/1200/);
   assert.match(html, /Paid: /);
   assert.match(html, /Free qty/);
   assert.match(html, /async function pdfAddCartSnapshot\(doc,data\)/);
