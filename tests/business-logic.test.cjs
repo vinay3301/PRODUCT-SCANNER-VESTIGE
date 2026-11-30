@@ -1077,6 +1077,19 @@ test("Sale History typography matches the larger Stock-in History details", () =
   assert.match(html, /\.sale-history-list \.history-detail\{font-size:15px;line-height:1\.6/);
 });
 
+
+test("PDF exports use cart-style product cards and requested individual/history filename patterns", () => {
+  assert.match(html, /function pdfDrawProductCards\(doc,items,y,type,title,subtitle\)/);
+  assert.match(html, /function pdfDrawInfoPanel\(doc,lines,y,type,title,subtitle\)/);
+  assert.match(html, /filename=\"CURRENT_STOCK_\"\+stamp\+\"\\.PDF\"/);
+  assert.match(html, /label=pdfFilenamePart\(isSale\?record\.customerName:record\.name,isSale\?\"SALE\":\"STOCK\"\)/);
+  assert.match(html, /filename=label\+\"_\"\+\(isSale\?\"SALE\":\"STOCK\"\)\+\"_\"\+stamp\+\"\\.PDF\"/);
+  assert.match(html, /\(isSale\?\"SALE\":\"STOCK\"\)\+\"_HISTORY_\"\+dateRange\+\"\\.PDF\"/);
+  assert.match(html, /PAYMENT STATUS: \"\+status/);
+  assert.match(html, /STOCK REFERENCE: \"\+\(r\.name\|\|\"Not specified\"\)/);
+  assert.doesNotMatch(html, /Vestige_\"\+\(isSale\?\"Sale\":\"Stock_In\"\)/);
+});
+
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {
