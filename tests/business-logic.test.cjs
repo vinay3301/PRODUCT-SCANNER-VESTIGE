@@ -18,7 +18,7 @@ const normalizeEnd = html.indexOf("\nfunction loadCartFromStorage()", normalizeS
 assert.ok(normalizeStart >= 0 && normalizeEnd > normalizeStart, "Could not locate cart normalization function");
 const normalizeSource = html.slice(normalizeStart, normalizeEnd);
 const cartQuantityStart = html.lastIndexOf("function changeCartQuantity(");
-const cartQuantityEnd = html.indexOf("\n// CLEAR CURRENT CART", cartQuantityStart);
+const cartQuantityEnd = html.indexOf("\nfunction getAvailableStockForCart", cartQuantityStart);
 assert.ok(cartQuantityStart >= 0 && cartQuantityEnd > cartQuantityStart, "Could not locate cart quantity handler");
 const cartQuantitySource = html.slice(cartQuantityStart, cartQuantityEnd);
 
