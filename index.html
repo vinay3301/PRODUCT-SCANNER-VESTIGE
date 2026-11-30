@@ -3246,7 +3246,8 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual")
   if(id){const record=records[0],date=historyRecordDate(record,type)||new Date();suffix=pdfDateTimeStamp(date);}
   else if(range)suffix=range.from+"_to_"+range.to;
   else suffix="All_"+pdfDateStamp();
-  const recordLabel=id?(isSale?records[0].customerName:records[0].name):(isSale?"Multiple_Customers":"Multiple_References");
+  const recordLabels=[...new Set(records.map(record=>String(isSale?record.customerName:record.name||"").trim()).filter(Boolean))];
+  const recordLabel=recordLabels.length===1?recordLabels[0]:(isSale?"Multiple_Customers":"Multiple_References");
   const filename="Vestige_"+(isSale?"Sale":"Stock_In")+(id?"_Record":"_History")+(isSale?"_"+saleCalculationMode.toUpperCase()+"_CALCULATIONS":"")+"_"+pdfFilenamePart(recordLabel,isSale?"Customer":"Reference")+"_"+suffix+".pdf";
   const shareDetail=id?(isSale?"Customer: "+(records[0].customerName||"Not specified"):"Reference: "+(records[0].name||"Not specified")):(isSale?"Customers: multiple":"References: multiple");
   await pdfShareOrDownload(doc,filename,isSale?"Sale History":"Stock-in History",title+" · "+shareDetail+" · "+(isSale?saleCalculationMode.toUpperCase()+" MODE calculations":"Stock-in reference")+".");
