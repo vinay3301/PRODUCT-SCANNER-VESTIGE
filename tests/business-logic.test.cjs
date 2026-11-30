@@ -17,7 +17,7 @@ const normalizeStart = html.indexOf("function normalizeCartItem(item)");
 const normalizeEnd = html.indexOf("\nfunction loadCartFromStorage()", normalizeStart);
 assert.ok(normalizeStart >= 0 && normalizeEnd > normalizeStart, "Could not locate cart normalization function");
 const normalizeSource = html.slice(normalizeStart, normalizeEnd);
-const cartQuantityStart = html.indexOf("function changeCartQuantity(key, change)");
+const cartQuantityStart = html.lastIndexOf("function changeCartQuantity(key,change)");
 const cartQuantityEnd = html.indexOf("\n// CLEAR CURRENT CART", cartQuantityStart);
 assert.ok(cartQuantityStart >= 0 && cartQuantityEnd > cartQuantityStart, "Could not locate cart quantity handler");
 const cartQuantitySource = html.slice(cartQuantityStart, cartQuantityEnd);
@@ -423,6 +423,45 @@ test("Editing a multi-product sale removes zero lines and returns only those pro
   assert.equal(c.getStockQuantity(k2), 10);
   assert.equal(c.businessData.sales.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(c.businessData.sales[0].items.map(i => i.key))), [k1]);
+});
+
+test("Editing a two-product sale to zero keeps both rows until checkout, then deletes sale and restores both products", () => {
+  const x = createHarness();
+  const c = x.context;
+  seedStock(x, k1, assure, 10);
+  seedStock(x, k2, conditioner, 10);
+  c.currentMode = "selling";
+  c.cartMode = "selling";
+  c.saleType = "actual";
+  c.cart = [
+    { key: k1, product: assure, quantity: 1, freeQuantity: 0 },
+    { key: k2, product: conditioner, quantity: 1, freeQuantity: 0 }
+  ];
+  c.postSale();
+  const sale = c.businessData.sales[0];
+  assert.ok(sale);
+  assert.equal(c.getStockQuantity(k1), 9);
+  assert.equal(c.getStockQuantity(k2), 9);
+
+  c.editingSaleId = sale.id;
+  c.cartMode = "selling";
+  c.cart = [
+    { key: k1, product: assure, quantity: 1, freeQuantity: 0 },
+    { key: k2, product: conditioner, quantity: 1, freeQuantity: 0 }
+  ];
+  c.changeCartQuantity(k1, -1);
+  assert.equal(c.cart.length, 2, "first zero-quantity product must remain visible");
+  assert.equal(c.cart.find(item => item.key === k1).quantity, 0);
+  c.changeCartQuantity(k2, -1);
+  assert.equal(c.cart.length, 2, "second zero-quantity product must remain visible; cart must not empty");
+  assert.ok(c.cart.every(item => item.quantity === 0));
+
+  c.postSale();
+  assert.equal(c.businessData.sales.length, 0, "fully returned original sale must be deleted");
+  assert.equal(c.getStockQuantity(k1), 10, "first product stock must be restored");
+  assert.equal(c.getStockQuantity(k2), 10, "second product stock must be restored");
+  assert.equal(c.editingSaleId, null);
+  assert.equal(c.cart.length, 0, "cart clears only after successful full-return checkout");
 });
 
 test("Fully returned stock-deducting Record Sale is deleted and its inventory is restored", () => {
