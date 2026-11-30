@@ -17,6 +17,10 @@ const normalizeStart = html.indexOf("function normalizeCartItem(item)");
 const normalizeEnd = html.indexOf("\nfunction loadCartFromStorage()", normalizeStart);
 assert.ok(normalizeStart >= 0 && normalizeEnd > normalizeStart, "Could not locate cart normalization function");
 const normalizeSource = html.slice(normalizeStart, normalizeEnd);
+const cartQuantityStart = html.indexOf("function changeCartQuantity(key, change)");
+const cartQuantityEnd = html.indexOf("\n// CLEAR CURRENT CART", cartQuantityStart);
+assert.ok(cartQuantityStart >= 0 && cartQuantityEnd > cartQuantityStart, "Could not locate cart quantity handler");
+const cartQuantitySource = html.slice(cartQuantityStart, cartQuantityEnd);
 
 function createHarness() {
   const elements = new Map();
@@ -68,6 +72,7 @@ function createHarness() {
   context.showAppConfirm = () => Promise.resolve(true);
   vm.runInNewContext(totalsSource, context, { filename: "index.html#cart-totals" });
   vm.runInNewContext(normalizeSource, context, { filename: "index.html#cart-normalization" });
+  vm.runInNewContext(cartQuantitySource, context, { filename: "index.html#cart-quantity" });
   const originalPostSale = context.postSale;
   context.postSale = () => {
     originalPostSale();
