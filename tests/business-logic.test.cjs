@@ -1034,8 +1034,8 @@ test("Sale and Stock-in histories expose individual and date-range PDF sharing",
 
 test("Shared PDFs use the pale-green live-cart snapshot with transaction metadata", () => {
   assert.match(html, /function createCartImage\(cartData\)/);
-  assert.match(html, /#f2f7f3/);
-  assert.match(html, /#c7d5cc/);
+  assert.match(html, /#eef6ee/);
+  assert.match(html, /#c6d9cc/);
   assert.match(html, /Cart Summary/);
   assert.match(html, /Available:/);
   assert.match(html, /const width=1024,padding=32,cw=width-padding\*2/);
