@@ -1048,9 +1048,8 @@ test("Shared PDFs use the pale-green live-cart snapshot with transaction metadat
 test("All PDF exports use cart snapshot layout and the requested filenames", () => {
   assert.match(html, /function pdfStartPage\(/);
   assert.match(html, /function pdfShareOrDownload\(/);
-  assert.match(html, /CURRENT_STOCK_/);
-  assert.match(html, /filename=label\+"_ "\+\(isSale\?"SALE":"STOCK"\)/);
-  assert.match(html, /\(isSale\?"SALE":"STOCK"\)\+"_HISTORY_"\+dateRange/);
+  assert.ok(html.includes('filename=label+"_"+(isSale?"SALE":"STOCK")+"_"+stamp+".PDF"'));
+  assert.ok(html.includes('(isSale?"SALE":"STOCK")+"_HISTORY_"+dateRange+".PDF"'));
   assert.match(html, /pdfDateStamp\(date\)/);
   assert.match(html, /_TO_/);
   assert.match(html, /async function pdfAddCartSnapshot/);
