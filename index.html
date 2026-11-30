@@ -2949,9 +2949,9 @@ function pdfStartPage(doc,title,subtitle,type){
   doc.setFillColor(248,250,249);doc.rect(0,0,pw,doc.internal.pageSize.getHeight(),"F");
   doc.setFillColor(...c.primary);doc.roundedRect(9,8,pw-18,30,3,3,"F");
   doc.setFillColor(...c.secondary);doc.roundedRect(9,34,pw-18,3,1.5,1.5,"F");
-  doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(220,241,228);doc.text("VESTIGE  |  PRODUCT & BUSINESS MANAGEMENT",13,16);
-  doc.setFontSize(13);doc.setTextColor(255,255,255);doc.text(title,13,26);
-  doc.setFont("helvetica","normal");doc.setFontSize(6.5);doc.setTextColor(232,243,237);doc.text(String(subtitle||""),pw-13,16,{align:"right"});
+  doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(220,241,228);doc.text("VESTIGE  |  PRODUCT & BUSINESS MANAGEMENT",13,16);
+  doc.setFontSize(15);doc.setTextColor(255,255,255);doc.text(title,13,26);
+  doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(232,243,237);doc.text(String(subtitle||""),pw-13,16,{align:"right",maxWidth:pw-75});
   return 44;
 }
 function pdfEnsureSpace(doc,y,height,title,subtitle,type){
@@ -2960,38 +2960,38 @@ function pdfEnsureSpace(doc,y,height,title,subtitle,type){
   return y;
 }
 function pdfDrawSummaryCards(doc,cards,y,type,title="REPORT",subtitle=""){
-  y=pdfEnsureSpace(doc,y,29,title,subtitle,type);
-  const pw=doc.internal.pageSize.getWidth(),gap=2,left=10,totalW=pw-20,w=(totalW-gap*(cards.length-1))/cards.length,h=22;
+  y=pdfEnsureSpace(doc,y,32,title,subtitle,type);
+  const pw=doc.internal.pageSize.getWidth(),gap=2,left=10,totalW=pw-20,w=(totalW-gap*(cards.length-1))/cards.length,h=24;
   const palette=pdfPalette(type),fills=[[232,245,236],[231,242,251],[246,240,255],[255,244,225]];
   cards.forEach((card,i)=>{
     const x=left+i*(w+gap),fill=fills[i%fills.length];
     doc.setFillColor(...fill);doc.roundedRect(x,y,w,h,2.5,2.5,"F");
-    doc.setFont("helvetica","normal");doc.setFontSize(5.8);doc.setTextColor(75,91,81);doc.text(String(card.label).slice(0,18),x+2,y+7);
-    doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...(i===0?palette.primary:palette.secondary));
+    doc.setFont("helvetica","normal");doc.setFontSize(6.8);doc.setTextColor(75,91,81);doc.text(String(card.label).slice(0,18),x+2,y+7);
+    doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(...(i===0?palette.primary:palette.secondary));
     const value=doc.splitTextToSize(String(card.value),w-4);doc.text(value.slice(0,2),x+2,y+15);
   });
   return y+h+7;
 }
 function pdfDrawTable(doc,columns,rows,y,meta){
   const {type,title,subtitle,widths}=meta,pw=doc.internal.pageSize.getWidth(),left=10,tableW=pw-20;
-  const palette=pdfPalette(type),headerH=10;
+  const palette=pdfPalette(type),headerH=11;
   const drawHeader=()=>{
     let x=left;doc.setFillColor(...palette.primary);doc.roundedRect(left,y,tableW,headerH,2,2,"F");
-    columns.forEach((col,i)=>{const w=widths[i];doc.setFont("helvetica","bold");doc.setFontSize(6.2);doc.setTextColor(255,255,255);doc.text(col.label,x+(col.align==="right"?w-3:3),y+6.5,{align:col.align==="right"?"right":"left"});x+=w;});
+    columns.forEach((col,i)=>{const w=widths[i];doc.setFont("helvetica","bold");doc.setFontSize(7.2);doc.setTextColor(255,255,255);doc.text(col.label,x+(col.align==="right"?w-3:3),y+6.5,{align:col.align==="right"?"right":"left"});x+=w;});
     y+=headerH;
   };
   drawHeader();
   rows.forEach((row,index)=>{
     const cells=row.map((value,i)=>doc.splitTextToSize(String(value??""),widths[i]-6));
-    const lines=Math.max(1,...cells.map(v=>v.length)),h=Math.max(9,lines*4+4);
+    const lines=Math.max(1,...cells.map(v=>v.length)),h=Math.max(11,lines*4.8+5);
     const ph=doc.internal.pageSize.getHeight();
     if(y+h>ph-17){doc.addPage();y=pdfStartPage(doc,title,subtitle,type);drawHeader();}
     doc.setFillColor(...(index%2===0?[255,255,255]:palette.soft));doc.rect(left,y,tableW,h,"F");
     doc.setDrawColor(220,228,222);doc.setLineWidth(.2);doc.line(left,y+h,left+tableW,y+h);
     let x=left;
     columns.forEach((col,i)=>{
-      doc.setFont("helvetica",i===0?"bold":"normal");doc.setFontSize(7);doc.setTextColor(38,51,43);
-      doc.text(cells[i],x+(col.align==="right"?widths[i]-3:3),y+5,{align:col.align==="right"?"right":"left"});
+      doc.setFont("helvetica",i===0?"bold":"normal");doc.setFontSize(8);doc.setTextColor(38,51,43);
+      doc.text(cells[i],x+(col.align==="right"?widths[i]-3:3),y+6,{align:col.align==="right"?"right":"left"});
       x+=widths[i];
     });
     y+=h;
@@ -3000,10 +3000,10 @@ function pdfDrawTable(doc,columns,rows,y,meta){
 }
 function pdfDrawRecordHeading(doc,label,stamp,y,type,title,subtitle){
   const pw=doc.internal.pageSize.getWidth(),c=pdfPalette(type);
-  y=pdfEnsureSpace(doc,y,17,title,subtitle,type);
+  y=pdfEnsureSpace(doc,y,19,title,subtitle,type);
   doc.setFillColor(...c.soft);doc.roundedRect(10,y,pw-20,14,2,2,"F");
-  doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...c.primary);doc.text(String(label||"Transaction").slice(0,34),13,y+5.5);
-  doc.setFont("helvetica","normal");doc.setFontSize(6.5);doc.setTextColor(75,91,81);doc.text(String(stamp||""),pw-13,y+10,{align:"right"});
+  doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(...c.primary);doc.text(String(label||"Transaction").slice(0,34),13,y+5.5);
+  doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(75,91,81);doc.text(String(stamp||""),pw-13,y+10,{align:"right"});
   return y+19;
 }
 async function pdfShareOrDownload(doc,filename,title,description){
@@ -3035,7 +3035,7 @@ async function shareCurrentStockPdf(){
     entries.map(([key,row],i)=>[i+1,row.product?.name||"Unknown product",Number(row.quantity||0),Number(row.product?.DP||0).toFixed(2),Number(row.product?.pv||0).toLocaleString("en-IN")]),
     y,{type:"stock",title,subtitle,widths:[8,48,16,25,23]});
   const pages=doc.getNumberOfPages();
-  for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(105,119,109);doc.text("Product Scanner Vestige  •  Current Stock",10,202);doc.text("Page "+p+" of "+pages,pw-10,202,{align:"right"});}
+  for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(105,119,109);doc.text("Product Scanner Vestige  •  Current Stock",10,202);doc.text("Page "+p+" of "+pages,pw-10,202,{align:"right"});}
   const filename="Vestige_Current_Stock_"+stamp+".pdf";
   await pdfShareOrDownload(doc,filename,"Current Stock","Current stock inventory from Product Scanner Vestige.");
 }
@@ -3194,6 +3194,7 @@ function closeHistoryShareDialog(){const dialog=$("historyShareDialog");if(dialo
 function historyRecordDate(record,type){const value=type==="sale"?(record.saleDate||record.createdAt):record.createdAt;const d=new Date(value);return Number.isNaN(d.getTime())?null:d;}
 function historyLocalDate(date){const d=new Date(date),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
 function historyPdfMoney(value){return "Rs. "+numericValue(value).toFixed(2);}
+function pdfFilenamePart(value,fallback){const clean=String(value||"").normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu,"_").replace(/^_+|_+$/g,"").slice(0,42);return clean||fallback;}
 function openHistoryShareDialog(type,id=null){
   const records=type==="sale"?(businessData.sales||[]):(businessData.stockIns||[]);
   const dates=records.map(r=>historyRecordDate(r,type)).filter(Boolean);
@@ -3235,18 +3236,20 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual")
       y=pdfDrawTable(doc,[{label:"PRODUCT NAME"},{label:"QTY",align:"right"},{label:"MRP VALUE",align:"right"},{label:"DP VALUE",align:"right"},{label:"PV",align:"right"}],rows,y,{type:pdfType,title,subtitle,widths:[50,13,20,22,15]});
       y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL QUANTITY",value:items.reduce((sum,item)=>sum+Number(item.quantity||0),0)},{label:"TOTAL DP",value:historyPdfMoney(r.totalDP)},{label:"TOTAL PV",value:Number(r.totalPV||0).toLocaleString("en-IN")}],y,pdfType);
       y=pdfEnsureSpace(doc,y,12,title,subtitle,pdfType);
-      doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(38,51,43);doc.text("STOCK VALUE BEFORE: "+(hasStockValueSnapshot(r.stockValueBefore)?historyPdfMoney(r.stockValueBefore):"Not recorded"),10,y);doc.text("STOCK VALUE AFTER: "+(hasStockValueSnapshot(r.stockValueAfter)?historyPdfMoney(r.stockValueAfter):"Not recorded"),10,y+5);y+=10;
+      doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(38,51,43);doc.text("STOCK VALUE BEFORE: "+(hasStockValueSnapshot(r.stockValueBefore)?historyPdfMoney(r.stockValueBefore):"Not recorded"),10,y);doc.text("STOCK VALUE AFTER: "+(hasStockValueSnapshot(r.stockValueAfter)?historyPdfMoney(r.stockValueAfter):"Not recorded"),10,y+5);y+=10;
     }
     y=pdfEnsureSpace(doc,y,7,title,subtitle,pdfType);doc.setDrawColor(205,218,209);doc.line(14,y,pw-14,y);y+=8;
   });
   const pages=doc.getNumberOfPages();
-  for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(105,119,109);doc.text("Product Scanner Vestige  •  "+(isSale?"Sale History":"Stock-in History"),10,202);doc.text("Page "+p+" of "+pages,pw-10,202,{align:"right"});}
+  for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(105,119,109);doc.text("Product Scanner Vestige  •  "+(isSale?"Sale History":"Stock-in History"),10,202);doc.text("Page "+p+" of "+pages,pw-10,202,{align:"right"});}
   let suffix;
   if(id){const record=records[0],date=historyRecordDate(record,type)||new Date();suffix=pdfDateTimeStamp(date);}
   else if(range)suffix=range.from+"_to_"+range.to;
   else suffix="All_"+pdfDateStamp();
-  const filename="Vestige_"+(isSale?"Sale":"Stock_In")+(id?"_Record":"_History")+(isSale?"_"+saleCalculationMode.toUpperCase()+"_CALCULATIONS":"")+"_"+suffix+".pdf";
-  await pdfShareOrDownload(doc,filename,isSale?"Sale History":"Stock-in History",title+" from Product Scanner Vestige.");
+  const recordLabel=id?(isSale?records[0].customerName:records[0].name):(isSale?"Multiple_Customers":"Multiple_References");
+  const filename="Vestige_"+(isSale?"Sale":"Stock_In")+(id?"_Record":"_History")+(isSale?"_"+saleCalculationMode.toUpperCase()+"_CALCULATIONS":"")+"_"+pdfFilenamePart(recordLabel,isSale?"Customer":"Reference")+"_"+suffix+".pdf";
+  const shareDetail=id?(isSale?"Customer: "+(records[0].customerName||"Not specified"):"Reference: "+(records[0].name||"Not specified")):(isSale?"Customers: multiple":"References: multiple");
+  await pdfShareOrDownload(doc,filename,isSale?"Sale History":"Stock-in History",title+" · "+shareDetail+" · "+(isSale?saleCalculationMode.toUpperCase()+" MODE calculations":"Stock-in reference")+".");
 }
 async function handleSalesHistoryClick(event){const b=event.target.closest("button[data-sale-action]");if(!b)return;const id=b.dataset.saleId;if(b.dataset.saleAction==="edit")await beginSaleEdit(id);if(b.dataset.saleAction==="delete")await deleteSale(id);}
 function exportBusinessBackup(){
