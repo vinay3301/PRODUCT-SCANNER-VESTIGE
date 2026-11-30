@@ -3194,7 +3194,7 @@ function closeHistoryShareDialog(){const dialog=$("historyShareDialog");if(dialo
 function historyRecordDate(record,type){const value=type==="sale"?(record.saleDate||record.createdAt):record.createdAt;const d=new Date(value);return Number.isNaN(d.getTime())?null:d;}
 function historyLocalDate(date){const d=new Date(date),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
 function historyPdfMoney(value){return "Rs. "+numericValue(value).toFixed(2);}
-function pdfFilenamePart(value,fallback){const clean=String(value||"").normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu,"_").replace(/^_+|_+$/g,"").slice(0,42);return clean||fallback;}
+function pdfFilenamePart(value,fallback){const clean=String(value||"").normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu,"_").replace(/^_+|_+$/g,"").slice(0,42);return clean||fallback;}
 function openHistoryShareDialog(type,id=null){
   const records=type==="sale"?(businessData.sales||[]):(businessData.stockIns||[]);
   const dates=records.map(r=>historyRecordDate(r,type)).filter(Boolean);
