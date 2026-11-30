@@ -73,10 +73,17 @@ function createHarness() {
   vm.runInNewContext(totalsSource, context, { filename: "index.html#cart-totals" });
   vm.runInNewContext(normalizeSource, context, { filename: "index.html#cart-normalization" });
   vm.runInNewContext(cartQuantitySource, context, { filename: "index.html#cart-quantity" });
+  const originalShowSalePaymentDialog = context.showSalePaymentDialog;
+  context.paymentDialogRequested = false;
+  context.showSalePaymentDialog = callback => {
+    context.paymentDialogRequested = true;
+    originalShowSalePaymentDialog(callback);
+  };
   const originalPostSale = context.postSale;
   context.postSale = () => {
+    context.paymentDialogRequested = false;
     originalPostSale();
-    if (!context.deferPaymentChoice) {
+    if (!context.deferPaymentChoice && context.paymentDialogRequested) {
       const listener = fakeDocument.listeners.get("created:click");
       if (listener) listener({ target: { closest: () => ({ dataset: { paymentChoice: context.testPaymentChoice || "paid" } }) } });
     }
