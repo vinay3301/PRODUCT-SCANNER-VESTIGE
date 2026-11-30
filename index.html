@@ -2085,7 +2085,6 @@ function createCartImage(cartData) {
         c.font="30px Arial";c.fillText("Payment: "+(payment.replace(/^PAYMENT STATUS:\s*/i,"")||"NOT SPECIFIED"),padding+10,y+78);
         c.fillStyle="#aab8ae";c.fillText("|",padding+230,y+78);
         c.fillStyle=ink;c.fillText("Sale Date: "+saleDate.replace(/^SALE DATE:\s*/i,""),padding+255,y+78);
-        if(extraMeta.length){c.fillStyle=muted;c.font="18px Arial";c.fillText(extraMeta.map(v=>String(v).replace(/^[^:]+:\s*/,"")).join("  |  "),padding+10,y+105);}
       }else{
         c.font="bold 35px Arial";c.fillText("Stock Reference: "+stockRef.replace(/^STOCK REFERENCE:\s*/i,""),padding+10,y+38);
         c.font="28px Arial";c.fillStyle=muted;c.fillText("Stock-in Date: "+stockDate.replace(/^STOCK-IN DATE:\s*/i,""),padding+10,y+80);
