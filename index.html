@@ -2642,8 +2642,8 @@ $("addToCartBtn").addEventListener("click",event=>{
 $("postTransactionBtn").addEventListener("click",postCurrentTransaction);
 $("stockingModeBtn").addEventListener("click",async()=>setBusinessMode("stocking"));
 $("sellingModeBtn").addEventListener("click",async()=>setBusinessMode("selling"));
-$("toggleStockListBtn").addEventListener("click",()=>{const list=$("stockList"),history=$("stockHistoryList"),opening=list.classList.contains("hidden");history.classList.add("hidden");list.classList.toggle("hidden",!opening);if(opening)list.scrollTop=0;renderInventory();});
-$("toggleStockHistoryBtn").addEventListener("click",()=>{const list=$("stockList"),history=$("stockHistoryList"),opening=history.classList.contains("hidden");list.classList.add("hidden");history.classList.toggle("hidden",!opening);if(opening)history.scrollTop=0;renderStockHistory();});
+$("toggleStockListBtn").addEventListener("click",()=>{const list=$("stockList"),history=$("stockHistoryList"),opening=list.classList.contains("hidden");history.classList.add("hidden");list.classList.toggle("hidden",!opening);$("toggleStockListBtn").classList.toggle("active",opening);$("toggleStockHistoryBtn").classList.remove("active");if(opening)list.scrollTop=0;renderInventory();});
+$("toggleStockHistoryBtn").addEventListener("click",()=>{const list=$("stockList"),history=$("stockHistoryList"),opening=history.classList.contains("hidden");list.classList.add("hidden");history.classList.toggle("hidden",!opening);$("toggleStockHistoryBtn").classList.toggle("active",opening);$("toggleStockListBtn").classList.remove("active");if(opening)history.scrollTop=0;renderStockHistory();});
 $("stockHistoryList").addEventListener("click",handleHistoryToggle);
 $("stockHistoryList").addEventListener("click",event=>{const b=event.target.closest("button[data-stock-action=\"edit\"]");if(b)beginStockInEdit(b.dataset.stockId);});
 $("salesHistoryList").addEventListener("click",handleHistoryToggle);
@@ -2688,12 +2688,12 @@ function getSaleStockLimit(key){
   if(editingSaleId){
     const oldSale=businessData.sales.find(s=>s.id===editingSaleId);
     const oldLine=oldSale?.items?.find(i=>i.key===key);
-    if((oldSale?.saleType||"actual")==="actual")limit+=(Number(oldLine?.quantity)||0)+(Number(oldLine?.freeQuantity)||0);
+    if((oldSale?.saleType||"actual")==="actual"||oldSale?.stockDeducted===true)limit+=(Number(oldLine?.quantity)||0)+(Number(oldLine?.freeQuantity)||0);
   }
   return limit;
 }
 function getSaleStockShortages(items=cart){
-  if(saleType!=="actual")return [];
+
   const shortages=[];
   for(const item of items.filter(i=>Number(i.quantity)>0)){
     const required=Number(item.quantity)||0,available=getSaleStockLimit(item.key);
@@ -2703,7 +2703,7 @@ function getSaleStockShortages(items=cart){
 }
 function updateCheckoutButton(){
   const button=$("postTransactionBtn");if(!button)return;
-  const shortages=cartMode==="selling"&&saleType==="actual"?getSaleStockShortages():[];
+  const shortages=cartMode==="selling"?getSaleStockShortages():[];
   button.disabled=!cart.length||transactionBusy||shortages.length>0;
   button.title=shortages.length?"Insufficient stock: "+shortages.map(x=>x.name+" short by "+x.shortage).join(", "):"";
   const notice=$("stockShortageNotice");
@@ -2722,7 +2722,7 @@ function renderStockHistory(){
   el.innerHTML=records.length?records.map((r,index)=>{
     const d=new Date(r.createdAt),items=[...(r.items||[])].sort((a,b)=>String(a?.product?.name||"").localeCompare(String(b?.product?.name||""),"en",{sensitivity:"base"}));
     const qty=items.reduce((sum,i)=>sum+Number(i.quantity||0),0);
-    const lines=items.map(i=>escapeHtml(i.product.name)+" × "+i.quantity+" (MRP "+formatMoney(i.product.MRP)+", DP "+formatMoney(i.product.DP)+", PV "+i.product.pv+")").join("<br>");
+    const lines=items.map(i=>'<div class="history-product-row">'+escapeHtml(i.product.name)+" × "+i.quantity+" (MRP "+formatMoney(i.product.MRP)+", DP "+formatMoney(i.product.DP)+", PV "+i.product.pv+")"+'</div>').join("");
     const stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN");
     const stockBefore=hasStockValueSnapshot(r.stockValueBefore)?formatCartMoney(r.stockValueBefore):"Not recorded",stockAfter=hasStockValueSnapshot(r.stockValueAfter)?formatCartMoney(r.stockValueAfter):"Not recorded";
     const detailsId="stock-history-details-"+index;
@@ -2759,7 +2759,7 @@ async function beginStockInEdit(id){
 function postCurrentTransaction(){if(transactionBusy)return;transactionBusy=true;$("postTransactionBtn").disabled=true;try{if(cartMode==="stocking")postStockIn();else postSale();}finally{transactionBusy=false;updateCheckoutButton();}}
 function setupSalesUI(){
   const style=document.createElement("style");
-  style.textContent=`.business-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business-stat{padding:13px}.business-stat small{font-size:13px;font-weight:650}.business-stat strong{font-size:20px}.business-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.business-actions button,.history-card button{font-size:13px;min-height:43px}.history-detail{font-size:14px;line-height:1.75}.history-card{padding:14px}.history-card strong{font-size:15px}.history-card small{font-size:13px}.sale-type-toggle{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--secondary-bg);flex:none}.sale-type-toggle button{padding:7px 11px;min-height:34px;border-radius:999px;background:transparent;color:var(--subtle-text);font-size:13px;line-height:1.1}.sale-type-toggle button.active{background:var(--green);color:var(--primary-text)}.sale-heading-right{display:flex;align-items:center;gap:8px;min-width:0}.clear-stock-btn{font-size:10px!important;min-height:30px!important;padding:5px 9px!important;justify-self:end;background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}.cart-list{gap:5px;margin-top:9px}.cart-item{padding:7px 9px;gap:8px}.cart-item-prices{gap:8px;margin-top:3px}.sales-overview{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 16px}.sales-overview .business-stat strong{font-size:21px}.sale-product-picker{display:block;margin:12px 0}
+  style.textContent=`.business-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business-stat{padding:13px}.business-stat small{font-size:13px;font-weight:650}.business-stat strong{font-size:20px}.business-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.business-actions button,.history-card button{font-size:13px;min-height:43px}.history-detail{font-size:14px;line-height:1.75;overflow-y:auto;overscroll-behavior-y:auto}.history-product-row{padding:5px 2px;border-bottom:1px solid var(--line)}.history-card{padding:14px}.history-card strong{font-size:15px}.history-card small{font-size:13px}.sale-type-toggle{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--secondary-bg);flex:none}.sale-type-toggle button{padding:7px 11px;min-height:34px;border-radius:999px;background:transparent;color:var(--subtle-text);font-size:13px;line-height:1.1}.sale-type-toggle button.active{background:var(--green);color:var(--primary-text)}.sale-heading-right{display:flex;align-items:center;gap:8px;min-width:0}.clear-stock-btn{font-size:10px!important;min-height:30px!important;padding:5px 9px!important;justify-self:end;background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}.cart-list{gap:5px;margin-top:9px}.cart-item{padding:7px 9px;gap:8px}.cart-item-prices{gap:8px;margin-top:3px}.sales-overview{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 16px}.sales-overview .business-stat strong{font-size:21px}.sale-product-picker{display:block;margin:12px 0}
 .stock-picker-panel{padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:13px}
 #saleStockPickerToggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:10px 12px;text-align:left;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:10px;font-size:14px;font-weight:600}
 #saleStockPickerToggle:focus-visible{outline:2px solid var(--green);outline-offset:2px}
@@ -2770,7 +2770,7 @@ function setupSalesUI(){
 #saleStockResults{display:grid;gap:6px;margin-top:9px;max-height:260px;overflow-y:auto;overscroll-behavior:auto}
 #saleStockResults .manual-search-result{display:block;min-height:46px}
 #saleStockResults .manual-search-result-content{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#saleStockResults .manual-search-stock{white-space:nowrap}.sale-date-field{margin:10px 0}.sale-date-field label{display:block;font-size:13px;color:var(--muted);font-weight:650;margin-bottom:6px}.sale-history-heading{margin:0 0 8px}.sale-history-heading h3{font-size:16px;margin:0}.sale-history-section{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}.sale-history-list{display:grid;gap:7px}.history-summary-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:0;background:transparent!important;color:var(--text)!important;text-align:left;border:0!important;min-height:0!important}.history-summary-toggle>span:first-child{min-width:0;flex:1}.history-summary-toggle strong{display:block}.history-summary-toggle small{display:block}.history-chevron{flex:none;color:var(--green);font-size:20px;font-weight:800}.history-detail[hidden]{display:none!important}.history-export-actions{display:flex;gap:8px;margin:8px 0 10px}.history-export-actions button{width:100%;font-size:13px;min-height:40px}.history-share-button{margin-top:8px;width:100%;min-height:36px;padding:7px 10px;font-size:12px}.sale-payment-dialog{position:fixed;inset:0;z-index:10001;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px}
+#saleStockResults .manual-search-stock{white-space:nowrap}.sale-date-field{margin:10px 0}.sale-date-field label{display:block;font-size:13px;color:var(--muted);font-weight:650;margin-bottom:6px}.sale-history-heading{margin:0 0 8px}.sale-history-heading h3{font-size:16px;margin:0}.sale-history-section{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}.sale-history-list{display:grid;gap:7px}.stock-view-actions button.active{background:var(--green)!important;color:var(--primary-text)!important;border-color:var(--green)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--green) 22%,transparent)}.history-summary-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:0;background:transparent!important;color:var(--text)!important;text-align:left;border:0!important;min-height:0!important}.history-summary-toggle>span:first-child{min-width:0;flex:1}.history-summary-toggle strong{display:block}.history-summary-toggle small{display:block}.history-chevron{flex:none;color:var(--green);font-size:20px;font-weight:800}.history-detail[hidden]{display:none!important}.history-export-actions{display:flex;gap:8px;margin:8px 0 10px}.history-export-actions button{width:100%;font-size:13px;min-height:40px}.history-share-button{margin-top:8px;width:100%;min-height:36px;padding:7px 10px;font-size:12px}.sale-payment-dialog{position:fixed;inset:0;z-index:10001;background:#0008;display:flex;align-items:center;justify-content:center;padding:14px}
 .sale-payment-dialog[hidden]{display:none!important}
 .sale-payment-panel{width:min(100%,310px);padding:16px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:15px;box-shadow:0 12px 36px #0003}
 .sale-payment-panel h3{margin:0 0 5px;font-size:17px}
@@ -2791,13 +2791,13 @@ function setupSalesUI(){
 .app-dialog-actions button{min-width:104px;min-height:42px;padding:9px 13px}
 .app-dialog-cancel{background:var(--secondary-bg);color:var(--text)}
 .app-dialog-confirm{background:var(--green);color:var(--primary-text)}
-.history-share-dialog{position:fixed;inset:0;z-index:10000;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px}.history-share-dialog[hidden]{display:none}.history-share-panel{width:min(100%,420px);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px}.history-share-panel h3{margin:0 0 8px;font-size:18px}.history-share-panel p{margin:0 0 14px;color:var(--muted);font-size:13px}.history-share-panel label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}.history-share-panel input{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:var(--text);font:inherit}.history-share-dialog-actions{display:flex;gap:8px;margin-top:16px}.history-share-dialog-actions button{flex:1;min-height:42px;font-size:13px}.sale-history-list .history-card{padding:8px 10px}.sale-history-list .history-card strong{font-size:15px}.sale-history-list .history-card small{font-size:13px}.sale-history-list .history-detail{font-size:15px;line-height:1.6;margin-top:6px}.sale-history-list .business-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sale-history-list .business-actions button{flex:1 1 100px;min-height:32px;padding:5px 8px}.sale-checkout-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.sale-checkout-actions button{width:100%;min-height:42px;padding:8px 6px;font-size:12px}.clear-sale-cart-btn{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}.danger-action{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}@media(max-width:420px){.business-stat strong,.sales-overview .business-stat strong{font-size:18px}.sale-heading-right{gap:5px}.sale-type-toggle button{padding:7px 8px;font-size:12px}.sale-heading-right .cart-count{padding:4px 7px;font-size:10px}}`;
+.history-share-dialog{position:fixed;inset:0;z-index:10000;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px}.history-share-dialog[hidden]{display:none}.history-share-panel{width:min(100%,420px);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px}.history-share-panel h3{margin:0 0 8px;font-size:18px}.history-share-panel p{margin:0 0 14px;color:var(--muted);font-size:13px}.history-share-panel label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}.history-share-panel input{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:var(--text);font:inherit}.history-calculation-options{display:grid;gap:8px;margin-top:8px}.history-calculation-options label{display:flex;align-items:center;gap:9px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--input-bg);margin:0}.history-calculation-options input{width:18px;height:18px;accent-color:var(--green)}.history-share-dialog-actions{display:flex;gap:8px;margin-top:16px}.history-share-dialog-actions button{flex:1;min-height:42px;font-size:13px}.sale-history-list .history-card{padding:8px 10px}.sale-history-list .history-card strong{font-size:15px}.sale-history-list .history-card small{font-size:13px}.sale-history-list .history-detail{font-size:15px;line-height:1.6;margin-top:6px}.sale-history-list .business-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sale-history-list .business-actions button{flex:1 1 100px;min-height:32px;padding:5px 8px}.sale-checkout-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.sale-checkout-actions button{width:100%;min-height:42px;padding:8px 6px;font-size:12px}.clear-sale-cart-btn{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}.danger-action{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}@media(max-width:420px){.business-stat strong,.sales-overview .business-stat strong{font-size:18px}.sale-heading-right{gap:5px}.sale-type-toggle button{padding:7px 8px;font-size:12px}.sale-heading-right .cart-count{padding:4px 7px;font-size:10px}}`;
   document.head.appendChild(style);
   const shareDialog=document.createElement("div");shareDialog.id="historyShareDialog";shareDialog.className="history-share-dialog";shareDialog.hidden=true;
-  shareDialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="historyShareTitle"><h3 id="historyShareTitle">Share history PDF</h3><p id="historyShareDescription">Choose a date range to include.</p><label for="historyShareFrom">From date</label><input type="date" id="historyShareFrom"><label for="historyShareTo">To date</label><input type="date" id="historyShareTo"><div class="history-share-dialog-actions"><button type="button" class="secondary" id="cancelHistoryShareBtn">Cancel</button><button type="button" class="primary" id="confirmHistoryShareBtn">Create PDF</button></div></div>';
+  shareDialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="historyShareTitle"><h3 id="historyShareTitle">Share history PDF</h3><p id="historyShareDescription">Choose a date range to include.</p><div id="historyShareDateFields"><label for="historyShareFrom">From date</label><input type="date" id="historyShareFrom"><label for="historyShareTo">To date</label><input type="date" id="historyShareTo"></div><div id="historySaleCalculationFields" hidden><label>Sale calculation mode</label><div class="history-calculation-options"><label><input type="radio" name="historySaleCalculation" value="actual"> ACTUAL MODE calculations</label><label><input type="radio" name="historySaleCalculation" value="record"> RECORD MODE calculations</label></div></div><div class="history-share-dialog-actions"><button type="button" class="secondary" id="cancelHistoryShareBtn">Cancel</button><button type="button" class="primary" id="confirmHistoryShareBtn">Create PDF</button></div></div>';
   document.body.appendChild(shareDialog);
   $("cancelHistoryShareBtn").addEventListener("click",closeHistoryShareDialog);
-  $("confirmHistoryShareBtn").addEventListener("click",()=>{const type=shareDialog.dataset.historyType,from=$("historyShareFrom").value,to=$("historyShareTo").value;if(!from||!to||from>to){showAppAlert("Please select a valid date range.");return;}closeHistoryShareDialog();shareHistoryPdf(type,null,{from,to});});
+  $("confirmHistoryShareBtn").addEventListener("click",()=>{const type=shareDialog.dataset.historyType,id=shareDialog.dataset.historyId||null,from=$("historyShareFrom").value,to=$("historyShareTo").value,calculationMode=document.querySelector('input[name="historySaleCalculation"]:checked')?.value;if(type==="sale"&&!calculationMode){showAppAlert("Please choose ACTUAL MODE or RECORD MODE calculations.");return;}if(!id&&(!from||!to||from>to)){showAppAlert("Please select a valid date range.");return;}closeHistoryShareDialog();shareHistoryPdf(type,id,id?null:{from,to},calculationMode);});
   const mrp=$("stockMrpValue");if(mrp)mrp.closest(".business-stat").remove();
   const history=$("salesHistoryList") || document.createElement("div");
   history.id="salesHistoryList";history.classList.remove("hidden");
@@ -3048,7 +3048,7 @@ function renderSalesOverview(){
 }
 async function setSaleType(type){
   const next=type==="record"?"record":"actual";
-  if(editingSaleId){const old=businessData.sales.find(s=>s.id===editingSaleId);if(old&&(old.saleType||"actual")!==next&&!await showAppConfirm("Changing sale type will "+(next==="actual"?"deduct quantities from stock.":"return previously deducted quantities to stock.")+" Continue?"))return;}
+  if(editingSaleId){const old=businessData.sales.find(s=>s.id===editingSaleId);if(old&&(old.saleType||"actual")!==next&&!await showAppConfirm("Changing sale type changes the pricing and sale-date behaviour. Inventory quantities will remain deducted. Continue?"))return;}
   saleType=next;if(saleType==="record"&&!$("saleDateInput").value)$("saleDateInput").value=formatLocalDateTimeInput(new Date());
   $("actualSaleBtn").classList.toggle("active",saleType==="actual");$("recordSaleBtn").classList.toggle("active",saleType==="record");
   $("actualSaleBtn").setAttribute("aria-checked",String(saleType==="actual"));$("recordSaleBtn").setAttribute("aria-checked",String(saleType==="record"));
@@ -3109,7 +3109,7 @@ function saleTotal(items,type=saleType){return items.reduce((sum,item)=>sum+(typ
 function postSale(){
   const items=cart.filter(i=>Number(i.quantity)>0);if(!items.length){showAppAlert("Add products before checking out the sale.");return;}
   const shortages=getSaleStockShortages(items);
-  if(saleType==="actual"&&shortages.length){showAppAlert("Insufficient stock. "+shortages.map(x=>x.name+": required "+x.required+", available "+x.available+" (short by "+x.shortage+").").join(" "));return;}
+  if(shortages.length){showAppAlert("Insufficient stock. "+shortages.map(x=>x.name+": required "+x.required+", available "+x.available+" (short by "+x.shortage+").").join(" "));return;}
   const oldSale=editingSaleId?businessData.sales.find(s=>s.id===editingSaleId):null;if(editingSaleId&&!oldSale){showAppAlert("Sale not found. Reload and try again.");return;}
   if(oldSale&&Date.now()-new Date(oldSale.createdAt).getTime()>7*86400000){showAppAlert("Sales can only be edited within 7 days of the original sale.");return;}
   const saleDate=selectedSaleDate();if(!saleDate){showAppAlert("Choose a valid date and time for this Record Sale.");return;}
@@ -3138,25 +3138,25 @@ function completeSaleCheckout(paymentStatus,items,saleDate,oldSale){
   const keys=new Set([...oldItems.map(i=>i.key),...newItems.map(i=>i.key)]);
   for(const key of keys){
     const old=oldItems.find(i=>i.key===key),fresh=newItems.find(i=>i.key===key);
-    const oldQty=oldType==="actual"?(Number(old?.quantity)||0)+(Number(old?.freeQuantity)||0):0;
-    const newQty=saleType==="actual"?(Number(fresh?.quantity)||0)+(Number(fresh?.freeQuantity)||0):0;
+    const oldQty=oldType==="actual"||oldSale?.stockDeducted===true?(Number(old?.quantity)||0)+(Number(old?.freeQuantity)||0):0;
+    const newQty=(Number(fresh?.quantity)||0)+(Number(fresh?.freeQuantity)||0);
     const current=Number(next.inventory[key]?.quantity)||0,adjusted=current+oldQty-newQty;
     if(adjusted<0){showAppAlert("Insufficient stock for "+(fresh?.product.name||old?.product.name)+". Available: "+(current+oldQty)+", required: "+newQty+".");return;}
     if(old||fresh||next.inventory[key])next.inventory[key]={product:fresh?.product||old?.product||next.inventory[key]?.product,quantity:adjusted,updatedAt:now};
   }
   const total=saleTotal(newItems);
-  if(!sale)next.sales.unshift({id:makeRecordId(),createdAt:now,saleDate,saleType,paymentStatus,customerName:cartName.trim(),items:newItems,total,revisions:[]});
-  else{sale.revisions=Array.isArray(sale.revisions)?sale.revisions:[];sale.revisions.push({revisedAt:now,previousTotal:sale.total,previousItems:JSON.parse(JSON.stringify(sale.items)),previousSaleType:oldType,previousSaleDate:sale.saleDate||sale.createdAt});sale.items=newItems;sale.total=total;sale.saleType=saleType;sale.paymentStatus=paymentStatus;sale.saleDate=saleDate;sale.updatedAt=now;sale.customerName=cartName.trim()||sale.customerName||"";delete sale.payments;delete sale.refunds;}
+  if(!sale)next.sales.unshift({id:makeRecordId(),createdAt:now,saleDate,saleType,stockDeducted:true,paymentStatus,customerName:cartName.trim(),items:newItems,total,revisions:[]});
+  else{sale.revisions=Array.isArray(sale.revisions)?sale.revisions:[];sale.revisions.push({revisedAt:now,previousTotal:sale.total,previousItems:JSON.parse(JSON.stringify(sale.items)),previousSaleType:oldType,previousSaleDate:sale.saleDate||sale.createdAt});sale.items=newItems;sale.total=total;sale.saleType=saleType;sale.stockDeducted=true;sale.paymentStatus=paymentStatus;sale.saleDate=saleDate;sale.updatedAt=now;sale.customerName=cartName.trim()||sale.customerName||"";delete sale.payments;delete sale.refunds;}
   if(!saveBusinessData(next))return;
   const savedType=saleType;editingSaleId=null;cart=[];cartName="";cartMode=currentMode;$("cartName").value="";saleType="actual";$("saleDateInput").value=formatLocalDateTimeInput(new Date());saveCartToStorage();renderCart();renderInventory();renderSalesHistory();renderSalesOverview();
-  setStatus(savedType==="actual"?"Actual Sale saved. Stock has been deducted.":"Record Sale saved. Stock was not changed.");
+  setStatus(savedType==="actual"?"Actual Sale saved. Stock has been deducted.":"Record Sale saved. Stock has been deducted; Record-mode pricing was applied.");
 }
 async function deleteSale(id){
   const original=businessData.sales.find(s=>s.id===id);if(!original)return;
   if(editingSaleId===id){if(!await showAppConfirm("This sale is being edited. Cancel the edit and delete the saved sale?"))return;editingSaleId=null;cart=[];cartName="";$("cartName").value="";saveCartToStorage();}
-  else if(!await showAppConfirm("Permanently delete this sale record?"+((original.saleType||"actual")==="actual"?" Its deducted quantities will be returned to stock.":" Stock will remain unchanged.")))return;
+  else if(!await showAppConfirm("Permanently delete this sale record?"+((original.saleType||"actual")==="actual"||original.stockDeducted===true?" Its deducted quantities will be returned to stock.":" Stock will remain unchanged.")))return;
   const next=JSON.parse(JSON.stringify(businessData)),target=next.sales.find(s=>s.id===id);
-  if((target.saleType||"actual")==="actual"){const now=new Date().toISOString();for(const item of target.items||[]){const qty=(Number(item.quantity)||0)+(Number(item.freeQuantity)||0),current=Number(next.inventory[item.key]?.quantity)||0;next.inventory[item.key]={product:item.product,quantity:current+qty,updatedAt:now};}}
+  if((target.saleType||"actual")==="actual"||target.stockDeducted===true){const now=new Date().toISOString();for(const item of target.items||[]){const qty=(Number(item.quantity)||0)+(Number(item.freeQuantity)||0),current=Number(next.inventory[item.key]?.quantity)||0;next.inventory[item.key]={product:item.product,quantity:current+qty,updatedAt:now};}}
   next.sales=next.sales.filter(s=>s.id!==id);
   if(saveBusinessData(next)){renderInventory();renderSalesHistory();renderSalesOverview();renderCart();setStatus("Sale deleted. Sales totals and stock have been updated.");}
 }
@@ -3172,7 +3172,7 @@ function renderSalesHistory(){
     const items=r.items||[],qty=items.reduce((sum,i)=>sum+Number(i.quantity||0)+Number(i.freeQuantity||0),0);
     const pv=items.reduce((sum,i)=>sum+numericValue(i.product?.pv)*Number(i.quantity||0),0);
     const type=(r.saleType||"actual")==="record"?"Record Sale":"Actual Sale";
-    const lines=items.map(i=>escapeHtml(i.product.name)+" · paid "+Number(i.quantity||0)+" · free "+Number(i.freeQuantity||0)).join("<br>");
+    const lines=items.map(i=>'<div class="history-product-row">'+escapeHtml(i.product.name)+" · paid "+Number(i.quantity||0)+" · free "+Number(i.freeQuantity||0)+'</div>').join("");
     const revisions=(r.revisions||[]).map(v=>"Sale edited "+escapeHtml(new Date(v.revisedAt).toLocaleString("en-IN"))+" · previous total "+formatCartMoney(v.previousTotal)).join("<br>");
     const stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN"),detailsId="sale-history-details-"+index;
     return '<article class="history-card" data-payment-status="'+(r.paymentStatus||"unknown")+'"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'"><span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+' · '+type+' · Payment: '+(r.paymentStatus==="paid"?"PAID":r.paymentStatus==="unpaid"?"UNPAID":"Not recorded")+'</small><small>'+items.length+' product types · '+qty+' total quantity · Amount sold: '+formatCartMoney(r.total)+' · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small>'+(revisions?'<small>'+revisions+'</small>':'')+'</span><span class="history-chevron" aria-hidden="true">＋</span></button><div class="history-detail" id="'+detailsId+'" hidden>'+lines+'</div><button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button><div class="business-actions">'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div></article>';
@@ -3188,22 +3188,22 @@ async function beginSaleEdit(id){
   cart=(sale.items||[]).map(i=>({key:i.key,product:i.product,quantity:(Number(i.quantity)||0)+(Number(i.freeQuantity)||0),freeQuantity:Number(i.freeQuantity)||0,quantityIncludesFree:true}));
   cartName=sale.customerName||"";$("cartName").value=cartName;saveCartToStorage();renderCart();$("cartSection").scrollIntoView({behavior:"smooth",block:"start"});setStatus("Editing sale. Update the cart and save the changes.");
 }
-function handleHistoryToggle(event){const share=event.target.closest("button[data-history-share]");if(share){shareHistoryPdf(share.dataset.historyShare,share.dataset.historyId);return;}const button=event.target.closest("button[data-history-toggle]");if(!button)return;const card=button.closest(".history-card"),details=card?.querySelector(".history-detail");if(!details)return;const opening=details.hidden;details.hidden=!opening;button.setAttribute("aria-expanded",String(opening));const icon=button.querySelector(".history-chevron");if(icon)icon.textContent=opening?"−":"＋";}
+function handleHistoryToggle(event){const share=event.target.closest("button[data-history-share]");if(share){if(share.dataset.historyShare==="sale")openHistoryShareDialog("sale",share.dataset.historyId);else shareHistoryPdf(share.dataset.historyShare,share.dataset.historyId);return;}const button=event.target.closest("button[data-history-toggle]");if(!button)return;const card=button.closest(".history-card"),details=card?.querySelector(".history-detail");if(!details)return;const opening=details.hidden;details.hidden=!opening;if(opening)limitListToTen(details);button.setAttribute("aria-expanded",String(opening));const icon=button.querySelector(".history-chevron");if(icon)icon.textContent=opening?"−":"＋";}
 
 function closeHistoryShareDialog(){const dialog=$("historyShareDialog");if(dialog)dialog.hidden=true;}
 function historyRecordDate(record,type){const value=type==="sale"?(record.saleDate||record.createdAt):record.createdAt;const d=new Date(value);return Number.isNaN(d.getTime())?null:d;}
 function historyLocalDate(date){const d=new Date(date),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
 function historyPdfMoney(value){return "Rs. "+numericValue(value).toFixed(2);}
-function openHistoryShareDialog(type){
+function openHistoryShareDialog(type,id=null){
   const records=type==="sale"?(businessData.sales||[]):(businessData.stockIns||[]);
   const dates=records.map(r=>historyRecordDate(r,type)).filter(Boolean);
   if(!dates.length){showAppAlert("There is no "+(type==="sale"?"sale":"stock-in")+" history to share.");return;}
   const dialog=$("historyShareDialog"),min=new Date(Math.min(...dates.map(d=>d.getTime()))),max=new Date(Math.max(...dates.map(d=>d.getTime())));
   $("historyShareTitle").textContent="Share "+(type==="sale"?"Sale":"Stock-in")+" History PDF";
-  $("historyShareDescription").textContent="Select a date range. Only matching records will be included.";
-  $("historyShareFrom").value=historyLocalDate(min);$("historyShareTo").value=historyLocalDate(max);dialog.dataset.historyType=type;dialog.hidden=false;
+  $("historyShareDescription").textContent=id?"Choose how product DP and sale totals should be calculated for this sale PDF.":"Select a date range. Only matching records will be included.";
+  $("historyShareDateFields").hidden=Boolean(id);$("historySaleCalculationFields").hidden=type!=="sale";$("historyShareFrom").value=historyLocalDate(min);$("historyShareTo").value=historyLocalDate(max);document.querySelectorAll('input[name="historySaleCalculation"]').forEach(option=>option.checked=false);dialog.dataset.historyType=type;dialog.dataset.historyId=id||"";dialog.hidden=false;
 }
-async function shareHistoryPdf(type,id=null,range=null){
+async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual"){
   const isSale=type==="sale",source=isSale?(businessData.sales||[]):(businessData.stockIns||[]);
   let records=id?source.filter(r=>r.id===id):source.slice();
   if(range)records=records.filter(r=>{const d=historyRecordDate(r,type);return d&&historyLocalDate(d)>=range.from&&historyLocalDate(d)<=range.to;});
@@ -3211,8 +3211,9 @@ async function shareHistoryPdf(type,id=null,range=null){
   if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
   records.sort((a,b)=>(historyRecordDate(b,type)?.getTime()||0)-(historyRecordDate(a,type)?.getTime()||0));
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a5",orientation:"portrait"}),pw=doc.internal.pageSize.getWidth(),pdfType=isSale?"sale":"stock";
+  const saleCalculationMode=isSale?(calculationMode==="record"?"record":"actual"):null;
   const title=isSale?"SALE HISTORY":"STOCK-IN HISTORY";
-  const subtitle=id?"Individual transaction":range?(range.from+" to "+range.to):"All saved records";
+  const subtitle=(id?"Individual transaction":range?(range.from+" to "+range.to):"All saved records")+(isSale?" · "+(saleCalculationMode==="record"?"RECORD MODE CALCULATIONS":"ACTUAL MODE CALCULATIONS"):"");
   doc.setProperties({title:"Vestige "+(isSale?"Sale":"Stock-in")+" History",subject:"Product Scanner Vestige transaction history",creator:"Product Scanner Vestige"});
   let y=pdfStartPage(doc,title,subtitle,pdfType);
   const itemRows=[];
@@ -3221,10 +3222,10 @@ async function shareHistoryPdf(type,id=null,range=null){
     y=pdfDrawRecordHeading(doc,isSale?(r.customerName||"Sale #"+(index+1)):(r.name||"Stock-in #"+(index+1)),stamp,y,pdfType,title,subtitle);
     const items=r.items||[];
     if(isSale){
-      const rows=items.map(item=>[item.product?.name||"Unknown product",Number(item.quantity||0),Number(item.freeQuantity||0),historyPdfMoney(item.product?.DP),Number(item.product?.pv||0).toLocaleString("en-IN")]);
+      const rows=items.map(item=>[item.product?.name||"Unknown product",Number(item.quantity||0),Number(item.freeQuantity||0),historyPdfMoney(saleCalculationMode==="record"?getRecordSaleDP(item.product):item.product?.DP),Number(item.product?.pv||0).toLocaleString("en-IN")]);
       y=pdfDrawTable(doc,[{label:"PRODUCT NAME"},{label:"PAID",align:"right"},{label:"FREE",align:"right"},{label:"DP (Rs.)",align:"right"},{label:"PV",align:"right"}],rows,y,{type:pdfType,title,subtitle,widths:[55,13,13,22,17]});
-      const pv=items.reduce((sum,item)=>sum+Number(item.product?.pv||0)*Number(item.quantity||0),0),originalSaleAmount=items.reduce((sum,item)=>sum+numericValue(item.product?.DP)*Number(item.quantity||0),0);
-      y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL UNITS",value:items.reduce((sum,item)=>sum+Number(item.quantity||0)+Number(item.freeQuantity||0),0)},{label:"SALE AMOUNT",value:historyPdfMoney(originalSaleAmount)},{label:"TOTAL PV",value:Number(pv.toFixed(2)).toLocaleString("en-IN")}],y,pdfType,title,subtitle);
+      const pv=items.reduce((sum,item)=>sum+Number(item.product?.pv||0)*Number(item.quantity||0),0),calculatedSaleAmount=items.reduce((sum,item)=>sum+(saleCalculationMode==="record"?getRecordSaleDP(item.product):numericValue(item.product?.DP))*Number(item.quantity||0),0);
+      y=pdfDrawSummaryCards(doc,[{label:"PRODUCT TYPES",value:items.length},{label:"TOTAL UNITS",value:items.reduce((sum,item)=>sum+Number(item.quantity||0)+Number(item.freeQuantity||0),0)},{label:saleCalculationMode==="record"?"RECORD SALE AMOUNT":"ACTUAL SALE AMOUNT",value:historyPdfMoney(calculatedSaleAmount)},{label:"TOTAL PV",value:Number(pv.toFixed(2)).toLocaleString("en-IN")}],y,pdfType,title,subtitle);
       const status=r.paymentStatus==="paid"?"PAID":r.paymentStatus==="unpaid"?"UNPAID":"NOT SPECIFIED";
       y=pdfEnsureSpace(doc,y,12,title,subtitle,pdfType);
       doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...(r.paymentStatus==="paid"?[22,125,65]:r.paymentStatus==="unpaid"?[174,76,48]:[83,96,87]));
@@ -3244,7 +3245,7 @@ async function shareHistoryPdf(type,id=null,range=null){
   if(id){const record=records[0],date=historyRecordDate(record,type)||new Date();suffix=pdfDateTimeStamp(date);}
   else if(range)suffix=range.from+"_to_"+range.to;
   else suffix="All_"+pdfDateStamp();
-  const filename="Vestige_"+(isSale?"Sale":"Stock_In")+(id?"_Record":"_History")+"_"+suffix+".pdf";
+  const filename="Vestige_"+(isSale?"Sale":"Stock_In")+(id?"_Record":"_History")+(isSale?"_"+saleCalculationMode.toUpperCase()+"_CALCULATIONS":"")+"_"+suffix+".pdf";
   await pdfShareOrDownload(doc,filename,isSale?"Sale History":"Stock-in History",title+" from Product Scanner Vestige.");
 }
 async function handleSalesHistoryClick(event){const b=event.target.closest("button[data-sale-action]");if(!b)return;const id=b.dataset.saleId;if(b.dataset.saleAction==="edit")await beginSaleEdit(id);if(b.dataset.saleAction==="delete")await deleteSale(id);}
