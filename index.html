@@ -2047,7 +2047,7 @@ function createCartImage(cartData) {
   return new Promise((resolve,reject)=>{
     try{
       const items=Array.isArray(cartData.cart)?cartData.cart:[];
-      const width=1200,padding=40,cw=width-padding*2,isSale=cartData.cartMode==="selling";
+      const width=1024,padding=32,cw=width-padding*2,isSale=cartData.cartMode==="selling";
       const dp=item=>Number(item.pdfDP??item.product?.DP??0)||0;
       const paid=item=>Math.max(0,Number(item.quantity||0)-(isSale?Number(item.freeQuantity||0):0));
       const active=items.filter(item=>Number(item.quantity)>0);
@@ -2055,95 +2055,103 @@ function createCartImage(cartData) {
       const amount=active.reduce((sum,item)=>sum+dp(item)*paid(item),0);
       const pv=active.reduce((sum,item)=>sum+Number(item.product?.pv||0)*paid(item),0);
       const measure=document.createElement("canvas").getContext("2d");
-      const columns={info:500,available:isSale?145:0,quantity:260,total:175};
-      const productWidth=columns.info-30;
+      const columns=isSale?{info:448,available:138,quantity:218,total:156}:{info:586,available:0,quantity:218,total:156};
+      const xInfo=padding+26,xAvail=padding+columns.info,xQty=xAvail+columns.available,xTotal=xQty+columns.quantity;
+      const productWidth=columns.info-48;
       const rows=items.map(item=>{
-        measure.font="bold 29px Arial";
+        measure.font="bold 30px Arial";
         const names=wrapCanvasText(measure,item.product?.name||"Product",productWidth);
-        const free=Math.min(Number(item.quantity||0),Math.max(0,Number(item.freeQuantity||0)));
-        return {item,names,h:Math.max(isSale?205:178,112+names.length*36+(isSale?65:28))};
+        return {item,names,h:names.length>1?180:145};
       });
       const meta=Array.isArray(cartData.metaLines)?cartData.metaLines:[];
-      const metaH=meta.length?32+meta.length*34:0;
-      const headerH=112,columnHeaderH=68,summaryH=265,gap=14;
-      const rowsHeight=rows.reduce((sum,row)=>sum+row.h+gap,0);
-      const height=padding+headerH+columnHeaderH+rowsHeight+18+summaryH+metaH+90;
+      const metaValue=prefix=>meta.find(line=>String(line).toUpperCase().startsWith(prefix))||"";
+      const customer=metaValue("CUSTOMER:");
+      const payment=metaValue("PAYMENT STATUS:");
+      const saleDate=metaValue("SALE DATE:");
+      const stockRef=metaValue("STOCK REFERENCE:");
+      const stockDate=metaValue("STOCK-IN DATE:");
+      const extraMeta=meta.filter(line=>/^(SALE TYPE:|CALCULATION:|STOCK VALUE BEFORE:|STOCK VALUE AFTER:)/i.test(String(line)));
+      const topH=isSale?120:105,summaryH=375,gap=12,summaryGap=28;
+      const rowsHeight=rows.reduce((sum,row)=>sum+row.h,0)+Math.max(0,rows.length-1)*gap;
+      const height=padding+topH+rowsHeight+summaryGap+summaryH+70;
       const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
       const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,width,height);
-      const bg="#f2f7f3",border="#c7d5cc",muted="#68766d",ink="#17251c",green="#28794d",soft="#e4eee7";
+      const bg="#eef6ee",border="#c6d9cc",muted="#59645e",ink="#101b15",green="#08783e",soft="#e1eee3",divider="#d5e3d8";
       let y=padding;
-      c.fillStyle=ink;c.font="bold 31px Arial";c.fillText(String(cartData.name||"CART"),padding,y+36);
-      c.fillStyle=muted;c.font="19px Arial";c.fillText(String(cartData.dateText||""),padding,y+70);
-      y+=headerH;
-      const xInfo=padding+18,xAvail=padding+columns.info,xQty=xAvail+columns.available,xTotal=xQty+columns.quantity;
-      c.fillStyle=muted;c.font="bold 21px Arial";c.textAlign="center";
-      if(isSale)c.fillText("AVAILABLE",xAvail+columns.available/2,y+35);
-      c.fillText("QUANTITY",xQty+columns.quantity/2,y+35);
-      c.fillText("TOTAL VALUE",xTotal+columns.total/2,y+35);
-      c.textAlign="left";
-      c.strokeStyle=border;c.lineWidth=2;
-      [xAvail,xQty,xTotal].forEach(x=>{c.beginPath();c.moveTo(x,y+8);c.lineTo(x,y+columnHeaderH-5);c.stroke();});
-      y+=columnHeaderH;
+      c.fillStyle=ink;
+      if(isSale){
+        c.font="bold 35px Arial";
+        c.fillText(customer.replace(/^CUSTOMER:\s*/i,"")?("Customer: "+customer.replace(/^CUSTOMER:\s*/i,"")):"Customer: Not specified",padding+10,y+36);
+        c.font="30px Arial";c.fillText("Payment: "+(payment.replace(/^PAYMENT STATUS:\s*/i,"")||"NOT SPECIFIED"),padding+10,y+78);
+        c.fillStyle="#aab8ae";c.fillText("|",padding+230,y+78);
+        c.fillStyle=ink;c.fillText("Sale Date: "+saleDate.replace(/^SALE DATE:\s*/i,""),padding+255,y+78);
+        if(extraMeta.length){c.fillStyle=muted;c.font="18px Arial";c.fillText(extraMeta.map(v=>String(v).replace(/^[^:]+:\s*/,"")).join("  |  "),padding+10,y+105);}
+      }else{
+        c.font="bold 35px Arial";c.fillText("Stock Reference: "+stockRef.replace(/^STOCK REFERENCE:\s*/i,""),padding+10,y+38);
+        c.font="28px Arial";c.fillStyle=muted;c.fillText("Stock-in Date: "+stockDate.replace(/^STOCK-IN DATE:\s*/i,""),padding+10,y+80);
+        if(extraMeta.length){c.font="19px Arial";c.fillText(extraMeta.map(v=>String(v)).join("  |  "),padding+10,y+106);}
+      }
+      y+=topH;
       rows.forEach(({item,names,h})=>{
         const q=Math.max(0,Number(item.quantity||0));
         const free=Math.min(q,Math.max(0,Number(item.freeQuantity||0)));
         const paidQ=Math.max(0,q-free),unitDP=dp(item),totalValue=unitDP*q;
-        c.fillStyle=bg;roundedRect(c,padding,y,cw,h,19);c.fill();
+        c.fillStyle=bg;roundedRect(c,padding,y,cw,h,22);c.fill();
         c.strokeStyle=border;c.lineWidth=2;c.stroke();
-        const nameY=y+43;
-        c.fillStyle=ink;c.font="bold 29px Arial";drawTextLines(c,names,xInfo,nameY,36);
-        const detailY=nameY+names.length*36+8;
-        c.fillStyle=muted;c.font="22px Arial";
+        c.strokeStyle=divider;c.lineWidth=1.5;
+        [xAvail,xQty,xTotal].filter(x=>x>padding&&x<padding+cw).forEach(x=>{c.beginPath();c.moveTo(x,y+18);c.lineTo(x,y+h-18);c.stroke();});
+        const nameY=y+55;
+        c.fillStyle=ink;c.font="bold 30px Arial";drawTextLines(c,names,xInfo,nameY,36);
+        const detailY=nameY+names.length*36+10;
+        c.fillStyle=muted;c.font="27px Arial";
         c.fillText("DP: "+formatMoney(unitDP),xInfo,detailY);
-        c.fillText("PV: "+String(item.product?.pv??"—"),xInfo+190,detailY);
+        c.fillText("PV: "+String(item.product?.pv??"—"),xInfo+180,detailY);
         if(isSale){
-          c.font="20px Arial";
-          c.fillText("Paid: "+paidQ+"  ·  Free: "+free,xInfo,detailY+39);
-          c.fillText("Free qty",xInfo,detailY+82);
-          c.fillStyle="#fff";roundedRect(c,xInfo+135,detailY+54,112,42,9);c.fill();
-          c.strokeStyle=border;c.lineWidth=2;c.stroke();
-          c.fillStyle=ink;c.font="20px Arial";c.textAlign="center";c.fillText(String(free),xInfo+191,detailY+82);c.textAlign="left";
+          c.fillStyle=muted;c.font="18px Arial";
+          c.fillText("Paid: "+paidQ+"  ·  Free: "+free,xInfo,detailY+28);
         }else{
-          c.font="20px Arial";
-          c.fillText("Quantity added: "+q,xInfo,detailY+39);
+          c.fillStyle=muted;c.font="19px Arial";
+          c.fillText("Quantity added: "+q,xInfo,detailY+28);
         }
-        [xAvail,xQty,xTotal].forEach(x=>{c.beginPath();c.moveTo(x,y+16);c.lineTo(x,y+h-16);c.stroke();});
+        const headY=y+31;
+        c.fillStyle=ink;c.font="bold 22px Arial";c.textAlign="center";
+        if(isSale)c.fillText("Available",xAvail+columns.available/2,headY);
+        c.fillText("Quantity",xQty+columns.quantity/2,headY);
+        c.fillText("Total Value",xTotal+columns.total/2,headY);
         if(isSale){
           const available=Number(item.availableStock??(typeof getStockQuantity==="function"?getStockQuantity(item.key):0));
-          c.fillStyle=green;c.font="bold 29px Arial";c.textAlign="center";
-          c.fillText(String(available),xAvail+columns.available/2,y+h/2+10);
+          c.fillStyle=green;c.font="bold 31px Arial";
+          c.fillText(String(available),xAvail+columns.available/2,y+83);
         }
-        const controlW=220,controlH=68,controlX=xQty+(columns.quantity-controlW)/2,controlY=y+h/2-controlH/2;
-        c.fillStyle=soft;roundedRect(c,controlX,controlY,controlW,controlH,22);c.fill();
-        const buttonW=54,buttonH=52,buttonY=controlY+8;
+        const controlW=184,controlH=58,controlX=xQty+(columns.quantity-controlW)/2,controlY=y+Math.round((h-controlH)/2)+10;
+        c.fillStyle=soft;roundedRect(c,controlX,controlY,controlW,controlH,26);c.fill();
+        const buttonW=42,buttonH=42,buttonY=controlY+8;
         [controlX+8,controlX+controlW-buttonW-8].forEach((x,index)=>{
-          c.fillStyle="#d7e8dc";roundedRect(c,x,buttonY,buttonW,buttonH,14);c.fill();
-          c.fillStyle=ink;c.font="bold 34px Arial";c.textAlign="center";c.fillText(index===0?"−":"+",x+buttonW/2,buttonY+38);
+          c.fillStyle="#d6e8da";roundedRect(c,x,buttonY,buttonW,buttonH,13);c.fill();
+          c.fillStyle="#07351f";c.font="bold 31px Arial";c.textAlign="center";
+          c.fillText(index===0?"−":"+",x+buttonW/2,buttonY+31);
         });
-        c.fillStyle=ink;c.font="bold 32px Arial";c.textAlign="center";c.fillText(String(q),controlX+controlW/2,controlY+46);c.textAlign="left";
-        c.fillStyle=ink;c.font="bold 32px Arial";c.textAlign="center";
-        c.fillText(formatMoney(totalValue),xTotal+columns.total/2,y+h/2+11);
+        c.fillStyle=ink;c.font="bold 31px Arial";c.textAlign="center";
+        c.fillText(String(q),controlX+controlW/2,controlY+40);
+        c.fillStyle=ink;c.font="bold 30px Arial";
+        c.fillText(formatMoney(totalValue),xTotal+columns.total/2,y+h/2+10);
         c.textAlign="left";
         y+=h+gap;
       });
-      y+=4;c.fillStyle=bg;roundedRect(c,padding,y,cw,summaryH,19);c.fill();
+      y+=summaryGap-gap;
+      c.fillStyle=bg;roundedRect(c,padding,y,cw,summaryH,22);c.fill();
       c.strokeStyle=border;c.lineWidth=2;c.stroke();
-      c.fillStyle=ink;c.font="bold 30px Arial";c.fillText("Cart Summary",padding+28,y+50);
-      const summary=(label,value,yy,big)=>{c.fillStyle=muted;c.font=big?"bold 25px Arial":"23px Arial";c.fillText(label,padding+28,yy);c.fillStyle=big?green:ink;c.font=big?"bold 36px Arial":"bold 27px Arial";c.textAlign="right";c.fillText(String(value),width-padding-28,yy);c.textAlign="left";};
-      summary("Total products",active.length,y+106,false);
-      summary("Total quantity",qty,y+153,false);
-      c.beginPath();c.moveTo(padding+24,y+178);c.lineTo(width-padding-24,y+178);c.strokeStyle=border;c.lineWidth=2;c.stroke();
-      summary(isSale?"Sale amount":"Total DP",formatCartMoney(amount),y+229,true);
-      summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+259,false);
-      y+=summaryH+15;
-      if(meta.length){
-        c.fillStyle="#fff";roundedRect(c,padding,y,cw,metaH,15);c.fill();
-        c.strokeStyle=border;c.lineWidth=2;c.stroke();
-        c.fillStyle=muted;c.font="bold 20px Arial";
-        meta.forEach((line,index)=>c.fillText(String(line),padding+22,y+36+index*34));
-      }
-      c.fillStyle="#839087";c.font="17px Arial";c.textAlign="center";
-      c.fillText("Product Scanner",width/2,height-28);c.textAlign="left";
+      c.fillStyle=ink;c.font="bold 35px Arial";c.fillText("Cart Summary",padding+34,y+62);
+      const summary=(label,value,yy,big)=>{
+        c.fillStyle=ink;c.font=big?"30px Arial":"29px Arial";c.textAlign="left";c.fillText(label,padding+34,yy);
+        c.fillStyle=big?green:ink;c.font=big?"bold 48px Arial":"bold 31px Arial";c.textAlign="right";c.fillText(String(value),width-padding-34,yy);c.textAlign="left";
+      };
+      summary("Total products",active.length,y+132,false);
+      summary("Total quantity",qty,y+188,false);
+      c.beginPath();c.moveTo(padding+34,y+218);c.lineTo(width-padding-34,y+218);c.strokeStyle=divider;c.lineWidth=2;c.stroke();
+      summary(isSale?"Sale amount":"Total DP",formatCartMoney(amount),y+286,true);
+      summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+344,false);
+      c.fillStyle="#839087";c.font="17px Arial";c.textAlign="center";c.fillText("Product Scanner",width/2,height-24);c.textAlign="left";
       canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not generate cart image.")),"image/png");
     }catch(error){reject(error);}
   });
@@ -2152,7 +2160,7 @@ async function pdfAddCartSnapshot(doc,data){
   const blob=await createCartImage(data);
   const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
   const imageHeight=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image.height);image.onerror=reject;image.src=url;});
-  const pageW=doc.internal.pageSize.getWidth(),pageH=doc.internal.pageSize.getHeight(),margin=7,w=pageW-margin*2,h=w*imageHeight/900;
+  const pageW=doc.internal.pageSize.getWidth(),pageH=doc.internal.pageSize.getHeight(),margin=7,w=pageW-margin*2,h=w*imageHeight/1024;
   let offset=0,first=true;
   while(offset<h){if(!first)doc.addPage();doc.addImage(url,"PNG",margin,-offset,w,h);offset+=pageH;first=false;}
 }
