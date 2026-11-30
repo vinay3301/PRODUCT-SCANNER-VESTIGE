@@ -840,7 +840,8 @@ test("Sale PDF sharing requires an explicit Actual or Record calculation choice"
   assert.match(html, /Please choose ACTUAL MODE or RECORD MODE calculations/);
   assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):item\.product\?\.DP/);
   assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):numericValue\(item\.product\?\.DP\)/);
-  assert.match(html, /saleCalculationMode\.toUpperCase\(\).*CALCULATIONS/);
+  assert.match(html, /saleCalculationMode\.toUpperCase\(\)/);
+  assert.match(html, /RECORD MODE calculations/);
   assert.match(html, /if\(share\.dataset\.historyShare==="sale"\)openHistoryShareDialog\("sale",share\.dataset\.historyId\)/);
 });
 
@@ -1034,14 +1035,12 @@ test("Sale and Stock-in histories expose individual and date-range PDF sharing",
 test("Shared Sale and Stock-in PDFs include customer or reference names and use larger typography", () => {
   assert.match(html, /function pdfFilenamePart\(value,fallback\)/);
   assert.match(html, /isSale\?record\.customerName:record\.name/);
-  assert.match(html, /recordLabels\.length===1\?recordLabels\[0\]/);
-  assert.match(html, /pdfFilenamePart\(recordLabel,isSale\?"Customer":"Reference"\)/);
+  assert.match(html, /label=pdfFilenamePart\(isSale\?record\.customerName:record\.name/);
   assert.match(html, /Customer: .*records\[0\]\.customerName/);
-  assert.match(html, /Reference: .*records\[0\]\.name/);
-  assert.match(html, /doc\.setFontSize\(15\).*doc\.text\(title,13,26\)/);
-  assert.match(html, /doc\.setFontSize\(8\);doc\.setTextColor\(38,51,43\)/);
-  assert.match(html, /doc\.setFontSize\(7\.2\)/);
-  assert.match(html, /doc\.setFontSize\(9\).*palette\.primary/);
+  assert.match(html, /Stock reference: .*records\[0\]\.name/);
+  assert.match(html, /function pdfDrawProductCards\(/);
+  assert.match(html, /doc\.setFontSize\(10\.5\);doc\.setTextColor\(23,37,28\)/);
+  assert.match(html, /doc\.setFontSize\(7\.8\)/);
 });
 
 test("All PDF exports use descriptive Vestige filenames, mobile portrait layout and cart-inspired branded layouts", () => {
@@ -1049,12 +1048,11 @@ test("All PDF exports use descriptive Vestige filenames, mobile portrait layout 
   assert.match(html, /function pdfDrawSummaryCards\(/);
   assert.match(html, /function pdfDrawTable\(/);
   assert.match(html, /function pdfShareOrDownload\(/);
-  assert.match(html, /Vestige_Current_Stock_/);
-  assert.match(html, /isSale\?"Sale":"Stock_In"/);
-  assert.match(html, /id\?"_Record":"_History"/);
-  assert.match(html, /else if\(range\)suffix=range\.from\+"_to_"\+range\.to/);
-  assert.match(html, /pdfDateTimeStamp\(date\)/);
-  assert.match(html, /_to_/);
+  assert.match(html, /CURRENT_STOCK_/);
+  assert.match(html, /filename=label\+"_"\+\(isSale\?"SALE":"STOCK"\)/);
+  assert.match(html, /\(isSale\?"SALE":"STOCK"\)\+"_HISTORY_"\+dateRange/);
+  assert.match(html, /pdfDateStamp\(date\)/);
+  assert.match(html, /_TO_/);
   assert.match(html, /PAYMENT STATUS:/);
   assert.match(html, /SALE TYPE:/);
   assert.match(html, /STOCK DP VALUE/);
