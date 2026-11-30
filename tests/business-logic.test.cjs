@@ -708,7 +708,7 @@ test("Sale PDF sharing requires an explicit Actual or Record calculation choice"
   assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):item\.product\?\.DP/);
   assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):numericValue\(item\.product\?\.DP\)/);
   assert.match(html, /saleCalculationMode\.toUpperCase\(\).*CALCULATIONS/);
-  assert.match(html, /data-history-share==="sale"\)openHistoryShareDialog\("sale",share\.dataset\.historyId\)/);
+  assert.match(html, /if\(share\.dataset\.historyShare==="sale"\)openHistoryShareDialog\("sale",share\.dataset\.historyId\)/);
 });
 
 test("Sale history shows five compact summaries, expands product details, and sorts newest first", () => {
