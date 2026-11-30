@@ -694,6 +694,12 @@ test("Sale history layout has side-by-side checkout and clear-cart actions", () 
   assert.match(html, /CHECK OUT SALE/);
   assert.match(html, /clearButton\.addEventListener\("click"/);
 });
+test("Stock list and Stock-in History buttons reflect the currently open panel", () => {
+  assert.match(html, /toggleStockListBtn"\)\.classList\.toggle\("active",opening\)/);
+  assert.match(html, /toggleStockHistoryBtn"\)\.classList\.toggle\("active",opening\)/);
+  assert.match(html, /stock-view-actions button\.active/);
+});
+
 test("Sale history shows five compact summaries, expands product details, and sorts newest first", () => {
   assert.match(businessSource, /records=\[\.\.\.\(businessData\.sales\|\|\[\]\)\]\.sort\(\(a,b\)=>new Date\(b\.saleDate\|\|b\.createdAt\)/);
   assert.match(businessSource, /limitListTo\(el,5,"auto"\)/);
