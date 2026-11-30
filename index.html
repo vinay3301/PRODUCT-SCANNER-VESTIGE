@@ -2179,7 +2179,14 @@ async function pdfAddCartSnapshot(doc,data){
     const first=start===0,last=end===rows.length;
     const rowTop=padding+topH+rows.slice(0,start).reduce((sum,row)=>sum+row.h+gap,0);
     const rowBottom=padding+topH+rows.slice(0,end).reduce((sum,row)=>sum+row.h,0)+Math.max(0,end-1)*gap;
-    pages.push({top:first?0:rowTop,bottom:last?source.height:rowBottom});
+    if(last){
+      const combinedHeight=source.height-(first?0:rowTop);
+      const maxCropHeight=maxH*width/maxW;
+      if(combinedHeight>maxCropHeight){
+        pages.push({top:first?0:rowTop,bottom:rowBottom});
+        pages.push({top:summaryY,bottom:source.height});
+      }else pages.push({top:first?0:rowTop,bottom:source.height});
+    }else pages.push({top:first?0:rowTop,bottom:rowBottom});
   }
   for(let index=0;index<pages.length;index++){
     const page=pages[index],cropH=Math.max(1,Math.min(source.height,page.bottom)-page.top);
