@@ -541,7 +541,7 @@ test("Every static event-listener target is present in the HTML or generated UI 
 
 test("Stock List shows ten products while histories retain three-entry scroll chaining", () => {
   assert.match(html, /limitListToTen\(el\)/);
-  assert.match(html, /limitListTo\(el,5,"auto"\)/);
+  assert.match(html, /limitListTo\(el,3,"auto"\)/);
   assert.match(html, /function limitListTo\(el,visibleCount,overscrollBehavior="auto"\)/);
   const x = createHarness();
   const children = Array.from({ length: 12 }, (_, i) => ({
@@ -577,7 +577,7 @@ test("Stock-In and Sale carts show six entries and scroll only inside the produc
 
 test("Stock-in History shows three compact summaries with expandable alphabetized products", () => {
   assert.ok(businessSource.includes("function renderStockHistory()"));
-  assert.match(businessSource, /limitListTo\(el,5,"auto"\)/);
+  assert.match(businessSource, /limitListTo\(el,3,"auto"\)/);
   assert.match(businessSource, /class="history-summary-toggle" data-history-toggle aria-expanded="false"/);
   assert.match(businessSource, /class="history-detail" id=.*hidden/);
   assert.ok(html.includes('$("stockHistoryList").addEventListener("click",handleHistoryToggle);'));
@@ -779,7 +779,7 @@ test("Sale PDF sharing requires an explicit Actual or Record calculation choice"
 
 test("Sale history shows three compact summaries, expands product details, and sorts newest first", () => {
   assert.match(businessSource, /records=\[\.\.\.\(businessData\.sales\|\|\[\]\)\]\.sort\(\(a,b\)=>new Date\(b\.saleDate\|\|b\.createdAt\)/);
-  assert.match(businessSource, /limitListTo\(el,5,"auto"\)/);
+  assert.match(businessSource, /limitListTo\(el,3,"auto"\)/);
   assert.match(businessSource, /class="history-summary-toggle" data-history-toggle aria-expanded="false"/);
   assert.match(businessSource, /class="history-detail" id=.*hidden/);
   assert.match(businessSource, /function handleHistoryToggle\(event\)/);
