@@ -2061,7 +2061,7 @@ function createCartImage(cartData) {
       const rows=items.map(item=>{
         measure.font="bold 30px Arial";
         const names=wrapCanvasText(measure,item.product?.name||"Product",productWidth);
-        return {item,names,h:names.length>1?180:145};
+        return {item,names,h:names.length>1?164:145};
       });
       const meta=Array.isArray(cartData.metaLines)?cartData.metaLines:[];
       const metaValue=prefix=>meta.find(line=>String(line).toUpperCase().startsWith(prefix))||"";
@@ -2071,7 +2071,7 @@ function createCartImage(cartData) {
       const stockRef=metaValue("STOCK REFERENCE:");
       const stockDate=metaValue("STOCK-IN DATE:");
       const extraMeta=meta.filter(line=>/^(SALE TYPE:|CALCULATION:|STOCK VALUE BEFORE:|STOCK VALUE AFTER:)/i.test(String(line)));
-      const topH=isSale?120:105,summaryH=375,gap=12,summaryGap=28;
+      const topH=isSale?104:140,summaryH=375,gap=12,summaryGap=28;
       const rowsHeight=rows.reduce((sum,row)=>sum+row.h,0)+Math.max(0,rows.length-1)*gap;
       const height=padding+topH+rowsHeight+summaryGap+summaryH+70;
       const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
