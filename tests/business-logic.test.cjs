@@ -1073,7 +1073,9 @@ test("All PDF exports use cart snapshot layout and the requested filenames", () 
   assert.match(html, /cardBounds\[end-1\]\.bottom\+pad/);
   assert.match(html, /pages\.push\(\{top:Math\.max\(0,summaryTop-pad\),bottom:source\.height\}\)/);
   assert.match(html, /crop\.getContext\("2d"\)\.drawImage\(source,0,page\.top,width,cropH,0,0,width,cropH\)/);
-  assert.match(html, /doc\.addImage\(pageUrl,"PNG"/);
+  assert.match(html, /pageCanvas\.width=width/);
+  assert.match(html, /pageCanvas\.height=Math\.ceil\(width\*maxH\/maxW\)/);
+  assert.match(html, /doc\.addImage\(finalUrl,"PNG",margin,margin,maxW,maxH\)/);
   assert.match(html, /doc\.output\("blob"\)/);
 });
 test("All warning and confirmation prompts use the app's themed dialog, not browser dialogs", () => {
