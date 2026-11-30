@@ -1077,15 +1077,15 @@ test("Sale History typography matches the larger Stock-in History details", () =
 
 
 test("PDF exports use cart-style product cards and requested individual/history filename patterns", () => {
-  assert.match(html, /function pdfDrawProductCards\(doc,items,y,type,title,subtitle\)/);
-  assert.match(html, /function pdfDrawInfoPanel\(doc,lines,y,type,title,subtitle\)/);
-  assert.match(html, /const filename=\"CURRENT_STOCK_\"\+stamp\+\"\\.PDF\"/);
-  assert.match(html, /label=pdfFilenamePart\(isSale\?record\.customerName:record\.name,isSale\?\"SALE\":\"STOCK\"\)/);
-  assert.match(html, /filename=label\+\"_\"\+\(isSale\?\"SALE\":\"STOCK\"\)\+\"_\"\+stamp\+\"\\.PDF\"/);
-  assert.match(html, /\(isSale\?\"SALE\":\"STOCK\"\)\+\"_HISTORY_\"\+dateRange\+\"\\.PDF\"/);
-  assert.match(html, /PAYMENT STATUS: \"\+status/);
-  assert.match(html, /STOCK REFERENCE: \"\+\(r\.name\|\|\"Not specified\"\)/);
-  assert.doesNotMatch(html, /Vestige_\"\+\(isSale\?\"Sale\":\"Stock_In\"\)/);
+  assert.ok(html.includes("function pdfDrawProductCards(doc,items,y,type,title,subtitle)"));
+  assert.ok(html.includes("function pdfDrawInfoPanel(doc,lines,y,type,title,subtitle)"));
+  assert.ok(html.includes('const filename="CURRENT_STOCK_"+stamp+".PDF"'));
+  assert.ok(html.includes('label=pdfFilenamePart(isSale?record.customerName:record.name,isSale?"SALE":"STOCK")'));
+  assert.ok(html.includes('filename=label+"_"+(isSale?"SALE":"STOCK")+"_"+stamp+".PDF"'));
+  assert.ok(html.includes('(isSale?"SALE":"STOCK")+"_HISTORY_"+dateRange+".PDF"'));
+  assert.ok(html.includes('"PAYMENT STATUS: "+status'));
+  assert.ok(html.includes('"STOCK REFERENCE: "+(r.name||"Not specified")'));
+  assert.ok(!html.includes('Vestige_"+(isSale?"Sale":"Stock_In")'));
 });
 
 (async () => {
