@@ -3048,7 +3048,7 @@ function renderSalesOverview(){
 }
 async function setSaleType(type){
   const next=type==="record"?"record":"actual";
-  if(editingSaleId){const old=businessData.sales.find(s=>s.id===editingSaleId);if(old&&(old.saleType||"actual")!==next&&!await showAppConfirm("Changing sale type will "+(next==="actual"?"deduct quantities from stock.":"return previously deducted quantities to stock.")+" Continue?"))return;}
+  if(editingSaleId){const old=businessData.sales.find(s=>s.id===editingSaleId);if(old&&(old.saleType||"actual")!==next&&!await showAppConfirm("Changing sale type changes the pricing and sale-date behaviour. Inventory quantities will remain deducted. Continue?"))return;}
   saleType=next;if(saleType==="record"&&!$("saleDateInput").value)$("saleDateInput").value=formatLocalDateTimeInput(new Date());
   $("actualSaleBtn").classList.toggle("active",saleType==="actual");$("recordSaleBtn").classList.toggle("active",saleType==="record");
   $("actualSaleBtn").setAttribute("aria-checked",String(saleType==="actual"));$("recordSaleBtn").setAttribute("aria-checked",String(saleType==="record"));
