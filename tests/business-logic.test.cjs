@@ -700,6 +700,17 @@ test("Stock list and Stock-in History buttons reflect the currently open panel",
   assert.match(html, /stock-view-actions button\.active/);
 });
 
+test("Sale PDF sharing requires an explicit Actual or Record calculation choice", () => {
+  assert.match(html, /name="historySaleCalculation" value="actual"/);
+  assert.match(html, /name="historySaleCalculation" value="record"/);
+  assert.match(html, /type==="sale"&&!calculationMode/);
+  assert.match(html, /Please choose ACTUAL MODE or RECORD MODE calculations/);
+  assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):item\.product\?\.DP/);
+  assert.match(html, /saleCalculationMode==="record"\?getRecordSaleDP\(item\.product\):numericValue\(item\.product\?\.DP\)/);
+  assert.match(html, /saleCalculationMode\.toUpperCase\(\).*CALCULATIONS/);
+  assert.match(html, /data-history-share==="sale"\)openHistoryShareDialog\("sale",share\.dataset\.historyId\)/);
+});
+
 test("Sale history shows five compact summaries, expands product details, and sorts newest first", () => {
   assert.match(businessSource, /records=\[\.\.\.\(businessData\.sales\|\|\[\]\)\]\.sort\(\(a,b\)=>new Date\(b\.saleDate\|\|b\.createdAt\)/);
   assert.match(businessSource, /limitListTo\(el,5,"auto"\)/);
