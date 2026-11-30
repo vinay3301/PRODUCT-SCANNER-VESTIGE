@@ -208,7 +208,7 @@ Stock-in History is in Stock mode; Sale History is in Selling mode. Both history
 | **Share this Stock-in PDF / Share this Sale PDF** | Creates a PDF for that individual history record. Sale PDFs first require an explicit choice between ACTUAL MODE calculations (original catalogue DP) and RECORD MODE calculations (rounded Record DP, including the Assure Hair Shampoo 200ML ₹200 override); both product DP values and sale amount totals use the selected calculation. No calculation is preselected. Stock-in PDFs include the saved Stock Value Before and Stock Value After amounts. |
 | **Share Stock-In History / Share Sale History PDF** | Opens a date-range selector. For Sale History PDFs, you must also choose ACTUAL MODE or RECORD MODE calculations before creating the PDF; no calculation is preselected. |
 | **UNPAID SALES** | When unpaid records exist, the filter button can show only unpaid sales; tap it again to show all sales. |
-| **Edit / Return** | Available on eligible recent sale records (within seven days of their original creation). Loads the saved sale into the Sale Cart so it can be corrected and saved again. When editing an Actual Sale, the stock adjustment is recalculated against the original transaction. |
+| **Edit / Return** | Available on eligible recent sale records (within seven days of their original creation). Loads the saved sale into the Sale Cart so it can be corrected and saved again. A product reduced to zero stays in the editing cart until checkout; its previously deducted quantity is then returned to stock. If every product is reduced to zero, the sale is deleted and its deducted stock is restored. |
 | **Delete** | Permanently deletes the selected sale record after an in-app confirmation. If the sale had deducted stock (including new Record Sales), its deducted quantities are returned to stock. Older Record Sale entries created before this update remain non-deducting when deleted. |
 
 Sale History is ordered newest first by sale date/time. Stock-in History is ordered newest first by stock-in creation time. Expanded Sale History and Stock-in History product details show up to 10 rows at a time, then scroll internally with page scroll chaining. Products inside an expanded stock-in record are alphabetically ordered.
@@ -273,7 +273,7 @@ To keep the page compact on phones:
 
 - Manual catalogue search shows up to **five matching products** in its visible area.
 - The Stock List shows up to **10 products** in its visible area; only positive stock quantities are listed. The View Stock List and Stock-in History buttons highlight the currently open panel.
-- Stock-in History and Sale History each show up to **five transaction summaries** in their visible areas.
+- Stock-in History and Sale History each show up to **three transaction summaries** in their visible areas.
 - Additional items remain accessible by scrolling within each list. When a list reaches its top or bottom, continued scrolling can move the surrounding page rather than trapping the gesture.
 - History summaries start collapsed. Product details appear only when an individual record is expanded.
 - The Stock List is alphabetical. Both histories are newest first.
