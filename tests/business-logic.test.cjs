@@ -1079,7 +1079,7 @@ test("Sale History typography matches the larger Stock-in History details", () =
 test("PDF exports use cart-style product cards and requested individual/history filename patterns", () => {
   assert.match(html, /function pdfDrawProductCards\(doc,items,y,type,title,subtitle\)/);
   assert.match(html, /function pdfDrawInfoPanel\(doc,lines,y,type,title,subtitle\)/);
-  assert.match(html, /filename=\"CURRENT_STOCK_\"\+stamp\+\"\\.PDF\"/);
+  assert.match(html, /const filename=\"CURRENT_STOCK_\"\+stamp\+\"\\.PDF\"/);
   assert.match(html, /label=pdfFilenamePart\(isSale\?record\.customerName:record\.name,isSale\?\"SALE\":\"STOCK\"\)/);
   assert.match(html, /filename=label\+\"_\"\+\(isSale\?\"SALE\":\"STOCK\"\)\+\"_\"\+stamp\+\"\\.PDF\"/);
   assert.match(html, /\(isSale\?\"SALE\":\"STOCK\"\)\+\"_HISTORY_\"\+dateRange\+\"\\.PDF\"/);
