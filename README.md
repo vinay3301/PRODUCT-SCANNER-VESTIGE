@@ -165,11 +165,11 @@ Selling mode provides the customer sale workflow.
 | Button / control | What it does |
 |---|---|
 | **Actual** | Selects an Actual Sale. This workflow remains unchanged: original catalogue DP is used, and on successful checkout sold units—including units marked free—are deducted from stock. The application checks stock availability before allowing checkout. |
-| **Record** | Selects a Record Sale. It records the sale without changing current stock. Each product DP is rounded upward to the next multiple of ₹10 for the Record Sale cart and recorded sale total. Assure Hair Shampoo 200ML is fixed at ₹200 in Record mode. |
+| **Record** | Selects a Record Sale. It records the sale and deducts the paid and free quantities from current stock. Each product DP is rounded upward to the next multiple of ₹10 for the Record Sale cart and recorded sale total. Assure Hair Shampoo 200ML is fixed at ₹200 in Record mode. Each product DP is rounded upward to the next multiple of ₹10 for the Record Sale cart and recorded sale total. Assure Hair Shampoo 200ML is fixed at ₹200 in Record mode. |
 | **Record Sale date and time** | Appears when Record is selected. Sets the date and time stored with that Record Sale. |
 | **Select product from available stock** | Dropdown containing products with a positive stock quantity. It is an alternative to scanning a product. |
 | **ADD** | Adds one unit of the selected dropdown product to the Sale Cart. The dropdown is cleared after adding. |
-| **CHECK OUT SALE** | Saves the sale record. For an Actual Sale, it also deducts the paid and free quantities from inventory. For a Record Sale, inventory is unchanged. The completed sale appears in Sale History and the cart is cleared. |
+| **CHECK OUT SALE** | Saves the sale record and deducts the paid and free quantities from inventory for both Actual and Record sales. Record mode retains its rounded DP pricing; Actual mode retains original DP pricing. The completed sale appears in Sale History and the cart is cleared. |
 | **CLEAR SALE CART** | After an in-app confirmation, clears the current sale cart and cancels an in-progress sale edit. It does not change stock or delete existing sale history. |
 | **SHOW SALE HISTORY / HIDE SALE HISTORY** | The button at the bottom of the Sale Cart opens or hides Sale History below the cart. The product search, scanner, and product details remain on the page; opening history does not replace or hide them. |
 
@@ -209,9 +209,9 @@ Stock-in History is in Stock mode; Sale History is in Selling mode. Both history
 | **Share Stock-In History / Share Sale History PDF** | Opens a date-range selector. Choose inclusive From and To dates to create a PDF containing all matching records in that range. |
 | **UNPAID SALES** | When unpaid records exist, the filter button can show only unpaid sales; tap it again to show all sales. |
 | **Edit / Return** | Available on eligible recent sale records (within seven days of their original creation). Loads the saved sale into the Sale Cart so it can be corrected and saved again. When editing an Actual Sale, the stock adjustment is recalculated against the original transaction. |
-| **Delete** | Permanently deletes the selected sale record after an in-app confirmation. If it was an Actual Sale, its deducted quantities are returned to stock. Deleting a Record Sale does not change stock. |
+| **Delete** | Permanently deletes the selected sale record after an in-app confirmation. If the sale had deducted stock (including new Record Sales), its deducted quantities are returned to stock. Older Record Sale entries created before this update remain non-deducting when deleted. |
 
-Sale History is ordered newest first by sale date/time. Stock-in History is ordered newest first by stock-in creation time. Products inside an expanded stock-in record are alphabetically ordered.
+Sale History is ordered newest first by sale date/time. Stock-in History is ordered newest first by stock-in creation time. Expanded Sale History and Stock-in History product details show up to 10 rows at a time, then scroll internally with page scroll chaining. Products inside an expanded stock-in record are alphabetically ordered.
 
 ### 9. Backup controls
 
@@ -263,7 +263,7 @@ When **Record** is selected:
 - Eligible sales can be edited within seven days of their original creation.
 - Saving an edited Actual Sale recalculates the stock effect by accounting for the original transaction and the revised quantities.
 - Deleting an Actual Sale returns its paid and free quantities to stock.
-- Deleting a Record Sale does not affect stock.
+- Deleting a new Record Sale returns its deducted stock. Older Record Sale entries created before the stock-deduction update remain non-deducting.
 
 ---
 
@@ -272,7 +272,7 @@ When **Record** is selected:
 To keep the page compact on phones:
 
 - Manual catalogue search shows up to **five matching products** in its visible area.
-- The Stock List shows up to **10 products** in its visible area; only positive stock quantities are listed.
+- The Stock List shows up to **10 products** in its visible area; only positive stock quantities are listed. The View Stock List and Stock-in History buttons highlight the currently open panel.
 - Stock-in History and Sale History each show up to **five transaction summaries** in their visible areas.
 - Additional items remain accessible by scrolling within each list. When a list reaches its top or bottom, continued scrolling can move the surrounding page rather than trapping the gesture.
 - History summaries start collapsed. Product details appear only when an individual record is expanded.
