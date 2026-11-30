@@ -1646,7 +1646,7 @@ function changeCartQuantity(key, change) {
   }
   item.quantity=Math.max(0,Number(item.quantity)+change);
   item.freeQuantity=Math.min(Number(item.freeQuantity)||0,item.quantity);
-  if(item.quantity===0)cart=cart.filter(entry=>entry!==item);
+  if(item.quantity===0&&!editingSaleId)cart=cart.filter(entry=>entry!==item);
   saveCartToStorage();
   renderCart();
 }
@@ -2728,7 +2728,7 @@ function renderStockHistory(){
     const detailsId="stock-history-details-"+index;
     return '<article class="history-card"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'"><span><strong>'+escapeHtml(r.name||"Stock-in")+'</strong><small>'+escapeHtml(stamp)+' · '+items.length+' product types · '+qty+' total quantity</small><small>DP '+formatCartMoney(r.totalDP)+' · MRP '+formatCartMoney(r.totalMRP)+' · PV '+Number(r.totalPV||0).toLocaleString("en-IN")+'</small><small>Stock Value Before: '+stockBefore+'</small><small>Stock Value After: '+stockAfter+'</small></span><span class="history-chevron" aria-hidden="true">＋</span></button><div class="history-detail" id="'+detailsId+'" hidden>'+lines+'</div><div class="business-actions"><button type="button" class="secondary" data-stock-action="edit" data-stock-id="'+escapeHtml(r.id)+'">Edit Stock-in</button><button type="button" class="secondary history-share-button" data-history-share="stock" data-history-id="'+escapeHtml(r.id)+'">Share this Stock-in PDF</button></div></article>';
   }).join(""):'<div class="business-muted">No stock-in history yet.</div>';
-  limitListTo(el,5,"auto");
+  limitListTo(el,3,"auto");
 }
 function postStockIn(){
   const items=cart.filter(i=>Number(i.quantity)>0);if(!items.length){showAppAlert("Add at least one product with a positive quantity.");return;}
@@ -3107,13 +3107,14 @@ function selectedSaleDate(){
 }
 function saleTotal(items,type=saleType){return items.reduce((sum,item)=>sum+(type==="record"?getRecordSaleDP(item.product):numericValue(item.product.DP))*Number(item.quantity),0);}
 function postSale(){
-  const items=cart.filter(i=>Number(i.quantity)>0);if(!items.length){showAppAlert("Add products before checking out the sale.");return;}
+  const items=cart.filter(i=>Number(i.quantity)>0);if(!items.length&&!editingSaleId){showAppAlert("Add products before checking out the sale.");return;}
   const shortages=getSaleStockShortages(items);
   if(shortages.length){showAppAlert("Insufficient stock. "+shortages.map(x=>x.name+": required "+x.required+", available "+x.available+" (short by "+x.shortage+").").join(" "));return;}
   const oldSale=editingSaleId?businessData.sales.find(s=>s.id===editingSaleId):null;if(editingSaleId&&!oldSale){showAppAlert("Sale not found. Reload and try again.");return;}
   if(oldSale&&Date.now()-new Date(oldSale.createdAt).getTime()>7*86400000){showAppAlert("Sales can only be edited within 7 days of the original sale.");return;}
   const saleDate=selectedSaleDate();if(!saleDate){showAppAlert("Choose a valid date and time for this Record Sale.");return;}
   for(const item of items)if((Number(item.freeQuantity)||0)>Number(item.quantity)){showAppAlert("Free quantity cannot exceed total quantity for "+item.product.name+".");return;}
+  if(!items.length){completeSaleCheckout(null,items,saleDate,oldSale);return;}
   showSalePaymentDialog(paymentStatus=>completeSaleCheckout(paymentStatus,items,saleDate,oldSale));
 }
 function showSalePaymentDialog(onChoice){
@@ -3143,6 +3144,13 @@ function completeSaleCheckout(paymentStatus,items,saleDate,oldSale){
     const current=Number(next.inventory[key]?.quantity)||0,adjusted=current+oldQty-newQty;
     if(adjusted<0){showAppAlert("Insufficient stock for "+(fresh?.product.name||old?.product.name)+". Available: "+(current+oldQty)+", required: "+newQty+".");return;}
     if(old||fresh||next.inventory[key])next.inventory[key]={product:fresh?.product||old?.product||next.inventory[key]?.product,quantity:adjusted,updatedAt:now};
+  }
+  if(sale&&!newItems.length){
+    next.sales=next.sales.filter(entry=>entry.id!==sale.id);
+    if(!saveBusinessData(next))return;
+    editingSaleId=null;cart=[];cartName="";cartMode=currentMode;$("cartName").value="";saleType="actual";$("saleDateInput").value=formatLocalDateTimeInput(new Date());saveCartToStorage();renderCart();renderInventory();renderSalesHistory();renderSalesOverview();
+    setStatus("Sale fully returned. The sale record was deleted and any stock deducted by it was restored.");
+    return;
   }
   const total=saleTotal(newItems);
   if(!sale)next.sales.unshift({id:makeRecordId(),createdAt:now,saleDate,saleType,stockDeducted:true,paymentStatus,customerName:cartName.trim(),items:newItems,total,revisions:[]});
@@ -3177,7 +3185,7 @@ function renderSalesHistory(){
     const stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN"),detailsId="sale-history-details-"+index;
     return '<article class="history-card" data-payment-status="'+(r.paymentStatus||"unknown")+'"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'"><span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+' · '+type+' · Payment: '+(r.paymentStatus==="paid"?"PAID":r.paymentStatus==="unpaid"?"UNPAID":"Not recorded")+'</small><small>'+items.length+' product types · '+qty+' total quantity · Amount sold: '+formatCartMoney(r.total)+' · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small>'+(revisions?'<small>'+revisions+'</small>':'')+'</span><span class="history-chevron" aria-hidden="true">＋</span></button><div class="history-detail" id="'+detailsId+'" hidden>'+lines+'</div><button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button><div class="business-actions">'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div></article>';
   }).join(""):'<div class="business-muted">No sales recorded yet.</div>';
-  limitListTo(el,5,"auto");
+  limitListTo(el,3,"auto");
 }
 async function beginSaleEdit(id){
   const sale=businessData.sales.find(s=>s.id===id);if(!sale)return;
