@@ -356,11 +356,76 @@ test("Editing Actual Sale applies only the inventory difference", () => {
   const c = x.context;
   c.editingSaleId = sale.id;
   c.saleType = "actual";
+  c.cartMode = "selling";
   c.cart = [{ key: k1, product: assure, quantity: 2, freeQuantity: 0 }];
   c.postSale();
   assert.equal(c.getStockQuantity(k1), 8);
   assert.equal(c.businessData.sales[0].total, 146);
   assert.equal(c.businessData.sales[0].revisions.length, 1);
+});
+
+test("Reducing an edited sale product to zero keeps the row until checkout and restores its stock", () => {
+  const x = createHarness();
+  const sale = addSale(x, "actual", 3, 1);
+  const c = x.context;
+  c.editingSaleId = sale.id;
+  c.cartMode = "selling";
+  c.saleType = "actual";
+  c.cart = [{ key: k1, product: assure, quantity: 4, freeQuantity: 1 }];
+  c.changeCartQuantity(k1, -4);
+  assert.equal(c.cart.length, 1, "zero-quantity row must remain visible during sale editing");
+  assert.equal(c.cart[0].quantity, 0);
+  assert.equal(c.getStockQuantity(k1), 6, "inventory must not change before checkout");
+  c.postSale();
+  assert.equal(c.getStockQuantity(k1), 10, "previously deducted paid and free units must be restored");
+  assert.equal(c.businessData.sales.length, 0, "fully returned sale must be deleted");
+  assert.equal(c.editingSaleId, null);
+});
+
+test("Editing a multi-product sale removes zero lines and returns only those products to stock", () => {
+  const x = createHarness();
+  const c = x.context;
+  seedStock(x, k1, assure, 10);
+  seedStock(x, k2, conditioner, 10);
+  c.currentMode = "selling";
+  c.cartMode = "selling";
+  c.saleType = "actual";
+  c.cart = [
+    { key: k1, product: assure, quantity: 2, freeQuantity: 0 },
+    { key: k2, product: conditioner, quantity: 3, freeQuantity: 0 }
+  ];
+  c.postSale();
+  const sale = c.businessData.sales[0];
+  assert.equal(c.getStockQuantity(k1), 8);
+  assert.equal(c.getStockQuantity(k2), 7);
+  c.editingSaleId = sale.id;
+  c.cartMode = "selling";
+  c.cart = [
+    { key: k1, product: assure, quantity: 1, freeQuantity: 0 },
+    { key: k2, product: conditioner, quantity: 3, freeQuantity: 0 }
+  ];
+  c.changeCartQuantity(k2, -3);
+  assert.equal(c.cart.length, 2, "zero-quantity row remains until update");
+  c.postSale();
+  assert.equal(c.getStockQuantity(k1), 9);
+  assert.equal(c.getStockQuantity(k2), 10);
+  assert.equal(c.businessData.sales.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(c.businessData.sales[0].items.map(i => i.key))), [k1]);
+});
+
+test("Fully returned stock-deducting Record Sale is deleted and its inventory is restored", () => {
+  const x = createHarness();
+  const sale = addSale(x, "record", 2, 1);
+  const c = x.context;
+  assert.equal(c.getStockQuantity(k1), 7);
+  c.editingSaleId = sale.id;
+  c.cartMode = "selling";
+  c.saleType = "record";
+  c.cart = [{ key: k1, product: assure, quantity: 3, freeQuantity: 1 }];
+  c.changeCartQuantity(k1, -3);
+  c.postSale();
+  assert.equal(c.getStockQuantity(k1), 10);
+  assert.equal(c.businessData.sales.length, 0);
 });
 
 test("Changing Actual Sale to Record Sale keeps the previously deducted units deducted", () => {
@@ -474,7 +539,7 @@ test("Every static event-listener target is present in the HTML or generated UI 
   assert.doesNotMatch(html, /\$\(["']savedList["']\)\.addEventListener/);
 });
 
-test("Stock List shows ten products while histories retain five-entry scroll chaining", () => {
+test("Stock List shows ten products while histories retain three-entry scroll chaining", () => {
   assert.match(html, /limitListToTen\(el\)/);
   assert.match(html, /limitListTo\(el,5,"auto"\)/);
   assert.match(html, /function limitListTo\(el,visibleCount,overscrollBehavior="auto"\)/);
@@ -489,7 +554,8 @@ test("Stock List shows ten products while histories retain five-entry scroll cha
   assert.equal(list.style.overscrollBehavior, "auto");
   assert.equal(list.style.scrollbarGutter, "stable");
   assert.equal(list.scrollTop, 116);
-  x.context.limitListTo(list, 5, "auto");
+  x.context.limitListTo(list, 3, "auto");
+  assert.equal(list.style.maxHeight, "166px");
   assert.equal(list.style.overscrollBehavior, "auto");
 });
 
@@ -509,7 +575,7 @@ test("Stock-In and Sale carts show six entries and scroll only inside the produc
   assert.match(html, /--font-cart-product:16px;\s*--font-cart-details:14px/);
 });
 
-test("Stock-in History shows five compact summaries with expandable alphabetized products", () => {
+test("Stock-in History shows three compact summaries with expandable alphabetized products", () => {
   assert.ok(businessSource.includes("function renderStockHistory()"));
   assert.match(businessSource, /limitListTo\(el,5,"auto"\)/);
   assert.match(businessSource, /class="history-summary-toggle" data-history-toggle aria-expanded="false"/);
@@ -711,7 +777,7 @@ test("Sale PDF sharing requires an explicit Actual or Record calculation choice"
   assert.match(html, /if\(share\.dataset\.historyShare==="sale"\)openHistoryShareDialog\("sale",share\.dataset\.historyId\)/);
 });
 
-test("Sale history shows five compact summaries, expands product details, and sorts newest first", () => {
+test("Sale history shows three compact summaries, expands product details, and sorts newest first", () => {
   assert.match(businessSource, /records=\[\.\.\.\(businessData\.sales\|\|\[\]\)\]\.sort\(\(a,b\)=>new Date\(b\.saleDate\|\|b\.createdAt\)/);
   assert.match(businessSource, /limitListTo\(el,5,"auto"\)/);
   assert.match(businessSource, /class="history-summary-toggle" data-history-toggle aria-expanded="false"/);
