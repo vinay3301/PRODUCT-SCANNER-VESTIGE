@@ -2070,7 +2070,7 @@ function createCartImage(cartData) {
         c.fillStyle=ink;c.font="bold 27px Arial";drawTextLines(c,names,padding+22,y+43,34);
         const dy=y+55+names.length*34;c.fillStyle=muted;c.font="21px Arial";
         c.fillText("DP: "+formatMoney(dp(item)),padding+22,dy);c.fillText("PV: "+String(item.product?.pv??"—"),padding+230,dy);
-        if(isSale)c.fillText("Available: "+String(item.availableStock??"—"),padding+410,dy);
+        if(isSale)c.fillText("Available: "+String(item.availableStock??(typeof getStockQuantity==="function"?getStockQuantity(item.key):"—")),padding+410,dy);
         const cx=width-padding-238,cy=y+h/2-35;c.fillStyle="#e8f0eb";roundedRect(c,cx,cy,218,70,17);c.fill();
         [cx+9,cx+151].forEach((x,i)=>{c.fillStyle="#dcebe1";roundedRect(c,x,cy+8,58,54,13);c.fill();c.fillStyle=ink;c.font="bold 34px Arial";c.textAlign="center";c.fillText(i?" + ":"−",x+29,cy+46);});
         c.fillStyle=ink;c.font="bold 30px Arial";c.textAlign="center";c.fillText(String(q),cx+109,cy+46);c.textAlign="left";
