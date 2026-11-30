@@ -165,7 +165,7 @@ Selling mode provides the customer sale workflow.
 | Button / control | What it does |
 |---|---|
 | **Actual** | Selects an Actual Sale. This workflow remains unchanged: original catalogue DP is used, and on successful checkout sold units—including units marked free—are deducted from stock. The application checks stock availability before allowing checkout. |
-| **Record** | Selects a Record Sale. It records the sale and deducts the paid and free quantities from current stock. Each product DP is rounded upward to the next multiple of ₹10 for the Record Sale cart and recorded sale total. Assure Hair Shampoo 200ML is fixed at ₹200 in Record mode. Each product DP is rounded upward to the next multiple of ₹10 for the Record Sale cart and recorded sale total. Assure Hair Shampoo 200ML is fixed at ₹200 in Record mode. |
+| **Record** | Selects a Record Sale. It records the sale and deducts the paid and free quantities from current stock. Each product DP is rounded upward to the next multiple of ₹10 for the Record Sale cart and recorded sale total. Assure Hair Shampoo 200ML is fixed at ₹200 in Record mode. |
 | **Record Sale date and time** | Appears when Record is selected. Sets the date and time stored with that Record Sale. |
 | **Select product from available stock** | Dropdown containing products with a positive stock quantity. It is an alternative to scanning a product. |
 | **ADD** | Adds one unit of the selected dropdown product to the Sale Cart. The dropdown is cleared after adding. |
