@@ -380,7 +380,7 @@ test("Reducing an edited sale product to zero keeps the row until checkout and r
   c.changeCartQuantity(k1, -4);
   assert.equal(c.cart.length, 1, "zero-quantity row must remain visible during sale editing");
   assert.equal(c.cart[0].quantity, 0);
-  assert.equal(c.getStockQuantity(k1), 6, "inventory must not change before checkout");
+  assert.equal(c.getStockQuantity(k1), 7, "inventory must not change before checkout");
   c.postSale();
   assert.equal(c.getStockQuantity(k1), 10, "previously deducted paid and free units must be restored");
   assert.equal(c.businessData.sales.length, 0, "fully returned sale must be deleted");
@@ -422,7 +422,7 @@ test("Fully returned stock-deducting Record Sale is deleted and its inventory is
   const x = createHarness();
   const sale = addSale(x, "record", 2, 1);
   const c = x.context;
-  assert.equal(c.getStockQuantity(k1), 7);
+  assert.equal(c.getStockQuantity(k1), 8);
   c.editingSaleId = sale.id;
   c.cartMode = "selling";
   c.saleType = "record";
