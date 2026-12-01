@@ -1341,7 +1341,7 @@ async function flushDealerCloudSync(){
       if(localStorage.getItem(dealerCloudPendingKey())===serialized)localStorage.removeItem(dealerCloudPendingKey());
     }
   }catch(error){
-    if(error.status===409){cloudSyncConflict=true;setStatus("Cloud data changed in another browser. Reload this page before making more changes.");}
+    if(error.status===409){cloudSyncConflict=true;setStatus("Cloud data changed in another browser. Your local changes are preserved; export a backup before switching devices.");}
     else setStatus("Cloud sync failed. Your latest changes remain saved on this device; check your connection.");
     console.error("Dealer cloud sync failed:",error);
   }finally{
