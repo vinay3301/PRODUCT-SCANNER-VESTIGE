@@ -41,7 +41,11 @@ assert.match(html, /cloudSyncBootstrapping/);
 assert.match(html, /dealerCloudPendingKey/);
 assert.match(html, /await flushDealerCloudSync\(\)/);
 assert.match(html, /No cloud records were found yet/);
-assert.match(html, /hasDealerContent\(local\)&&JSON\.stringify\(local\)!==JSON\.stringify\(remote\.data\)/);
+// Divergent local data must be snapshotted before the latest cloud copy is applied.
+assert.match(html, /psv-cloud-recovery-/);
+assert.match(html, /localStorage\.setItem\(recoveryKey,JSON\.stringify\(recovery\)\)/);
+assert.match(html, /applyDealerCloudData\(remote\.data\)/);
+assert.match(html, /No local data was replaced/);
 assert.doesNotMatch(html, /initializeBusinessFeatures\(\);\s*loadProducts\(\);\s*\}\)\(\);/);
 console.log("Dealer login UI and storage isolation checks passed.");
 
