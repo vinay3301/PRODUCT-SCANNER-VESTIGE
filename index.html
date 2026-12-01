@@ -1362,7 +1362,7 @@ async function initializeAppForIdentity(){
   if(appInitialized)return;
   if(authIdentity.type==="dealer"){
     try{await prepareDealerCloudData();}
-    catch(error){cloudSyncEnabled=false;cloudSyncBootstrapping=false;cloudSyncStartupMessage=cloudSyncConflict?"Local changes are waiting to sync, but cloud data changed in another browser. Keep this browser's data and export a backup; do not clear it.":"Cloud sync is unavailable. Your local data has been preserved on this device.";console.error("Dealer cloud data could not be prepared:",error);}
+    catch(error){cloudSyncEnabled=false;cloudSyncBootstrapping=false;cloudSyncStartupMessage=cloudSyncConflict?"Local dealer data differs from cloud data. Keep this browser's data and export a backup before continuing; do not clear it.":"Cloud sync is unavailable. Your local data has been preserved on this device.";console.error("Dealer cloud data could not be prepared:",error);}
   }
   appInitialized=true;
   document.body.classList.add("app-active");
