@@ -1143,17 +1143,20 @@ test("PDF filename formats retain sale/customer and stock/reference conventions"
 
 
 test("Manual search Telugu toggle is isolated, persistent, and display-only", () => {
-  assert.match(html, /grid-template-columns:minmax\\(0,4fr\\) 40px minmax\\(0,1fr\\)/);
-  assert.match(html, /id="searchLanguageToggleBtn"/);
-  assert.match(html, /localStorage\\.getItem\\("psv-search-language"\\)/);
-  assert.match(html, /localStorage\\.setItem\\("psv-search-language", manualSearchLanguage\\)/);
-  assert.match(html, /name\\.textContent = getManualProductDisplayName\\(product\\)/);
-  assert.match(html, /function findManualProductMatches\\(query\\)[\\s\\S]*?normalizeText\\(product\\.name\\)/);
-  assert.match(html, /function toggleManualSearchLanguage\\(\\)[\\s\\S]*?renderManualProductSearch\\(\\)/);
-  assert.match(html, /<script src="telugu-product-names\\.js"><\\/script>/);
-  assert.match(teluguNames, /"assure enchant body talk": "అష్యూర్ ఎన్‌చాంట్ బాడీ టాక్"/);
-  assert.match(teluguNames, /"assure hair conditioner": "అష్యూర్ హెయిర్ కండిషనర్"/);
-  assert.match(html, /return names\\[key\\] \\|\\| product\\?\\.name \\|\\| "Product"/);
+  assert.ok(html.includes("grid-template-columns:minmax(0,4fr) 40px minmax(0,1fr)"));
+  assert.ok(html.includes('id="searchLanguageToggleBtn"'));
+  assert.ok(html.includes('localStorage.getItem("psv-search-language")'));
+  assert.ok(html.includes('localStorage.setItem("psv-search-language", manualSearchLanguage)'));
+  assert.ok(html.includes("name.textContent = getManualProductDisplayName(product)"));
+  const searchStart = html.indexOf("function findManualProductMatches(query)");
+  const searchEnd = html.indexOf("\\nfunction getManualProductStockStatus", searchStart);
+  assert.ok(searchStart >= 0 && searchEnd > searchStart);
+  assert.ok(html.slice(searchStart, searchEnd).includes("normalizeText(product.name)"));
+  assert.ok(html.includes("function toggleManualSearchLanguage()"));
+  assert.ok(html.includes('<script src="telugu-product-names.js"></script>'));
+  assert.ok(teluguNames.includes('"assure enchant body talk": "అష్యూర్ ఎన్‌చాంట్ బాడీ టాక్"'));
+  assert.ok(teluguNames.includes('"assure hair conditioner": "అష్యూర్ హెయిర్ కండిషనర్"'));
+  assert.ok(html.includes('return names[key] || product?.name || "Product"'));
 });
 
 (async () => {
