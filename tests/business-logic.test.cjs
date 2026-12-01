@@ -1149,7 +1149,7 @@ test("Manual search Telugu toggle is isolated, persistent, and display-only", ()
   assert.ok(html.includes('localStorage.setItem("psv-search-language", manualSearchLanguage)'));
   assert.ok(html.includes("name.textContent = getManualProductDisplayName(product)"));
   const searchStart = html.indexOf("function findManualProductMatches(query)");
-  const searchEnd = html.indexOf("\\nfunction getManualProductStockStatus", searchStart);
+  const searchEnd = html.indexOf("\nfunction getManualProductStockStatus", searchStart);
   assert.ok(searchStart >= 0 && searchEnd > searchStart);
   assert.ok(html.slice(searchStart, searchEnd).includes("normalizeText(product.name)"));
   assert.ok(html.includes("function toggleManualSearchLanguage()"));
