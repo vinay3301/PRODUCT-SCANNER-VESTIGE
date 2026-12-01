@@ -1214,7 +1214,7 @@ let editingStockInId = null;
 let transactionBusy = false;
 
 
-const AUTH_API_URL = API_URL.replace(/\\/+$/, "") + "/auth";
+const AUTH_API_URL = API_URL.replace(/\/+$/, "") + "/auth";
 function setAuthMessage(id,message,isError=false){const node=$(id);if(!node)return;node.textContent=message||"";node.classList.toggle("error",Boolean(isError));}
 function showAuthView(view){
   ["authWelcomeView","authLoginView","authRegisterView"].forEach(id=>$(id).hidden=id!=="auth"+view+"View");
@@ -1291,7 +1291,7 @@ async function submitDealerRegistration(event){
   event.preventDefault();
   const name=$("authRegisterName").value.trim(),pin=$("authRegisterPin").value,confirmPin=$("authRegisterConfirmPin").value;
   if(!name){setAuthMessage("authRegisterMessage","Enter your name.",true);return;}
-  if(!/^\\d{4}$/.test(pin)||pin!==confirmPin){setAuthMessage("authRegisterMessage","Enter matching 4-digit PINs.",true);return;}
+  if(!/^\d{4}$/.test(pin)||pin!==confirmPin){setAuthMessage("authRegisterMessage","Enter matching 4-digit PINs.",true);return;}
   const button=$("authRegisterSubmit");button.disabled=true;setAuthMessage("authRegisterMessage","Creating your account…");
   try{
     const result=await authRequest("/register",{name,pin,confirmPin});
@@ -1309,7 +1309,7 @@ async function initializeAuthGate(){
   $("authRegisterForm").addEventListener("submit",submitDealerRegistration);
   $("authLoginForm").addEventListener("submit",event=>event.preventDefault());
   $("authLoginPin").addEventListener("input",event=>{
-    event.target.value=event.target.value.replace(/\\D/g,"").slice(0,4);
+    event.target.value=event.target.value.replace(/\D/g,"").slice(0,4);
     if(event.target.value.length===4)loginWithPin(event.target.value);
   });
   $("logoutBtn").addEventListener("click",async()=>{
