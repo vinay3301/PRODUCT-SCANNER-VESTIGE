@@ -1,6 +1,18 @@
 # Dealer account API (first backend phase)
 
-This document describes the account endpoints added to `worker.js`. The `index.html` frontend now calls these endpoints for account creation, PIN login, session validation, and logout. Dealer stock and sales data still remains in browser-local storage for this phase; it is namespaced by dealer on each browser and is not yet synchronized through D1.
+This document describes the registered-dealer account API and D1 cloud data synchronisation. The frontend uses authenticated sessions to read and save each dealer's inventory, stock-in history, sales history, and cart state. Guest data remains local to the browser.
+
+## Dealer data synchronisation
+
+The Worker exposes authenticated `GET /data` and `POST /data` endpoints. The dealer ID is taken from the validated bearer session, never from a client-supplied ID. `GET /data` returns the current document and its version; `POST /data` accepts `{ expectedVersion, data }` and updates the row only when the expected version still matches. A stale write returns HTTP `409` rather than overwriting another browser's newer data. The Worker limits data payloads to 900,000 bytes.
+
+The JSON document includes `businessData` (inventory, stock-in history, stock-clear history and sales), `activeCart` (both Stocking and Selling drafts), and `savedCarts`.
+
+On login, the frontend loads cloud data before showing the business app. If cloud data is empty, it uploads existing dealer data from that browser. If cloud data already exists and local data differs, it preserves the local copy and pauses sync rather than silently replacing either version. Local changes are saved first and queued for cloud sync; a pending recovery snapshot is retained in local storage. Logout attempts to flush pending changes.
+
+**First-device migration:** after this version is deployed, the first login should be from the browser that contains the dealer's existing stock and sales records. Wait for the initial upload before signing in on a new/empty browser. Do not clear browser data if a local-versus-cloud conflict or sync warning appears; export a backup and preserve both copies for review.
+
+Guest mode and theme preferences remain browser-local. JSON backup export/import remains available and should continue to be used as an independent recovery method.
 
 ## Before deploying
 
@@ -35,7 +47,7 @@ Successful login returns a random bearer token and expiry timestamp. The client 
 
 ## Security behaviour
 
-- PIN lookup uses HMAC-SHA-256 with the server-only `PIN_LOOKUP_SECRET`; PIN verification uses PBKDF2-HMAC-SHA-256 with a per-account random salt and 210,000 iterations.
+- PIN lookup uses HMAC-SHA-256 with the server-only `PIN_LOOKUP_SECRET`; PIN verification uses PBKDF2-HMAC-SHA-256 with a per-account random salt and 100,000 iterations.
 - PINs and session tokens are never stored in plaintext.
 - A PIN must be exactly four decimal digits. Duplicate PINs return `PIN already taken. Try another one.`.
 - Three failed attempts from the same Cloudflare-observed client IP within the 24-hour attempt window lock further login attempts from that IP for 24 hours. The IP itself is not stored; only an HMAC-derived identifier is stored.
@@ -46,4 +58,4 @@ Successful login returns a random bearer token and expiry timestamp. The client 
 
 ## Deliberate scope limits
 
-This phase does **not** include dealer data read/write/sync endpoints, frontend login screens, guest-mode integration, local-data migration, account recovery, or conflict resolution. Existing stock and sales data remains in browser localStorage. Those are separate phases and must be added before registered accounts can sync data between browsers.
+Automatic merging of simultaneous changes, account recovery, and cross-account data transfer are not currently provided. If a version conflict occurs, syncing pauses and the local recovery copy is retained. The app does not merge transaction histories automatically.
