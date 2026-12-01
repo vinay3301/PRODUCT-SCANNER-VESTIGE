@@ -1187,7 +1187,7 @@ test("Manual search Telugu toggle is isolated, persistent, and display-only", ()
       assert.ok(x.storage.has(x.context.BUSINESS_STORAGE_KEY));
       assert.ok(x.storage.has(x.context.CART_STORAGE_KEY));
       assert.ok(x.storage.has(x.context.SAVED_CARTS_STORAGE_KEY));
-      assert.match(x.alerts.at(-1), /imported successfully/i);
+      assert.match(x.alerts.at(-1), /Backup restored in this browser/i);
     }],
     ["Invalid backup import leaves existing browser data untouched", async () => {
       const x = createHarness();
