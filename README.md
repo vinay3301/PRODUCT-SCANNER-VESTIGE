@@ -1,6 +1,6 @@
 # Product Scanner Vestige
 
-A mobile-friendly, browser-based Vestige product and dealer sales manager. The application supports two ways to find products: live catalogue search and camera-based OCR scanning. It combines product pricing, local dealer inventory, stock-in, and sales workflows.
+A mobile-friendly Vestige product and dealer sales manager. The application supports live catalogue search, camera-based OCR scanning, dealer accounts with 4-digit PIN login, and Cloudflare D1 synchronisation of registered dealers' stock, carts, and sales history.
 
 **Live application:** https://vinay3301.github.io/PRODUCT-SCANNER-VESTIGE/  
 **Source repository:** https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE
@@ -17,7 +17,7 @@ A mobile-friendly, browser-based Vestige product and dealer sales manager. The a
 - [Stock and sales calculations](#stock-and-sales-calculations)
 - [History display, PDF sharing, and scrolling](#history-display-pdf-sharing-and-scrolling)
 - [Custom warning and confirmation dialogs](#custom-warning-and-confirmation-dialogs)
-- [Local data, backup, and restore](#local-data-backup-and-restore)
+- [Dealer accounts, cloud sync, backup, and restore](#dealer-accounts-cloud-sync-backup-and-restore)
 - [Important operating notes](#important-operating-notes)
 - [Repository and deployment](#repository-and-deployment)
 
@@ -38,12 +38,13 @@ The interface is designed for mobile browsers and also works on desktop browsers
 |---|---|
 | HTML, CSS, JavaScript (index.html) | Application interface and client-side logic |
 | GitHub Pages | Hosts the public website |
-| Cloudflare Worker API | Supplies the product catalogue to the website |
+| Cloudflare Worker API | Supplies the product catalogue and authenticated dealer account/data endpoints |
 | Google Sheets / published catalogue source | Upstream product information source used by the API |
 | Tesseract.js v5 | Reads product-name text from captured images |
 | Browser Camera API (getUserMedia) | Accesses the device camera |
 | Canvas API | Crops and prepares camera images for OCR and creates cart images where used |
-| Browser localStorage | Stores this browser's stock, stock-in history, sales history, and active cart |
+| Browser localStorage | Keeps the local app cache, guest data, session token, and pending dealer-sync recovery snapshot |
+| Cloudflare D1 | Stores registered dealer accounts, sessions, and each dealer's versioned business-data document |
 | JSON backup file | Allows business data to be exported and restored manually |
 
 ### Product catalogue API
@@ -54,25 +55,30 @@ https://vestige-products-api.vinaykinnera3301.workers.dev/
 
 The API response is expected to contain success: true and a products array. The badge in the page header reports the number of products loaded or indicates an API connection problem.
 
-The website and the Cloudflare Worker are separate components:
+The website, Worker, and D1 database are separate components:
 
 - GitHub Pages serves the frontend.
-- The Cloudflare Worker supplies product data.
-- Updating index.html does not, by itself, update or deploy the Worker.
+- The Cloudflare Worker supplies product data and authenticates dealer sessions.
+- Authenticated `/data` requests load and save each dealer's versioned data in the bound D1 database.
+- Updating `index.html` does not, by itself, update or deploy the Worker.
 
-### Local-first business data
+### Registered dealer data and guest data
 
-Stock quantities, stock-in records, sales records, and the active cart are stored in the browser's local storage on the device/browser profile being used. They are not automatically synchronised to another phone, browser, or computer.
+Registered dealers sign in with their 4-digit PIN. Their inventory, stock-in history, sales history, active carts, and saved-cart data are loaded from Cloudflare D1 after login and synchronised after changes. The browser keeps a local cache so the interface can work with the most recently loaded data. Guest mode remains local to that browser and is not uploaded to D1.
 
-**Important:** Clearing browser/site data, changing browser profiles, or using another device can make locally stored records unavailable in that environment. Export a backup before doing so.
+**First-time migration:** If a dealer already has stock or sales in the older browser-only version, sign in first on the same browser profile that currently contains that data. The first successful sync copies that local dealer data into D1. Do this before signing in and making changes from a blank second browser.
+
+**Important:** Keep exporting backups. If two browsers edit the same dealer account at once, version checks prevent a stale browser from silently overwriting newer cloud data; a conflict pauses syncing and the local changes remain on that device. Export a backup before switching devices if a conflict is shown.
 
 ## Getting started
 
 1. Open the [live application](https://vinay3301.github.io/PRODUCT-SCANNER-VESTIGE/) in a modern browser.
-2. Wait for the product-count/API badge in the header to show that products have loaded.
-3. Find a product by typing in the manual catalogue search, or press **SCAN** to reveal the camera scanner and then press **Start camera**.
-4. The application opens in **Selling** mode when there is no unfinished cart. Choose **Stock** when entering stock received.
-5. Use **Export backup** regularly and keep the downloaded JSON file somewhere safe.
+2. Choose **Login** or **Create Account** for a registered dealer, or choose **Continue as Guest** for browser-only use.
+3. For an existing dealer with older local records, complete the first login on the browser that contains those records so they can be migrated to D1.
+4. Wait for the product-count/API badge in the header to show that products have loaded.
+5. Find a product by typing in the manual catalogue search, or press **SCAN** to reveal the camera scanner and then press **Start camera**.
+6. The application opens in **Selling** mode when there is no unfinished cart. Choose **Stock** when entering stock received.
+7. Use **Export backup** regularly and keep the downloaded JSON file somewhere safe.
 
 Camera access normally requires HTTPS. The GitHub Pages address is served over HTTPS.
 
@@ -80,8 +86,8 @@ Camera access normally requires HTTPS. The GitHub Pages address is served over H
 
 The page contains these main areas:
 
-- **Header:** VESTIGE SALES title, light/dark theme control, and product catalogue status.
-- **Manual product search:** catalogue search field, SCAN/CLOSE toggle, matching product list, and local stock-status labels.
+- **Header:** VESTIGE SALES title, light/dark theme control, and product catalogue status on the first row; a registered dealer's greeting and Log out control appear on the second row.
+- **Manual product search:** catalogue search field, SCAN/CLOSE toggle, matching product list, and stock-status labels based on the currently loaded dealer inventory.
 - **Camera scanner:** hidden until opened with SCAN; contains the live camera image, horizontal product-name scanning frame, and camera controls.
 - **Product card:** selected product name, MRP, DP, PV, match information, and product-match choices.
 - **Work-mode switch:** Stock and Selling.
@@ -196,7 +202,7 @@ Example: if a customer receives 3 units and 1 is free, the cart quantity is 3, f
 | **Free quantity** | In Selling mode, specifies how many units in that cart line are free. It must be a whole number from zero up to the total quantity. |
 | **Cart Summary** | Displays product types, total quantity, the mode-specific amount (Total DP for Stock-in or Sale amount for Selling), and total PV. |
 
-The cart is saved locally as it is edited, so a page refresh in the same browser profile should restore the active cart when browser storage remains available.
+The cart is saved locally as it is edited. For registered dealers, the latest cart is also queued for D1 synchronisation; guest carts remain browser-local.
 
 ### 8. History controls
 
@@ -301,15 +307,16 @@ Examples:
 
 The separate Shopping Cart image export remains a PNG and is not affected by the PDF report design.
 
-## Local data, backup, and restore
+## Dealer accounts, cloud sync, backup, and restore
 
-The application uses browser storage rather than a remote dealer database. In practical terms:
+Registered dealer accounts use Cloudflare D1 as the shared source of truth. After a successful login, the app downloads that dealer's inventory, stock-in history, sales history, and cart state. Changes are saved locally first and queued for cloud synchronisation. Guest mode continues to use only browser storage.
 
-- Data belongs to the browser profile and device where it was entered.
-- Opening the site on another device does not automatically bring across stock or sales records.
-- Private/incognito sessions may have separate or temporary storage.
-- Clearing site data can remove locally stored business records.
-- A downloaded JSON backup is the portable copy used to move or restore data.
+- Use the same dealer PIN to access the same account from another browser or device.
+- An internet connection and a valid login session are required to load or synchronise D1 data.
+- The app retains a local cache and a pending-sync recovery snapshot; do not clear browser data while a sync warning is visible.
+- Simultaneous edits from different browsers are protected by a D1 version check. If a conflict is reported, the app pauses syncing rather than overwriting the other browser's newer data. Export a backup from the browser that has the local changes.
+- Private/incognito sessions may have separate or temporary local caches.
+- A downloaded JSON backup remains the portable manual recovery copy.
 
 Recommended routine:
 
@@ -318,7 +325,7 @@ Recommended routine:
 3. Before importing, export the current browser data in case you need to return to it.
 4. Import only a backup you trust; importing replaces the current local records.
 
-The backup file contains business records and product details. Treat it as private business information.
+The backup file contains business records and product details. Treat it as private business information. Importing a backup replaces the current dealer data in the app and then queues the imported data for cloud synchronisation when signed in.
 
 ## Important operating notes
 
@@ -326,10 +333,10 @@ The backup file contains business records and product details. Treat it as priva
 - Camera permission is required for camera scanning. Product selection from the available-stock dropdown can be used in Selling mode without scanning.
 - OCR results can be imperfect. Always verify the product name and price details before adding or checking out.
 - A match score is a similarity measure, not a correctness guarantee.
-- Manual search stock labels reflect this browser's local inventory at the time the results are rendered; they do not represent stock held by other devices or dealers.
+- Manual search stock labels reflect the currently loaded inventory for the active dealer account (or the local guest inventory).
 - Actual Sale and Record Sale have different inventory effects. Confirm the selected sale type before checkout.
 - **Payment-method logging (Cash / Online) is not exposed as a control in the current index.html workflow.** This README intentionally does not describe it as an available feature.
-- The current application does not provide automatic cloud synchronisation of dealer stock or sales data.
+- Guest-mode data is not synchronised. Registered dealer data synchronises through the authenticated Worker API and D1.
 
 ## Repository and deployment
 
@@ -368,7 +375,7 @@ A frontend-only README or HTML change does not require a Cloudflare Worker deplo
 
 ## Cloud account storage foundation
 
-The registered-dealer account system is being introduced in stages. The first database migration is in `migrations/0001_create_dealer_accounts.sql`.
+The registered-dealer account system and D1 data-sync endpoints are implemented. The database foundation is defined in `migrations/0001_create_dealer_accounts.sql`.
 
 The D1 schema prepares four tables:
 
@@ -377,14 +384,14 @@ The D1 schema prepares four tables:
 - `dealer_sessions`: hashed session tokens with expiry and revocation timestamps.
 - `login_attempts`: server-side failed-attempt windows and lockout timestamps.
 
-PINs and session tokens must never be stored in plaintext. The Worker will use server-side secrets for keyed PIN lookup and secure PIN verification. Guest-mode data remains in browser `localStorage` and is not uploaded to D1.
+PINs and session tokens must never be stored in plaintext. The Worker uses `PIN_LOOKUP_SECRET` for keyed PIN lookup and secure PIN verification. Only authenticated dealer sessions can read or update the matching dealer's D1 record. Guest-mode data remains in browser `localStorage` and is not uploaded to D1.
 
 ### Cloudflare Worker configuration
 
 The frontend and product-catalogue API are separate deployments:
 
 - `wrangler.jsonc` belongs to the GitHub Pages frontend Worker project.
-- `worker.js` is the existing product-catalogue API source.
+- `worker.js` contains the product-catalogue route, PIN account endpoints (`/auth/register`, `/auth/login`, `/auth/session`, `/auth/logout`), and authenticated dealer data endpoints (`GET /data`, `POST /data`).
 - `wrangler.api.jsonc` is the dedicated Wrangler configuration for `vestige-products-api`. It declares the D1 binding as `DB` and points to the existing `vestige-dealer-data` database.
 - The API configuration also points Wrangler migrations to `migrations/`.
 
@@ -398,7 +405,7 @@ The D1 database has already been created in Cloudflare. From the repository root
 npx wrangler@4 d1 migrations apply vestige-dealer-data --remote --config wrangler.api.jsonc
 ```
 
-The command applies the migration; it does not deploy or change the running product API Worker.
+The migration creates the account, dealer-data, session, and login-attempt tables. It does not deploy or change the running product API Worker.
 
 ### Validate or deploy the product API Worker
 
@@ -408,12 +415,12 @@ Validate the API Worker configuration without deploying:
 npx wrangler@4 deploy --config wrangler.api.jsonc --dry-run
 ```
 
-A real API Worker deployment, when explicitly intended, uses:
+A real API Worker deployment, when Worker source changes are not already deployed through the connected Cloudflare build, uses:
 
 ```sh
 npx wrangler@4 deploy --config wrangler.api.jsonc
 ```
 
-Do not run the real deploy command as part of the database migration step. The current product API source remains read-only and continues to serve the product catalogue; account endpoints will be implemented in a later stage.
+Do not run the real deploy command as part of the database migration step. The public catalogue remains available at `GET /`; account and data routes require a valid dealer session.
 
-Do not commit PIN lookup secrets, authentication secrets, or other credentials to this repository. This foundation migration does not change the frontend, browser storage, inventory, sales, carts, histories, or PDFs.
+Do not commit PIN lookup secrets, authentication secrets, or other credentials to this repository. The D1 `dealer_data` row is isolated by the dealer ID taken from the authenticated session, and version checks reject stale writes.
