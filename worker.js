@@ -405,6 +405,8 @@ export default {
       }
     } catch (error) {
       const message = String(error && error.message ? error.message : error);
+      // Diagnostic only: never log request bodies, PINs, tokens, or secrets.
+      console.error("Worker request error", { path: pathname, message });
       const status = /PIN_LOOKUP_SECRET|D1 database binding/.test(message) ? 503
         : /Request body|Content-Type/.test(message) ? 400 : 500;
       return json(request, {
