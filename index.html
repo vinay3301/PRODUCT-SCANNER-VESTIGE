@@ -279,6 +279,14 @@ button:disabled {
   margin:8px 3px 12px;
   overflow-wrap:anywhere;
 }
+.cloud-sync-indicator{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;margin-left:6px;vertical-align:-5px;flex:0 0 auto;cursor:help;outline-offset:3px}
+.cloud-sync-indicator svg{display:block;width:100%;height:100%;overflow:visible}
+.cloud-sync-indicator .cloud-sync-outer{fill:var(--cloud-sync-color,#16a34a)}
+.cloud-sync-indicator .cloud-sync-symbol{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.cloud-sync-indicator[data-state="success"]{--cloud-sync-color:#20c978}
+.cloud-sync-indicator[data-state="info"],.cloud-sync-indicator[data-state="warning"]{--cloud-sync-color:#ff850f}
+.cloud-sync-indicator[data-state="error"]{--cloud-sync-color:#ef3038}
+.cloud-sync-indicator[data-state="conflict"]{--cloud-sync-color:#853cf5}
 .cloud-status {
   margin:0 0 14px;
   padding:11px 13px;
@@ -965,7 +973,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
       </div>
     </div>
     <div class="header-user-row" id="headerUserRow" hidden>
-      <span class="dealer-greeting" id="dealerGreeting"></span>
+      <span class="dealer-greeting" id="dealerGreeting"></span><span class="cloud-sync-indicator" id="cloudSyncIndicator" data-state="info" role="img" aria-label="Cloud sync status: connecting" title="Cloud sync: connecting" tabindex="0" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><path class="cloud-sync-outer" transform="scale(0.3115 0.3096)" d="M 116 1 L 101 10 L 83 29 L 60 34 L 46 41 L 36 54 L 29 83 L 4 109 L 0 131 L 7 150 L 8 164 L 0 188 L 1 202 L 8 216 L 29 236 L 36 265 L 52 282 L 83 290 L 106 313 L 117 318 L 130 319 L 154 311 L 165 311 L 189 319 L 202 318 L 213 313 L 236 290 L 265 283 L 282 267 L 290 236 L 313 213 L 318 202 L 319 189 L 311 165 L 312 149 L 319 130 L 318 117 L 313 106 L 290 83 L 283 54 L 277 45 L 265 36 L 236 29 L 210 4 L 188 0 L 169 7 L 155 8 L 131 0 Z"></path><path class="cloud-sync-symbol" id="cloudSyncSymbol" d="M28 51 L43 66 L73 35"></path></svg></span>
       <button class="auth-logout" id="logoutBtn" type="button">Log out</button>
     </div>
   </div>
@@ -1042,7 +1050,6 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
   <div class="status" id="status">
     Loading product list…
   </div>
-  <div class="cloud-status" id="cloudSyncStatus" role="status" aria-live="polite" hidden></div>
 
   <section class="product-card">
     <div class="product-main-row">
@@ -1494,6 +1501,14 @@ async function initializeAppForIdentity(){
   if(authIdentity.type==="dealer"&&cloudSyncStartupMessage)setCloudStatus(cloudSyncStartupMessage,cloudSyncEnabled?"warning":"error");
   else if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setCloudStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.","error");
   else if(authIdentity.type==="dealer"&&cloudSyncEnabled)setCloudStatus("Connected to your account. Changes sync automatically.","success");
+  if(authIdentity.type==="dealer"){
+    window.addEventListener("offline",()=>setCloudStatus("You are offline. Changes remain saved on this device and will sync when the connection returns.","error"));
+    window.addEventListener("online",()=>{
+      if(cloudSyncConflict){setCloudStatus("Sync conflict: cloud data changed in another browser. Resolve the conflict before continuing.","error");return;}
+      if(cloudSyncEnabled){setCloudStatus("Connection restored. Syncing your changes…","info");if(cloudSyncPending)scheduleDealerCloudSync();else{cloudSyncPending=true;scheduleDealerCloudSync();}}
+      else setCloudStatus("Connection restored, but cloud sync is unavailable. Your changes remain on this device.","error");
+    });
+  }
   startDealerSessionMonitoring();
 }
 async function enterGuestMode(){
@@ -1596,11 +1611,24 @@ function setStatus(message) {
   $("status").textContent = message;
 }
 function setCloudStatus(message,state="info") {
-  const element=$("cloudSyncStatus");
+  const element=$("cloudSyncIndicator");
   if(!element)return;
-  element.textContent=message||"";
-  element.dataset.state=state;
-  element.hidden=!message;
+  const text=message||"";
+  const conflict=state==="error"&&/conflict/i.test(text);
+  const displayState=conflict?"conflict":state==="success"?"success":state==="info"||state==="warning"?"info":"error";
+  const symbols={
+    success:"M28 51 L43 66 L73 35",
+    info:"M32 39 A22 22 0 0 1 70 34 M70 34 L70 20 M70 34 L56 34 M68 61 A22 22 0 0 1 30 66 M30 66 L30 80 M30 66 L44 66",
+    error:"M50 25 L50 57 M50 73 L50 74",
+    conflict:"M50 25 L50 57 M50 73 L50 74"
+  };
+  const labels={success:"Cloud sync successful",info:"Cloud sync in progress",error:"Cloud sync failed or unavailable",conflict:"Cloud sync conflict"};
+  element.dataset.state=displayState;
+  element.setAttribute("aria-label",labels[displayState]);
+  element.title=labels[displayState]+(text?": "+text:"");
+  const symbol=$("cloudSyncSymbol");
+  if(symbol)symbol.setAttribute("d",symbols[displayState]);
+  element.hidden=authIdentity.type!=="dealer"||!message;
 }
 
 function clearAutoFinalizeTimer() {

@@ -55,3 +55,15 @@ assert.match(html, /You were logged out due to 10 minutes of inactivity/);
 assert.match(html, /startDealerSessionMonitoring\(\)/);
 assert.match(html, /expireDealerSession\(/);
 console.log("Dealer cloud endpoint and inactivity session checks passed.");
+
+assert.match(html, /id="cloudSyncIndicator"/);
+assert.match(html, /cloud-sync-outer/);
+assert.match(html, /cloud-sync-symbol/);
+assert.match(html, /cloudSyncSymbol/);
+assert.match(html, /Cloud sync successful/);
+assert.match(html, /Cloud sync in progress/);
+assert.match(html, /Cloud sync failed or unavailable/);
+assert.match(html, /Cloud sync conflict/);
+assert.doesNotMatch(html, /id="cloudSyncStatus"/);
+assert.doesNotMatch(html, /class="cloud-status"/);
+
