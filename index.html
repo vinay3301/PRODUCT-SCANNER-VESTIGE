@@ -825,16 +825,91 @@ button:disabled {
 .camera-stop-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
 .camera-stop-dialog p { margin: 0 0 18px; color: var(--muted, #607168); }
 .camera-stop-dialog .controls { justify-content: flex-end; flex-wrap: wrap; }
+
+/* Dealer account entry screens */
+body:not(.app-active)>header,body:not(.app-active)>main{display:none}
+.auth-gate[hidden]{display:none!important}
+.auth-gate{min-height:100svh;display:grid;place-items:center;padding:22px;background:#f5f5ed;color:#24443d}
+.auth-card{position:relative;isolation:isolate;overflow:hidden;width:min(100%,520px);min-height:min(760px,calc(100svh - 44px));display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(28px,7vw,54px) clamp(22px,6vw,42px);border:1px solid #c3d6ce;border-radius:30px;background:linear-gradient(145deg,#fbfbf5 0%,#f2f6ed 100%);box-shadow:0 18px 44px rgba(56,104,88,.12);text-align:center}
+.auth-card:before,.auth-card:after{content:"";position:absolute;z-index:-1;left:-12%;width:124%;height:115px;pointer-events:none;background:linear-gradient(110deg,rgba(164,214,190,.42),rgba(181,226,220,.30),rgba(238,245,226,.2));border-radius:50%}
+.auth-card:before{top:-64px;transform:rotate(-8deg)}
+.auth-card:after{bottom:-82px;transform:rotate(-8deg)}
+.auth-handshake{width:86px;height:86px;margin:0 0 24px;color:#4c897b}
+.auth-title{margin:0;color:#28584f;font-size:clamp(27px,6vw,36px);font-weight:600;line-height:1.2;letter-spacing:-.5px}
+.auth-subtitle{margin:12px 0 34px;color:#61766d;font-size:15px;line-height:1.5}
+.auth-primary{width:100%;min-height:62px;border:1px solid #4c897b;border-radius:15px;background:#78a99a;color:#fff;font-size:20px;font-weight:700;box-shadow:0 5px 12px rgba(72,130,113,.16)}
+.auth-primary:disabled{opacity:.65;cursor:wait}
+.auth-links{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,24px);margin-top:28px;flex-wrap:wrap}
+.auth-link{padding:4px 0;border:0;border-radius:0;background:transparent;color:#39796d;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.auth-link:focus-visible,.auth-primary:focus-visible,.auth-back:focus-visible{outline:3px solid #9ac8ba;outline-offset:4px}
+.auth-link-divider{width:1px;height:22px;background:#c4d5cd}
+.auth-form{width:100%;display:grid;gap:13px;margin-top:28px;text-align:left}
+.auth-field label{display:block;margin:0 0 6px;color:#526c62;font-size:13px;font-weight:600}
+.auth-field input{width:100%;min-height:52px;padding:12px 14px;border:1px solid #c7d8d0;border-radius:12px;background:#fff;color:#29483f;font:inherit;font-size:18px;letter-spacing:2px}
+.auth-field input:focus{outline:3px solid rgba(120,169,154,.22);border-color:#78a99a}
+.auth-message{min-height:22px;margin:14px 0 0;color:#567168;font-size:13px;line-height:1.5}
+.auth-message.error{color:#a1433c}
+.auth-back{align-self:flex-start;margin:0 0 14px;padding:5px 0;border:0;background:transparent;color:#4b7c70;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.auth-logout{padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--secondary-bg);color:var(--text);font-size:12px;font-weight:600}
+@media(max-width:520px){.auth-gate{padding:12px}.auth-card{min-height:calc(100svh - 24px);border-radius:24px;padding:28px 22px}.auth-handshake{width:72px;height:72px;margin-bottom:20px}.auth-links{gap:13px}.auth-link{font-size:14px}}
+
 </style>
 </head>
 
 <body>
+
+
+<section class="auth-gate" id="authGate" aria-label="Account access">
+  <div class="auth-card">
+    <div id="authWelcomeView">
+      <svg class="auth-handshake" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m10 31 13-16 15 12-13 17L10 31Zm76 0L73 15 58 27l13 17 15-13Z"/>
+        <path d="m25 43 15 14c4 4 8 4 11 1l5-5 5 4c3 3 8 2 10-2l2-3c4 1 8-2 8-7l-9-11-13-9-10 1-9-1-15 18Z"/>
+        <path d="m39 56 10 10c3 3 7 3 10 0l3-3m-5-10 10 10c3 3 7 2 9-1l2-3m-9-18 14 13"/>
+      </svg>
+      <h1 class="auth-title">Welcome to Vestige Sales</h1>
+      <p class="auth-subtitle">Access your account or continue as Guest</p>
+      <button class="auth-primary" id="authOpenLogin" type="button">Login</button>
+      <div class="auth-links">
+        <button class="auth-link" id="authOpenRegister" type="button">Create Account</button>
+        <span class="auth-link-divider" aria-hidden="true"></span>
+        <button class="auth-link" id="authContinueGuest" type="button">Continue as Guest</button>
+      </div>
+      <p class="auth-message" id="authWelcomeMessage" role="status" aria-live="polite"></p>
+    </div>
+    <div id="authLoginView" hidden>
+      <button class="auth-back" id="authLoginBack" type="button">← Back</button>
+      <h1 class="auth-title">Login</h1>
+      <p class="auth-subtitle">Enter your 4-digit PIN to continue</p>
+      <form class="auth-form" id="authLoginForm">
+        <div class="auth-field">
+          <label for="authLoginPin">4-digit PIN</label>
+          <input id="authLoginPin" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" required aria-describedby="authLoginMessage">
+        </div>
+        <p class="auth-message" id="authLoginMessage" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <div id="authRegisterView" hidden>
+      <button class="auth-back" id="authRegisterBack" type="button">← Back</button>
+      <h1 class="auth-title">Create Account</h1>
+      <p class="auth-subtitle">Set up your dealer account</p>
+      <form class="auth-form" id="authRegisterForm">
+        <div class="auth-field"><label for="authRegisterName">Name</label><input id="authRegisterName" name="name" type="text" maxlength="80" autocomplete="name" required></div>
+        <div class="auth-field"><label for="authRegisterPin">Create 4-digit PIN</label><input id="authRegisterPin" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" required></div>
+        <div class="auth-field"><label for="authRegisterConfirmPin">Confirm 4-digit PIN</label><input id="authRegisterConfirmPin" name="confirmPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" required></div>
+        <button class="auth-primary" id="authRegisterSubmit" type="submit">Create Account</button>
+        <p class="auth-message" id="authRegisterMessage" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+</section>
 
 <header>
   <div>
     <h1>VESTIGE SALES</h1>
     <div class="sub">Smart Product and Sales Management</div>
   </div>
+  <button class="auth-logout" id="logoutBtn" type="button" hidden>Log out</button>
   <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
   </button>
@@ -1078,9 +1153,16 @@ const MIN_MATCH_THRESHOLD = 0.20;
 const OCR_MAX_DIMENSION = 2000;
 const OCR_UPSCALE_FACTOR = 1.7;
 
-const CART_STORAGE_KEY = "productScannerCart_v1";
-const SAVED_CARTS_STORAGE_KEY = "productScannerSavedCarts_v1";
-const BUSINESS_STORAGE_KEY = "productScannerBusinessData_v1";
+const GUEST_CART_STORAGE_KEY = "productScannerCart_v1";
+const GUEST_SAVED_CARTS_STORAGE_KEY = "productScannerSavedCarts_v1";
+const GUEST_BUSINESS_STORAGE_KEY = "productScannerBusinessData_v1";
+let CART_STORAGE_KEY = GUEST_CART_STORAGE_KEY;
+let SAVED_CARTS_STORAGE_KEY = GUEST_SAVED_CARTS_STORAGE_KEY;
+let BUSINESS_STORAGE_KEY = GUEST_BUSINESS_STORAGE_KEY;
+const AUTH_TOKEN_STORAGE_KEY = "psv-dealer-session-token";
+const AUTH_DEALER_STORAGE_KEY = "psv-dealer-session-profile";
+let authIdentity = {type:"guest",id:"guest",name:"Guest"};
+let appInitialized = false;
 
 // ==========================================
 // ELEMENTS
@@ -1130,6 +1212,126 @@ let cartMode = "selling";
 let editingSaleId = null;
 let editingStockInId = null;
 let transactionBusy = false;
+
+
+const AUTH_API_URL = API_URL.replace(/\/+$/, "") + "/auth";
+function setAuthMessage(id,message,isError=false){const node=$(id);if(!node)return;node.textContent=message||"";node.classList.toggle("error",Boolean(isError));}
+function showAuthView(view){
+  ["authWelcomeView","authLoginView","authRegisterView"].forEach(id=>$(id).hidden=id!=="auth"+view+"View");
+  if(view==="Login"){$("authLoginPin").value="";setAuthMessage("authLoginMessage","");setTimeout(()=>$("authLoginPin").focus(),0);}
+  if(view==="Register"){$("authRegisterForm").reset();setAuthMessage("authRegisterMessage","");}
+}
+async function authRequest(path,body,token){
+  const headers={"Accept":"application/json"};
+  const options={method:body?"POST":"GET",mode:"cors",cache:"no-store",headers};
+  if(body){headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
+  if(token)headers.Authorization="Bearer "+token;
+  const response=await fetch(AUTH_API_URL+path,options);
+  let data={};try{data=await response.json();}catch(error){}
+  if(!response.ok||data.success!==true)throw new Error(data.error||"Account service is unavailable. Please try again.");
+  return data;
+}
+function setIdentityStorage(identity){
+  authIdentity=identity;
+  if(identity.type==="dealer"){
+    const suffix="_dealer_"+identity.id;
+    CART_STORAGE_KEY=GUEST_CART_STORAGE_KEY+suffix;
+    SAVED_CARTS_STORAGE_KEY=GUEST_SAVED_CARTS_STORAGE_KEY+suffix;
+    BUSINESS_STORAGE_KEY=GUEST_BUSINESS_STORAGE_KEY+suffix;
+  }else{
+    CART_STORAGE_KEY=GUEST_CART_STORAGE_KEY;
+    SAVED_CARTS_STORAGE_KEY=GUEST_SAVED_CARTS_STORAGE_KEY;
+    BUSINESS_STORAGE_KEY=GUEST_BUSINESS_STORAGE_KEY;
+  }
+}
+function initializeAppForIdentity(){
+  if(appInitialized)return;
+  appInitialized=true;
+  document.body.classList.add("app-active");
+  $("authGate").hidden=true;
+  $("logoutBtn").hidden=authIdentity.type!=="dealer";
+  initializeManualSearchLanguage();
+  $("searchLanguageToggleBtn").addEventListener("click",toggleManualSearchLanguage);
+  $("manualProductSearch").addEventListener("input",renderManualProductSearch);
+  $("showCameraScannerBtn").addEventListener("click",handleCameraScannerToggle);
+  $("cancelCameraCloseBtn").addEventListener("click",()=>$("cameraStopConfirmDialog").close());
+  $("confirmCameraStopBtn").addEventListener("click",()=>{$("cameraStopConfirmDialog").close();confirmCameraScannerClose();});
+  $("startBtn").addEventListener("click",startCamera);
+  $("stopBtn").addEventListener("click",()=>stopCamera());
+  $("captureBtn").addEventListener("click",()=>captureAndRecognize(true));
+  $("scanAgainBtn").addEventListener("click",scanAnotherProduct);
+  $("themeToggleBtn").addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme(next);try{localStorage.setItem("psv-theme",next);}catch(error){}});
+  setupSalesUI();
+  initializeTheme();
+  loadCartFromStorage();
+  loadSavedCartsFromStorage();
+  initializeBusinessFeatures();
+  loadProducts();
+}
+async function enterGuestMode(){
+  setIdentityStorage({type:"guest",id:"guest",name:"Guest"});
+  initializeAppForIdentity();
+}
+async function loginWithPin(pin){
+  const messageId="authLoginMessage";
+  try{
+    setAuthMessage(messageId,"Verifying PIN…");
+    const result=await authRequest("/login",{pin});
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY,result.token);
+    localStorage.setItem(AUTH_DEALER_STORAGE_KEY,JSON.stringify(result.dealer));
+    setIdentityStorage({type:"dealer",id:result.dealer.id,name:result.dealer.name});
+    initializeAppForIdentity();
+  }catch(error){
+    setAuthMessage(messageId,error.message||"Login failed.",true);
+    $("authLoginPin").value="";
+    $("authLoginPin").focus();
+  }
+}
+async function submitDealerRegistration(event){
+  event.preventDefault();
+  const name=$("authRegisterName").value.trim(),pin=$("authRegisterPin").value,confirmPin=$("authRegisterConfirmPin").value;
+  if(!name){setAuthMessage("authRegisterMessage","Enter your name.",true);return;}
+  if(!/^\d{4}$/.test(pin)||pin!==confirmPin){setAuthMessage("authRegisterMessage","Enter matching 4-digit PINs.",true);return;}
+  const button=$("authRegisterSubmit");button.disabled=true;setAuthMessage("authRegisterMessage","Creating your account…");
+  try{
+    const result=await authRequest("/register",{name,pin,confirmPin});
+    showAuthView("Login");
+    setAuthMessage("authLoginMessage",result.message||"Account created. Enter your PIN to log in.");
+  }catch(error){setAuthMessage("authRegisterMessage",error.message||"Account creation failed.",true);}
+  finally{button.disabled=false;}
+}
+async function initializeAuthGate(){
+  $("authOpenLogin").addEventListener("click",()=>showAuthView("Login"));
+  $("authOpenRegister").addEventListener("click",()=>showAuthView("Register"));
+  $("authContinueGuest").addEventListener("click",enterGuestMode);
+  $("authLoginBack").addEventListener("click",()=>showAuthView("Welcome"));
+  $("authRegisterBack").addEventListener("click",()=>showAuthView("Welcome"));
+  $("authRegisterForm").addEventListener("submit",submitDealerRegistration);
+  $("authLoginForm").addEventListener("submit",event=>event.preventDefault());
+  $("authLoginPin").addEventListener("input",event=>{
+    event.target.value=event.target.value.replace(/\D/g,"").slice(0,4);
+    if(event.target.value.length===4)loginWithPin(event.target.value);
+  });
+  $("logoutBtn").addEventListener("click",async()=>{
+    const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+    try{if(token)await authRequest("/logout",{},token);}catch(error){}
+    localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);localStorage.removeItem(AUTH_DEALER_STORAGE_KEY);window.location.reload();
+  });
+  const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  if(token){
+    try{
+      const result=await authRequest("/session",null,token);
+      localStorage.setItem(AUTH_DEALER_STORAGE_KEY,JSON.stringify(result.dealer));
+      setIdentityStorage({type:"dealer",id:result.dealer.id,name:result.dealer.name});
+      initializeAppForIdentity();
+      return;
+    }catch(error){
+      localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);localStorage.removeItem(AUTH_DEALER_STORAGE_KEY);
+      setAuthMessage("authWelcomeMessage","Your session expired. Please log in again.",true);
+    }
+  }
+  showAuthView("Welcome");
+}
 
 // ==========================================
 // STATUS
@@ -4193,46 +4395,13 @@ $("themeToggleBtn").addEventListener("click",()=>{
 // EVENT LISTENERS
 // ==========================================
 
-initializeManualSearchLanguage();
-$("searchLanguageToggleBtn").addEventListener("click", toggleManualSearchLanguage);
-$("manualProductSearch").addEventListener("input", renderManualProductSearch);
-$("showCameraScannerBtn").addEventListener("click", handleCameraScannerToggle);
-$("cancelCameraCloseBtn").addEventListener("click", () => {
-  $("cameraStopConfirmDialog").close();
-});
-$("confirmCameraStopBtn").addEventListener("click", () => {
-  $("cameraStopConfirmDialog").close();
-  confirmCameraScannerClose();
-});
-
-$("startBtn").addEventListener("click", startCamera);
-
-$("stopBtn").addEventListener("click", () => stopCamera());
-
-$("captureBtn").addEventListener(
-  "click",
-  () => captureAndRecognize(true)
-);
-
-$("scanAgainBtn").addEventListener(
-  "click",
-  scanAnotherProduct
-);
-
-// ==========================================
-
 /* Sales workflow update: Actual Sale / Record Sale */
 let saleType="record";
 
 // INITIALIZATION
 // ==========================================
 
-setupSalesUI();
-initializeTheme();
-loadCartFromStorage();
-loadSavedCartsFromStorage();
-initializeBusinessFeatures();
-loadProducts();
+initializeAuthGate();
 
 })();
 </script>

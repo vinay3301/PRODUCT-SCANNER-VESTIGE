@@ -47,3 +47,5 @@ jobs:
         run: node tests/d1-schema.test.cjs
       - name: Validate dealer account API safety and syntax
         run: node tests/worker-auth.test.cjs
+      - name: Validate dealer login UI and local storage isolation
+        run: node tests/dealer-login-ui.test.cjs
