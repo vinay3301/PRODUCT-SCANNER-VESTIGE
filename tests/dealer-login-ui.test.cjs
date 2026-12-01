@@ -32,3 +32,10 @@ assert.match(html, /No cloud records were found yet/);
 assert.match(html, /hasDealerContent\(local\)&&JSON\.stringify\(local\)!==JSON\.stringify\(remote\.data\)/);
 assert.doesNotMatch(html, /initializeBusinessFeatures\(\);\s*loadProducts\(\);\s*\}\)\(\);/);
 console.log("Dealer login UI and storage isolation checks passed.");
+
+assert.match(html, /async function dealerDataRequest\(path,body,token\)/);
+assert.match(html, /DEALER_INACTIVITY_TIMEOUT_MS=10\*60\*1000/);
+assert.match(html, /You were logged out due to 10 minutes of inactivity/);
+assert.match(html, /startDealerSessionMonitoring\(\)/);
+assert.match(html, /expireDealerSession\(/);
+console.log("Dealer cloud endpoint and inactivity session checks passed.");
