@@ -2839,6 +2839,7 @@ function showSellingView(view){
 }
 function renderCart(){
   legacyRenderCart();
+  renderSelectedProductDP();
   renderProductCartControl();
   const isSaleCart=cartMode==="selling";
   $("cartSection").querySelector("h2").textContent=isSaleCart?"SALE CART":"STOCK-IN CART";
@@ -3194,6 +3195,14 @@ function findMatches(ocrText) {
 // SELECT PRODUCT
 // ==========================================
 
+function renderSelectedProductDP() {
+  if (!selectedProduct) return;
+  const displayedDP = currentMode === "selling" && saleType === "record"
+    ? getRecordSaleDP(selectedProduct)
+    : selectedProduct.DP;
+  $("dp").textContent = formatMoney(displayedDP);
+}
+
 function selectProduct(item, automatic = false, source = "scan") {
 
   if (finalSelectionMade && automatic) return;
@@ -3210,7 +3219,7 @@ function selectProduct(item, automatic = false, source = "scan") {
   $("productName").textContent = p.name || "Product";
 
   $("mrp").textContent = formatMoney(p.MRP);
-  $("dp").textContent = formatMoney(p.DP);
+  renderSelectedProductDP();
   $("pv").textContent = p.pv ?? "—";
 
   $("matchMeta").textContent = source === "manual"
