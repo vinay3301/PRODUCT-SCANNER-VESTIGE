@@ -279,6 +279,20 @@ button:disabled {
   margin:8px 3px 12px;
   overflow-wrap:anywhere;
 }
+.cloud-status {
+  margin:0 0 14px;
+  padding:11px 13px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--panel);
+  color:var(--text);
+  font-size:13px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.cloud-status[data-state="success"] { border-color:#39865a; }
+.cloud-status[data-state="warning"],
+.cloud-status[data-state="error"] { border-color:#bd7a32; }
 
 .product-card {
   background:var(--panel);
@@ -1028,6 +1042,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
   <div class="status" id="status">
     Loading product list…
   </div>
+  <div class="cloud-status" id="cloudSyncStatus" role="status" aria-live="polite" hidden></div>
 
   <section class="product-card">
     <div class="product-main-row">
@@ -1381,9 +1396,16 @@ async function prepareDealerCloudData(){
     localStorage.removeItem(dealerCloudPendingKey());
   }else if(remote.exists){
     const local=collectLocalDealerCloudData();
-    if(hasDealerContent(local)&&JSON.stringify(local)!==JSON.stringify(remote.data)){
-      cloudSyncConflict=true;
-      throw new Error("This browser contains local dealer records that differ from cloud data. Keep this browser's data and export a backup before continuing.");
+    const localDiffers=JSON.stringify(local)!==JSON.stringify(remote.data);
+    if(localDiffers&&hasDealerContent(local)){
+      const recoveryKey="psv-cloud-recovery-"+authIdentity.id+"-"+Date.now();
+      const recovery={createdAt:new Date().toISOString(),reason:"Local data differed from the latest cloud snapshot at login.",data:local};
+      try{
+        localStorage.setItem(recoveryKey,JSON.stringify(recovery));
+      }catch(error){
+        throw new Error("This browser has older local records, but there is not enough browser storage to preserve a recovery copy. No local data was replaced. Export a backup and try again.");
+      }
+      cloudSyncStartupMessage="Latest cloud data loaded. This browser's older local records were preserved in a recovery copy on this device.";
     }
     applyDealerCloudData(remote.data);
     cloudDataVersion=remote.version;
@@ -1407,8 +1429,10 @@ function collectDealerCloudData(){
 function scheduleDealerCloudSync(){
   if(authIdentity.type!=="dealer"||!cloudSyncEnabled||cloudSyncBootstrapping||cloudSyncConflict)return;
   try{localStorage.setItem(dealerCloudPendingKey(),JSON.stringify({expectedVersion:cloudDataVersion,data:collectDealerCloudData()}));}
-  catch(error){setStatus("Could not prepare cloud sync. Export a backup before closing this browser.");console.error(error);return;}
-  cloudSyncPending=true;if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
+  catch(error){setCloudStatus("Could not prepare cloud sync. Your latest changes remain on this device; export a backup before closing this browser.","error");console.error(error);return;}
+  cloudSyncPending=true;
+  setCloudStatus("Changes saved on this device. Syncing to your account…","info");
+  if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
   cloudSyncTimer=setTimeout(flushDealerCloudSync,300);
 }
 async function flushDealerCloudSync(){
@@ -1426,9 +1450,10 @@ async function flushDealerCloudSync(){
       cloudDataVersion=saved.version;
       if(localStorage.getItem(dealerCloudPendingKey())===serialized)localStorage.removeItem(dealerCloudPendingKey());
     }
+    setCloudStatus("All changes synced to your account.","success");
   }catch(error){
-    if(error.status===409){cloudSyncConflict=true;setStatus("Cloud data changed in another browser. Your local changes are preserved; export a backup before switching devices.");}
-    else setStatus("Cloud sync failed. Your latest changes remain saved on this device; check your connection.");
+    if(error.status===409){cloudSyncConflict=true;setCloudStatus("Sync conflict: cloud data changed in another browser. Your local changes are preserved on this device. Do not clear browser data; export a backup before switching devices.","error");}
+    else setCloudStatus("Cloud sync failed. Your latest changes remain saved on this device; check your connection and try again.","error");
     console.error("Dealer cloud sync failed:",error);
   }finally{
     cloudSyncInFlight=false;
@@ -1440,7 +1465,7 @@ async function initializeAppForIdentity(){
   if(appInitialized)return;
   if(authIdentity.type==="dealer"){
     try{await prepareDealerCloudData();}
-    catch(error){cloudSyncEnabled=false;cloudSyncBootstrapping=false;cloudSyncStartupMessage=cloudSyncConflict?"Local dealer data differs from cloud data. Keep this browser's data and export a backup before continuing; do not clear it.":"Cloud sync is unavailable. Your local data has been preserved on this device.";console.error("Dealer cloud data could not be prepared:",error);}
+    catch(error){cloudSyncEnabled=false;cloudSyncBootstrapping=false;cloudSyncStartupMessage=error.message||"Cloud sync is unavailable. Your local data has been preserved on this device.";console.error("Dealer cloud data could not be prepared:",error);}
   }
   appInitialized=true;
   document.body.classList.add("app-active");
@@ -1466,8 +1491,9 @@ async function initializeAppForIdentity(){
   initializeBusinessFeatures();
   loadProducts();
   cloudSyncBootstrapping=false;
-  if(authIdentity.type==="dealer"&&cloudSyncStartupMessage)setStatus(cloudSyncStartupMessage);
-  else if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.");
+  if(authIdentity.type==="dealer"&&cloudSyncStartupMessage)setCloudStatus(cloudSyncStartupMessage,cloudSyncEnabled?"warning":"error");
+  else if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setCloudStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.","error");
+  else if(authIdentity.type==="dealer"&&cloudSyncEnabled)setCloudStatus("Connected to your account. Changes sync automatically.","success");
   startDealerSessionMonitoring();
 }
 async function enterGuestMode(){
@@ -1568,6 +1594,13 @@ async function initializeAuthGate(){
 
 function setStatus(message) {
   $("status").textContent = message;
+}
+function setCloudStatus(message,state="info") {
+  const element=$("cloudSyncStatus");
+  if(!element)return;
+  element.textContent=message||"";
+  element.dataset.state=state;
+  element.hidden=!message;
 }
 
 function clearAutoFinalizeTimer() {
@@ -2913,7 +2946,7 @@ function validSavedCartPayload(list){return Array.isArray(list)&&list.every(s=>s
 function makeRecordId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
 function saveBusinessData(next){
   try{localStorage.setItem(BUSINESS_STORAGE_KEY,JSON.stringify(next));businessData=next;scheduleDealerCloudSync();return true;}
-  catch(e){console.error(e);setStatus("Could not save business data. Check browser storage space.");return false;}
+  catch(e){console.error(e);setCloudStatus("Could not save business data. Check browser storage space; your previous saved data has not been intentionally cleared.","error");return false;}
 }
 function getStockQuantity(key){return Math.max(0,Number(businessData.inventory[key]?.quantity)||0);}
 function getSaleStockLimit(key){
