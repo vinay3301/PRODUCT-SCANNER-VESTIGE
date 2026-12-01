@@ -906,7 +906,7 @@ test("Manual search stock status reflects dealer inventory quantities", () => {
   assert.match(html, /manual-search-stock\.in-stock/);
   assert.match(html, /manual-search-stock\.out-of-stock/);
   assert.match(html, /manual-search-result-content/);
-  assert.match(html, /name\.textContent = product\.name/);
+  assert.match(html, /name\.textContent = getManualProductDisplayName\(product\)/);
   assert.match(html, /stock\.textContent = stockStatus/);
 
   const start = html.indexOf("function getManualProductStockStatus(product)");
