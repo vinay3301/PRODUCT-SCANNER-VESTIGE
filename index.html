@@ -1286,11 +1286,21 @@ function applyDealerCloudData(snapshot){
     throw error;
   }
 }
+function dealerCloudPendingKey(){return "psv-cloud-pending-"+authIdentity.id;}
 async function prepareDealerCloudData(){
   const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
   if(!token)throw new Error("Login session is missing.");
   const remote=await authRequest("/data",null,token);
-  if(remote.exists){
+  const pendingRaw=localStorage.getItem(dealerCloudPendingKey());
+  if(pendingRaw){
+    const pending=JSON.parse(pendingRaw),remoteVersion=remote.exists?remote.version:0;
+    if(!Number.isSafeInteger(pending.expectedVersion)||!validBusinessData(pending.data?.businessData)||
+      !validCartPayload(pending.data?.activeCart)||!validSavedCartPayload(pending.data?.savedCarts))throw new Error("Pending local changes are invalid. Keep this browser data and restore from backup if needed.");
+    if(pending.expectedVersion!==remoteVersion){cloudSyncConflict=true;throw new Error("Local changes are waiting to sync, but cloud data changed in another browser. Do not clear this browser's data.");}
+    const saved=await authRequest("/data",pending,token);
+    cloudDataVersion=saved.version;
+    localStorage.removeItem(dealerCloudPendingKey());
+  }else if(remote.exists){
     applyDealerCloudData(remote.data);
     cloudDataVersion=remote.version;
   }else{
@@ -1310,19 +1320,25 @@ function collectDealerCloudData(){
 }
 function scheduleDealerCloudSync(){
   if(authIdentity.type!=="dealer"||!cloudSyncEnabled||cloudSyncBootstrapping||cloudSyncConflict)return;
+  try{localStorage.setItem(dealerCloudPendingKey(),JSON.stringify({expectedVersion:cloudDataVersion,data:collectDealerCloudData()}));}
+  catch(error){setStatus("Could not prepare cloud sync. Export a backup before closing this browser.");console.error(error);return;}
   cloudSyncPending=true;if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
-  cloudSyncTimer=setTimeout(flushDealerCloudSync,650);
+  cloudSyncTimer=setTimeout(flushDealerCloudSync,300);
 }
 async function flushDealerCloudSync(){
-  if(cloudSyncInFlight||!cloudSyncPending||!cloudSyncEnabled||cloudSyncConflict)return;
+  if(cloudSyncInFlight){await new Promise(resolve=>setTimeout(resolve,80));return flushDealerCloudSync();}
+  if(!cloudSyncPending||!cloudSyncEnabled||cloudSyncConflict)return;
   cloudSyncInFlight=true;
   try{
     while(cloudSyncPending&&!cloudSyncConflict){
       cloudSyncPending=false;
       const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
       if(!token)throw new Error("Login session expired. Log in again to sync.");
-      const saved=await authRequest("/data",{expectedVersion:cloudDataVersion,data:collectDealerCloudData()},token);
+      const pending={expectedVersion:cloudDataVersion,data:collectDealerCloudData()},serialized=JSON.stringify(pending);
+      localStorage.setItem(dealerCloudPendingKey(),serialized);
+      const saved=await authRequest("/data",pending,token);
       cloudDataVersion=saved.version;
+      if(localStorage.getItem(dealerCloudPendingKey())===serialized)localStorage.removeItem(dealerCloudPendingKey());
     }
   }catch(error){
     if(error.status===409){cloudSyncConflict=true;setStatus("Cloud data changed in another browser. Reload this page before making more changes.");}
@@ -1330,7 +1346,7 @@ async function flushDealerCloudSync(){
     console.error("Dealer cloud sync failed:",error);
   }finally{
     cloudSyncInFlight=false;
-    if(cloudSyncPending&&!cloudSyncConflict&&cloudSyncEnabled){if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(flushDealerCloudSync,650);}
+    if(cloudSyncPending&&!cloudSyncConflict&&cloudSyncEnabled){if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(flushDealerCloudSync,300);}
   }
 }
 
@@ -1411,6 +1427,8 @@ async function initializeAuthGate(){
     if(event.target.value.length===4)loginWithPin(event.target.value);
   });
   $("logoutBtn").addEventListener("click",async()=>{
+    if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
+    await flushDealerCloudSync();
     const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
     try{if(token)await authRequest("/logout",{},token);}catch(error){}
     localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);localStorage.removeItem(AUTH_DEALER_STORAGE_KEY);window.location.reload();
