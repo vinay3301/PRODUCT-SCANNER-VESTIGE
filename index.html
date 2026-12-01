@@ -3417,6 +3417,9 @@ async function syncImportedDealerBackup(){
   if(!token)throw new Error("Your dealer login session is missing. Log in again to sync this backup.");
   if(cloudSyncTimer){clearTimeout(cloudSyncTimer);cloudSyncTimer=null;}
   cloudSyncPending=false;
+  // Do not let the generic pending-sync queue upload this imported snapshot
+  // before the cloud version has been checked below.
+  localStorage.removeItem(dealerCloudPendingKey());
   const local=collectLocalDealerCloudData();
   const remote=await authRequest("/data",null,token);
   if(remote.exists){
