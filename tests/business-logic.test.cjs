@@ -222,7 +222,7 @@ test("Record Sale rejects quantities above available stock", () => {
 test("Product Details DP follows Selling Actual/Record and always stays catalogue DP in Stocking", () => {
   const x = createHarness();
   const sourceStart = html.indexOf("function renderSelectedProductDP()");
-  const sourceEnd = html.indexOf("\\nfunction selectProduct(", sourceStart);
+  const sourceEnd = html.indexOf("\nfunction selectProduct(", sourceStart);
   assert.ok(sourceStart >= 0 && sourceEnd > sourceStart, "Could not locate Product Details DP renderer");
   x.context.selectedProduct = product("ASSURE ENCHANT BODY TALK", 103, 73, 1.99);
   x.context.currentMode = "selling";
@@ -249,8 +249,12 @@ test("Product Details DP follows Selling Actual/Record and always stays catalogu
   x.context.saleType = "record";
   x.context.renderSelectedProductDP();
   assert.equal(x.$("dp").textContent, "₹80", "Displayed DP can be refreshed immediately after mode changes");
-  assert.match(html, /function selectProduct\\([\\s\\S]*?renderSelectedProductDP\\(\\)/);
-  assert.match(html, /function renderCart\\(\\)[\\s\\S]*?renderSelectedProductDP\\(\\)/);
+  const selectStart = html.indexOf("function selectProduct(");
+  const selectEnd = html.indexOf("\n// ==========================================", selectStart);
+  assert.ok(html.slice(selectStart, selectEnd).includes("renderSelectedProductDP();"), "Selecting a product refreshes its displayed DP");
+  const cartStart = html.indexOf("function renderCart()");
+  const cartEnd = html.indexOf("\nfunction selectedSaleDate()", cartStart);
+  assert.ok(html.slice(cartStart, cartEnd).includes("renderSelectedProductDP();"), "Mode/cart rerenders refresh the displayed DP");
 });
 
 test("Record Sale rounds DP upward while preserving original catalogue DP", () => {
