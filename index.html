@@ -1133,7 +1133,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
 
   <section class="business-panel">
     <h2>Backup</h2>
-    <div class="business-muted">Export a backup before changing browsers or clearing browser data. Files stay on your device; nothing is synced.</div>
+    <div class="business-muted">Registered dealer data syncs to your account when online. Export backups as an extra recovery copy; Guest data stays on this device.</div>
     <div class="backup-actions"><button type="button" id="exportBackupBtn">Export backup</button><button type="button" id="importBackupBtn">Import backup</button></div>
     <input id="backupFile" type="file" accept="application/json,.json">
   </section>
@@ -1141,7 +1141,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
   <p class="foot">
     Enhanced camera scanner using multi-pass OCR, image processing,
     high-resolution capture and intelligent product matching.
-    Active and saved carts are stored in this browser.
+    Dealer carts sync with your account when signed in; Guest carts remain in this browser.
   </p>
 
 </main>
@@ -3415,7 +3415,7 @@ async function importBusinessBackup(event){
     const migrated=normalizeBusinessData(p.businessData),old={b:localStorage.getItem(BUSINESS_STORAGE_KEY),c:localStorage.getItem(CART_STORAGE_KEY),s:localStorage.getItem(SAVED_CARTS_STORAGE_KEY)};
     try{localStorage.setItem(BUSINESS_STORAGE_KEY,JSON.stringify(migrated));localStorage.setItem(CART_STORAGE_KEY,JSON.stringify(p.activeCart||{cartName:"",cart:[]}));localStorage.setItem(SAVED_CARTS_STORAGE_KEY,JSON.stringify(p.savedCarts||[]));}
     catch(error){try{old.b===null?localStorage.removeItem(BUSINESS_STORAGE_KEY):localStorage.setItem(BUSINESS_STORAGE_KEY,old.b);old.c===null?localStorage.removeItem(CART_STORAGE_KEY):localStorage.setItem(CART_STORAGE_KEY,old.c);old.s===null?localStorage.removeItem(SAVED_CARTS_STORAGE_KEY):localStorage.setItem(SAVED_CARTS_STORAGE_KEY,old.s);}catch(rollback){console.error(rollback);}throw error;}
-    businessData=migrated;loadCartFromStorage();loadSavedCartsFromStorage();renderInventory();renderStockHistory();renderSalesHistory();renderSalesOverview();showAppAlert("Backup imported successfully.");setStatus("Backup restored in this browser.");
+    businessData=migrated;loadCartFromStorage();loadSavedCartsFromStorage();renderInventory();renderStockHistory();renderSalesHistory();renderSalesOverview();showAppAlert("Backup imported successfully.");setStatus(authIdentity.type==="dealer"?"Backup restored. Cloud sync queued.":"Backup restored in this browser.");
   }catch(error){showAppAlert("Backup import failed: "+(error?.message||String(error)));}finally{input.value="";}
 }
 function initializeBusinessFeatures(){
