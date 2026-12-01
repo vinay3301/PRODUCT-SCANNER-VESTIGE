@@ -1154,7 +1154,7 @@ test("Manual search Telugu toggle is isolated, persistent, and display-only", ()
   assert.ok(html.slice(searchStart, searchEnd).includes("normalizeText(product.name)"));
   assert.ok(html.includes("function toggleManualSearchLanguage()"));
   assert.ok(html.includes('<script src="telugu-product-names.js"></script>'));
-  assert.ok(teluguNames.includes('"assure enchant body talk": "అష్యూర్ ఎన్‌చాంట్ బాడీ టాక్"'));
+  assert.ok(teluguNames.includes('"assure enchant talc 100g": "అష్యూర్ ఎన్‌చాంట్ టాల్క్ 100 జి"'));
   assert.ok(teluguNames.includes('"assure hair conditioner 75ml": "అష్యూర్ హెయిర్ కండిషనర్ 75 ఎం.ఎల్."'));
   assert.ok(teluguNames.includes('"vestige kido shake": "వెస్టిజ్ కిడో షేక్"'));
   assert.equal((teluguNames.match(/^  "/gm) || []).length, 192);
