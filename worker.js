@@ -197,21 +197,23 @@ function bearerToken(request) {
 }
 
 
-async function getAuthenticatedDealer(request, env) {
+async function getAuthenticatedDealer(request, env, refreshIdleExpiry = false) {
   const token = bearerToken(request);
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
   const now = Date.now();
-  const refreshed = await env.DB.prepare(`
-    UPDATE dealer_sessions
-    SET expires_at = ?
-    WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?
-      AND EXISTS (
-        SELECT 1 FROM dealers d
-        WHERE d.id = dealer_sessions.dealer_id AND d.is_active = 1
-      )
-  `).bind(now + SESSION_IDLE_TIMEOUT_MS, tokenHash, now).run();
-  if (Number(refreshed.meta?.changes || 0) !== 1) return null;
+  if (refreshIdleExpiry) {
+    const refreshed = await env.DB.prepare(`
+      UPDATE dealer_sessions
+      SET expires_at = ?
+      WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?
+        AND EXISTS (
+          SELECT 1 FROM dealers d
+          WHERE d.id = dealer_sessions.dealer_id AND d.is_active = 1
+        )
+    `).bind(now + SESSION_IDLE_TIMEOUT_MS, tokenHash, now).run();
+    if (Number(refreshed.meta?.changes || 0) !== 1) return null;
+  }
   return env.DB.prepare(`
     SELECT d.id AS dealer_id, d.name
     FROM dealer_sessions s
@@ -424,7 +426,7 @@ async function getDealerSession(request, env) {
   if (!token) {
     return json(request, { success: false, error: "Login required." }, 401, { noStore: true });
   }
-  const dealer = await getAuthenticatedDealer(request, env);
+  const dealer = await getAuthenticatedDealer(request, env, true);
   if (!dealer) {
     return json(request, { success: false, error: "Session expired or signed in on another device. Please log in again." }, 401, { noStore: true });
   }
