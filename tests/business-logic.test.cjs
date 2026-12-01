@@ -5,6 +5,7 @@ const vm = require("node:vm");
 const assert = require("node:assert/strict");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const teluguNames = fs.readFileSync(path.join(__dirname, "..", "telugu-product-names.js"), "utf8");
 const start = html.indexOf("function emptyBusinessData()");
 const end = html.indexOf("// PRODUCT MATCHING", start);
 assert.ok(start >= 0 && end > start, "Could not locate business-logic section in index.html");
@@ -905,7 +906,7 @@ test("Manual search stock status reflects dealer inventory quantities", () => {
   assert.match(html, /manual-search-stock\.in-stock/);
   assert.match(html, /manual-search-stock\.out-of-stock/);
   assert.match(html, /manual-search-result-content/);
-  assert.match(html, /name\.textContent = product\.name/);
+  assert.match(html, /name\.textContent = getManualProductDisplayName\(product\)/);
   assert.match(html, /stock\.textContent = stockStatus/);
 
   const start = html.indexOf("function getManualProductStockStatus(product)");
@@ -930,7 +931,7 @@ test("Manual search stock status reflects dealer inventory quantities", () => {
 
 test("Manual product search matches word prefixes only, prioritizes exact names, and sorts alphabetically", () => {
   assert.ok(html.indexOf('class="manual-search-panel"') < html.indexOf('class="camera-scanner-area hidden"'));
-  assert.match(html, /grid-template-columns:minmax\(0,4fr\) minmax\(0,1fr\)/);
+  assert.match(html, /grid-template-columns:minmax\(0,4fr\) 40px minmax\(0,1fr\)/);
   assert.match(html, /addEventListener\("input", renderManualProductSearch\)/);
   assert.match(html, /id="showCameraScannerBtn"[^>]*>[\s\S]*?SCAN/);
   assert.match(html, /id="cameraScannerArea" class="camera-scanner-area hidden"/);
@@ -1138,6 +1139,26 @@ test("PDF filename formats retain sale/customer and stock/reference conventions"
   assert.match(html, /\(isSale\?"SALE":"STOCK"\)\+"_HISTORY_"\+dateRange\+"\.PDF"/);
   assert.match(html, /PAYMENT STATUS:/);
   assert.match(html, /STOCK REFERENCE:/);
+});
+
+
+test("Manual search Telugu toggle is isolated, persistent, and display-only", () => {
+  assert.ok(html.includes("grid-template-columns:minmax(0,4fr) 40px minmax(0,1fr)"));
+  assert.ok(html.includes('id="searchLanguageToggleBtn"'));
+  assert.ok(html.includes('localStorage.getItem("psv-search-language")'));
+  assert.ok(html.includes('localStorage.setItem("psv-search-language", manualSearchLanguage)'));
+  assert.ok(html.includes("name.textContent = getManualProductDisplayName(product)"));
+  const searchStart = html.indexOf("function findManualProductMatches(query)");
+  const searchEnd = html.indexOf("\nfunction getManualProductStockStatus", searchStart);
+  assert.ok(searchStart >= 0 && searchEnd > searchStart);
+  assert.ok(html.slice(searchStart, searchEnd).includes("normalizeText(product.name)"));
+  assert.ok(html.includes("function toggleManualSearchLanguage()"));
+  assert.ok(html.includes('<script src="telugu-product-names.js"></script>'));
+  assert.ok(teluguNames.includes('"assure enchant talc 100g": "అష్యూర్ ఎన్‌చాంట్ టాల్క్ 100 జి"'));
+  assert.ok(teluguNames.includes('"assure hair conditioner 75ml": "అష్యూర్ హెయిర్ కండిషనర్ 75 ఎం.ఎల్."'));
+  assert.ok(teluguNames.includes('"vestige kido shake": "వెస్టిజ్ కిడో షేక్"'));
+  assert.equal((teluguNames.match(/^  "/gm) || []).length, 192);
+  assert.ok(html.includes('return names[key] || product?.name || "Product"'));
 });
 
 (async () => {
