@@ -18,6 +18,7 @@ A mobile-friendly Vestige product and dealer sales manager. The application supp
 - [History display, PDF sharing, and scrolling](#history-display-pdf-sharing-and-scrolling)
 - [Custom warning and confirmation dialogs](#custom-warning-and-confirmation-dialogs)
 - [Dealer accounts, cloud sync, backup, and restore](#dealer-accounts-cloud-sync-backup-and-restore)
+- [Cloud sync badge, recovery, and troubleshooting](#cloud-sync-badge-recovery-and-troubleshooting)
 - [Important operating notes](#important-operating-notes)
 - [Repository and deployment](#repository-and-deployment)
 
@@ -86,7 +87,7 @@ Camera access normally requires HTTPS. The GitHub Pages address is served over H
 
 The page contains these main areas:
 
-- **Header:** VESTIGE SALES title, light/dark theme control, and product catalogue status on the first row; a registered dealer's greeting and Log out control appear on the second row.
+- **Header:** VESTIGE SALES title, light/dark theme control, and product catalogue status on the first row; a registered dealer's greeting, compact cloud-sync verification badge, and Log out control appear together on the second row.
 - **Manual product search:** catalogue search field, SCAN/CLOSE toggle, matching product list, and stock-status labels based on the currently loaded dealer inventory.
 - **Camera scanner:** hidden until opened with SCAN; contains the live camera image, horizontal product-name scanning frame, and camera controls.
 - **Product card:** selected product name, MRP, DP, PV, match information, and product-match choices.
@@ -232,7 +233,7 @@ Sale History is ordered newest first by sale date/time. Stock-in History is orde
 
 | Button | What it does |
 |---|---|
-| **Round sun/moon button in the header** | Toggles between light and dark themes. The selected theme is saved in this browser and restored on the next visit. |
+| **Round sun/moon button in the header** | Toggles between light and dark themes. The selected theme is saved in this browser under `psv-theme` and restored on the next visit. The click handler applies the selected theme once per click. |
 
 ---
 
@@ -327,6 +328,57 @@ Recommended routine:
 
 The backup file contains business records and product details. Treat it as private business information. Importing a backup replaces the current dealer data in the app and then queues the imported data for cloud synchronisation when signed in.
 
+## Cloud sync badge, recovery, and troubleshooting
+
+### Verification-style status badge
+
+A registered dealer sees a small scalloped badge immediately after the dealer name in the header. The badge uses the same outer scalloped silhouette in every state; only the badge fill colour and the white symbol inside it change. The badge is sized to sit inline with the greeting text (18px normally and 16px on very narrow screens) with a small 4px gap. There is no separate cloud-sync status message row.
+
+| Badge appearance | Meaning | What it tells the user |
+|---|---|---|
+| Green badge with a white tick | **Sync successful** | The latest change was successfully synchronised with the dealer account in the cloud. |
+| Orange badge with white circular arrows | **Syncing / connecting** | A cloud connection or synchronisation is in progress. Wait for the badge to turn green before assuming the latest changes are in the cloud. |
+| Red badge with a white exclamation mark | **Sync failed or offline** | The cloud could not currently be reached or the last synchronisation failed. Changes are kept in the browser's local data while the app attempts to recover connectivity. |
+| Purple badge with a white exclamation mark | **Sync conflict** | The cloud version and the pending local version do not agree. Automatic syncing is paused to avoid silently overwriting newer data. |
+
+The full status explanation is available from the badge's hover tooltip or keyboard focus. On touch devices, press/hold the badge if the browser exposes its title tooltip; the colour and symbol are intended to provide the immediate at-a-glance status. The badge is shown for registered dealer sessions, not Guest mode.
+
+The browser's online/offline events update the badge. When connectivity returns, the app attempts to resume queued synchronisation. A green badge is the confirmation to look for after reconnecting; merely seeing the browser come back online does not prove that the cloud write has completed.
+
+### Cloud data recovery behaviour
+
+When a registered dealer logs in and the browser has local dealer data that differs from the cloud copy, the app first attempts to save a recovery snapshot in browser localStorage using a key beginning with:
+
+`psv-cloud-recovery-<dealer-id>-<timestamp>`
+
+After the snapshot is stored successfully, the latest cloud copy can be applied to the active browser session. This protects the pre-existing local browser data from being silently discarded during cloud recovery. If the browser cannot store the recovery snapshot (for example, because localStorage is full or unavailable), the app stops that replacement path and leaves the existing local records untouched rather than proceeding without a recovery copy.
+
+The recovery snapshot is a safety copy in that browser's localStorage; it is not a second cloud backup and is not automatically exported as a JSON file. Keep using **Export backup** to create a portable copy outside the browser. Do not clear site data, localStorage, or browser storage while investigating a sync problem, because doing so can remove the local working copy and its recovery snapshot.
+
+### Recommended troubleshooting steps
+
+| What you see | Recommended action |
+|---|---|
+| Orange syncing badge stays visible | Keep the page open briefly and check the connection. Wait for the green tick before switching devices or assuming the cloud copy is current. |
+| Red failed/offline badge | Check that the device has internet access, then wait for the app's reconnect handling. If the badge remains red after the connection is restored, reload the page normally and sign in again if asked. Do not clear browser storage. |
+| Purple conflict badge | Stop making further edits in that browser until the data situation is understood. Export a backup from the browser that contains the records you need to preserve. Do not repeatedly retry imports or overwrite another browser's data. |
+| The greeting appears but no badge is visible | Confirm that this is a registered dealer login rather than Guest mode. The badge is intentionally hidden for guests and until a dealer sync status is available. |
+| Theme button appears not to change the page | Click once and allow the page to update. The theme selection is stored under `psv-theme`. If an older cached page is still open after a frontend update, perform a normal page refresh and try again. Do not clear site data or localStorage as a theme troubleshooting step. |
+| A frontend update is not visible yet | Confirm the GitHub Pages deployment has completed, then refresh the page normally. A frontend-only update does not require a Cloudflare Worker deployment. |
+
+### Theme toggle regression fix
+
+A duplicate click listener had been attached to the theme button. One click could therefore apply the selected theme and then immediately toggle it back, making the button appear unresponsive. The duplicate listener was removed; the remaining handler calls the theme application routine once and saves the selected value to `psv-theme`. The theme preference itself is unchanged, and existing saved light/dark preferences are retained.
+
+### Scope and data-safety notes
+
+- The badge is a visual status indicator; it does not itself perform a sync or repair a failed cloud request.
+- The badge's green state means the app reported a successful cloud sync. It is not a substitute for periodic JSON exports.
+- The badge and theme-toggle fixes are frontend changes. They do not require changing the D1 schema or deploying the Worker.
+- The local recovery snapshot and portable **Export backup** file are different safeguards. Keep both the browser's local data and an external backup until the account's cloud data has been verified.
+
+---
+
 ## Important operating notes
 
 - A working internet connection is required to load the product catalogue and external OCR library.
@@ -368,7 +420,7 @@ A frontend-only README or HTML change does not require a Cloudflare Worker deplo
 
 ---
 
-*Documentation checked against the current `main` branch `index.html` and regression tests after merged PR #24. This guide describes the current Selling-mode visibility and Sale History placement, Stock actions and PDF exports, custom in-app dialogs, and scroll chaining. Keep it synchronized with future UI and workflow changes.*
+*Documentation updated against the current `main` branch frontend and dealer login UI regression tests. This guide also documents the inline cloud-sync badge states, local recovery-snapshot behaviour, troubleshooting steps, and the duplicate theme-toggle listener fix. Keep it synchronized with future UI and workflow changes.*
 
 
 ---
