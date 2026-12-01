@@ -1248,6 +1248,56 @@ async function authRequest(path,body,token){
   if(!response.ok||data.success!==true){const error=new Error(data.error||"Account service is unavailable. Please try again.");error.status=response.status;throw error;}
   return data;
 }
+async function dealerDataRequest(path,body,token){
+  const headers={"Accept":"application/json"};
+  const options={method:body?"POST":"GET",mode:"cors",cache:"no-store",headers};
+  if(body){headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
+  if(token)headers.Authorization="Bearer "+token;
+  const response=await fetch(API_URL.replace(/\\/+$/,"")+path,options);
+  let data={};try{data=await response.json();}catch(error){}
+  if(!response.ok||data.success!==true){
+    const error=new Error(data.error||"Dealer cloud data service is unavailable.");error.status=response.status;
+    if(response.status===401)void expireDealerSession("Your account was signed in on another device or your session expired. Please log in again.",false);
+    throw error;
+  }
+  return data;
+}
+let dealerInactivityTimer=null,dealerSessionCheckAt=0,dealerSessionCheckInFlight=false,dealerSessionEnding=false;
+const DEALER_INACTIVITY_TIMEOUT_MS=10*60*1000;
+function clearDealerInactivityTimer(){if(dealerInactivityTimer){clearTimeout(dealerInactivityTimer);dealerInactivityTimer=null;}}
+async function expireDealerSession(message){
+  if(dealerSessionEnding)return;
+  dealerSessionEnding=true;
+  clearDealerInactivityTimer();
+  if(cloudSyncTimer){clearTimeout(cloudSyncTimer);cloudSyncTimer=null;}
+  const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  if(token){try{await authRequest("/logout",{},token);}catch(error){}}
+  localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  localStorage.removeItem(AUTH_DEALER_STORAGE_KEY);
+  try{sessionStorage.setItem("psv-auth-message",message);}catch(error){}
+  window.location.reload();
+}
+async function checkDealerSessionOnActivity(){
+  if(authIdentity.type!=="dealer"||dealerSessionCheckInFlight||Date.now()-dealerSessionCheckAt<30000)return;
+  const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);if(!token)return;
+  dealerSessionCheckAt=Date.now();dealerSessionCheckInFlight=true;
+  try{await authRequest("/session",null,token);}
+  catch(error){if(error.status===401)await expireDealerSession("Your account was signed in on another device or your session expired. Please log in again.");}
+  finally{dealerSessionCheckInFlight=false;}
+}
+function resetDealerInactivityTimer(){
+  if(authIdentity.type!=="dealer"||dealerSessionEnding)return;
+  clearDealerInactivityTimer();
+  dealerInactivityTimer=setTimeout(()=>expireDealerSession("You were logged out due to 10 minutes of inactivity. Please log in again."),DEALER_INACTIVITY_TIMEOUT_MS);
+  void checkDealerSessionOnActivity();
+}
+function startDealerSessionMonitoring(){
+  if(authIdentity.type!=="dealer")return;
+  ["pointerdown","keydown","touchstart","scroll","click","input","change"].forEach(type=>
+    document.addEventListener(type,resetDealerInactivityTimer,{passive:true,capture:true})
+  );
+  resetDealerInactivityTimer();
+}
 function setIdentityStorage(identity){
   authIdentity=identity;
   if(identity.type==="dealer"){
@@ -1291,14 +1341,14 @@ async function prepareDealerCloudData(){
   cloudSyncStartupMessage="";
   const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
   if(!token)throw new Error("Login session is missing.");
-  const remote=await authRequest("/data",null,token);
+  const remote=await dealerDataRequest("/data",null,token);
   const pendingRaw=localStorage.getItem(dealerCloudPendingKey());
   if(pendingRaw){
     const pending=JSON.parse(pendingRaw),remoteVersion=remote.exists?remote.version:0;
     if(!Number.isSafeInteger(pending.expectedVersion)||!validBusinessData(pending.data?.businessData)||
       !validCartPayload(pending.data?.activeCart)||!validSavedCartPayload(pending.data?.savedCarts))throw new Error("Pending local changes are invalid. Keep this browser data and restore from backup if needed.");
     if(pending.expectedVersion!==remoteVersion){cloudSyncConflict=true;throw new Error("Local changes are waiting to sync, but cloud data changed in another browser. Do not clear this browser's data.");}
-    const saved=await authRequest("/data",pending,token);
+    const saved=await dealerDataRequest("/data",pending,token);
     cloudDataVersion=saved.version;
     localStorage.removeItem(dealerCloudPendingKey());
   }else if(remote.exists){
@@ -1313,7 +1363,7 @@ async function prepareDealerCloudData(){
     const local=collectLocalDealerCloudData();
     cloudDataVersion=0;
     if(hasDealerContent(local)){
-      const saved=await authRequest("/data",{expectedVersion:0,data:local},token);
+      const saved=await dealerDataRequest("/data",{expectedVersion:0,data:local},token);
       cloudDataVersion=saved.version;
     }else{
       cloudSyncStartupMessage="No cloud records were found yet. If your stock or sales history is already saved in another browser, sign in there first before making changes here.";
@@ -1344,7 +1394,7 @@ async function flushDealerCloudSync(){
       if(!token)throw new Error("Login session expired. Log in again to sync.");
       const pending={expectedVersion:cloudDataVersion,data:collectDealerCloudData()},serialized=JSON.stringify(pending);
       localStorage.setItem(dealerCloudPendingKey(),serialized);
-      const saved=await authRequest("/data",pending,token);
+      const saved=await dealerDataRequest("/data",pending,token);
       cloudDataVersion=saved.version;
       if(localStorage.getItem(dealerCloudPendingKey())===serialized)localStorage.removeItem(dealerCloudPendingKey());
     }
@@ -1390,6 +1440,7 @@ async function initializeAppForIdentity(){
   cloudSyncBootstrapping=false;
   if(authIdentity.type==="dealer"&&cloudSyncStartupMessage)setStatus(cloudSyncStartupMessage);
   else if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.");
+  startDealerSessionMonitoring();
 }
 async function enterGuestMode(){
   setIdentityStorage({type:"guest",id:"guest",name:"Guest"});
@@ -1436,12 +1487,15 @@ async function initializeAuthGate(){
     if(event.target.value.length===4)loginWithPin(event.target.value);
   });
   $("logoutBtn").addEventListener("click",async()=>{
+    clearDealerInactivityTimer();
     if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
     await flushDealerCloudSync();
     const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
     try{if(token)await authRequest("/logout",{},token);}catch(error){}
     localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);localStorage.removeItem(AUTH_DEALER_STORAGE_KEY);window.location.reload();
   });
+  let priorAuthMessage="";
+  try{priorAuthMessage=sessionStorage.getItem("psv-auth-message")||"";sessionStorage.removeItem("psv-auth-message");}catch(error){}
   const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
   if(token){
     try{
@@ -1452,8 +1506,10 @@ async function initializeAuthGate(){
       return;
     }catch(error){
       localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);localStorage.removeItem(AUTH_DEALER_STORAGE_KEY);
-      setAuthMessage("authWelcomeMessage","Your session expired. Please log in again.",true);
+      setAuthMessage("authWelcomeMessage",priorAuthMessage||"Your session expired. Please log in again.",true);
     }
+  }else if(priorAuthMessage){
+    setAuthMessage("authWelcomeMessage",priorAuthMessage,true);
   }
   showAuthView("Welcome");
 }
@@ -3421,7 +3477,7 @@ async function syncImportedDealerBackup(){
   // before the cloud version has been checked below.
   localStorage.removeItem(dealerCloudPendingKey());
   const local=collectLocalDealerCloudData();
-  const remote=await authRequest("/data",null,token);
+  const remote=await dealerDataRequest("/data",null,token);
   if(remote.exists){
     if(JSON.stringify(local)!==JSON.stringify(remote.data)){
       cloudSyncEnabled=false;cloudSyncConflict=true;
@@ -3429,7 +3485,7 @@ async function syncImportedDealerBackup(){
     }
     cloudDataVersion=remote.version;
   }else{
-    const saved=await authRequest("/data",{expectedVersion:0,data:local},token);
+    const saved=await dealerDataRequest("/data",{expectedVersion:0,data:local},token);
     cloudDataVersion=saved.version;
   }
   localStorage.removeItem(dealerCloudPendingKey());
