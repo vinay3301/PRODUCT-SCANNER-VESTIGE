@@ -87,7 +87,7 @@ main {
 }
 .manual-search-row {
   display:grid;
-  grid-template-columns:minmax(0,4fr) minmax(0,1fr);
+  grid-template-columns:minmax(0,4fr) 40px minmax(0,1fr);
   gap:8px;
   align-items:stretch;
 }
@@ -105,6 +105,26 @@ main {
 .manual-search-input:focus {
   outline:2px solid var(--green);
   outline-offset:1px;
+}
+.search-language-toggle {
+  width:40px;
+  height:40px;
+  min-width:40px;
+  align-self:center;
+  padding:0;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  background:var(--secondary-bg);
+  color:var(--text);
+  border:1px solid var(--line);
+  font-size:15px;
+  font-weight:800;
+  line-height:1;
+}
+.search-language-toggle:focus-visible {
+  outline:3px solid var(--green);
+  outline-offset:2px;
 }
 .manual-search-select {
   min-width:0;
@@ -837,6 +857,14 @@ button:disabled {
       >
       <button
         type="button"
+        id="searchLanguageToggleBtn"
+        class="search-language-toggle"
+        aria-label="Show product names in Telugu"
+        title="Show product names in Telugu"
+        aria-pressed="false"
+      >అ</button>
+      <button
+        type="button"
         id="showCameraScannerBtn"
         class="manual-search-select"
         aria-expanded="false"
@@ -1030,6 +1058,8 @@ button:disabled {
 
 <canvas id="canvas" class="hidden"></canvas>
 
+<script src="telugu-product-names.js"></script>
+
 <script>
 (() => {
 "use strict";
@@ -1076,6 +1106,7 @@ let worker = null;
 let scanTimer = null;
 let autoFinalizeTimer = null;
 let productsLoading = null;
+let manualSearchLanguage = "en";
 
 let busy = false;
 let startingCamera = false;
@@ -1281,6 +1312,44 @@ function getManualProductStockStatus(product) {
   return quantity > 0 ? "In-stock" : "Out of stock";
 }
 
+function getManualProductDisplayName(product) {
+  if (manualSearchLanguage !== "te") return product?.name || "Product";
+  const names = window.TELUGU_PRODUCT_NAMES || {};
+  const key = normalizeText(product?.name || "");
+  return names[key] || product?.name || "Product";
+}
+
+function updateManualSearchLanguageButton() {
+  const button = $("searchLanguageToggleBtn");
+  if (!button) return;
+  const showingTelugu = manualSearchLanguage === "te";
+  button.textContent = showingTelugu ? "EN" : "అ";
+  button.setAttribute("aria-pressed", String(showingTelugu));
+  const label = showingTelugu ? "Show product names in English" : "Show product names in Telugu";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+}
+
+function initializeManualSearchLanguage() {
+  try {
+    manualSearchLanguage = localStorage.getItem("psv-search-language") === "te" ? "te" : "en";
+  } catch (error) {
+    manualSearchLanguage = "en";
+  }
+  updateManualSearchLanguageButton();
+}
+
+function toggleManualSearchLanguage() {
+  manualSearchLanguage = manualSearchLanguage === "te" ? "en" : "te";
+  try {
+    localStorage.setItem("psv-search-language", manualSearchLanguage);
+  } catch (error) {
+    // Keep the current selection for this page session if storage is unavailable.
+  }
+  updateManualSearchLanguageButton();
+  renderManualProductSearch();
+}
+
 function renderManualProductSearch() {
   const input = $("manualProductSearch");
   const results = $("manualProductResults");
@@ -1338,7 +1407,7 @@ function renderManualProductSearch() {
 
     const name = document.createElement("span");
     name.className = "manual-search-product-name";
-    name.textContent = product.name;
+    name.textContent = getManualProductDisplayName(product);
 
     const stockStatus = getManualProductStockStatus(product);
     const stock = document.createElement("span");
@@ -4124,6 +4193,8 @@ $("themeToggleBtn").addEventListener("click",()=>{
 // EVENT LISTENERS
 // ==========================================
 
+initializeManualSearchLanguage();
+$("searchLanguageToggleBtn").addEventListener("click", toggleManualSearchLanguage);
 $("manualProductSearch").addEventListener("input", renderManualProductSearch);
 $("showCameraScannerBtn").addEventListener("click", handleCameraScannerToggle);
 $("cancelCameraCloseBtn").addEventListener("click", () => {
