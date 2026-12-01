@@ -3411,6 +3411,31 @@ function exportBusinessBackup(){
   const payload={app:"Product Scanner Vestige",backupVersion:1,exportedAt:new Date().toISOString(),businessData:normalizeBusinessData(businessData),activeCart:{cartName,cart,cartMode,carts:modeCarts},savedCarts};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="product-scanner-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);setStatus("Backup exported to this device.");
 }
+async function syncImportedDealerBackup(){
+  if(authIdentity.type!=="dealer")return "Backup restored in this browser.";
+  const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  if(!token)throw new Error("Your dealer login session is missing. Log in again to sync this backup.");
+  if(cloudSyncTimer){clearTimeout(cloudSyncTimer);cloudSyncTimer=null;}
+  cloudSyncPending=false;
+  // Do not let the generic pending-sync queue upload this imported snapshot
+  // before the cloud version has been checked below.
+  localStorage.removeItem(dealerCloudPendingKey());
+  const local=collectLocalDealerCloudData();
+  const remote=await authRequest("/data",null,token);
+  if(remote.exists){
+    if(JSON.stringify(local)!==JSON.stringify(remote.data)){
+      cloudSyncEnabled=false;cloudSyncConflict=true;
+      throw new Error("Cloud account already contains different data. Your imported backup is preserved on this device and was not uploaded, to prevent overwriting cloud records.");
+    }
+    cloudDataVersion=remote.version;
+  }else{
+    const saved=await authRequest("/data",{expectedVersion:0,data:local},token);
+    cloudDataVersion=saved.version;
+  }
+  localStorage.removeItem(dealerCloudPendingKey());
+  cloudSyncConflict=false;cloudSyncEnabled=true;cloudSyncBootstrapping=false;
+  return "Backup imported and synced to your dealer account.";
+}
 async function importBusinessBackup(event){
   const input=event.target,file=input.files?.[0];if(!file)return;
   try{
@@ -3420,7 +3445,13 @@ async function importBusinessBackup(event){
     const migrated=normalizeBusinessData(p.businessData),old={b:localStorage.getItem(BUSINESS_STORAGE_KEY),c:localStorage.getItem(CART_STORAGE_KEY),s:localStorage.getItem(SAVED_CARTS_STORAGE_KEY)};
     try{localStorage.setItem(BUSINESS_STORAGE_KEY,JSON.stringify(migrated));localStorage.setItem(CART_STORAGE_KEY,JSON.stringify(p.activeCart||{cartName:"",cart:[]}));localStorage.setItem(SAVED_CARTS_STORAGE_KEY,JSON.stringify(p.savedCarts||[]));}
     catch(error){try{old.b===null?localStorage.removeItem(BUSINESS_STORAGE_KEY):localStorage.setItem(BUSINESS_STORAGE_KEY,old.b);old.c===null?localStorage.removeItem(CART_STORAGE_KEY):localStorage.setItem(CART_STORAGE_KEY,old.c);old.s===null?localStorage.removeItem(SAVED_CARTS_STORAGE_KEY):localStorage.setItem(SAVED_CARTS_STORAGE_KEY,old.s);}catch(rollback){console.error(rollback);}throw error;}
-    businessData=migrated;loadCartFromStorage();loadSavedCartsFromStorage();renderInventory();renderStockHistory();renderSalesHistory();renderSalesOverview();showAppAlert("Backup imported successfully.");setStatus(authIdentity.type==="dealer"?"Backup restored. Cloud sync queued.":"Backup restored in this browser.");
+    businessData=migrated;loadCartFromStorage();loadSavedCartsFromStorage();renderInventory();renderStockHistory();renderSalesHistory();renderSalesOverview();
+    let importMessage="Backup restored in this browser.";
+    if(authIdentity.type==="dealer"){
+      try{importMessage=await syncImportedDealerBackup();}
+      catch(syncError){importMessage="Backup imported on this device, but cloud sync did not complete. Your local data is preserved. "+(syncError?.message||String(syncError));console.error("Imported dealer backup could not be synced:",syncError);}
+    }
+    await showAppAlert(importMessage);setStatus(importMessage);
   }catch(error){showAppAlert("Backup import failed: "+(error?.message||String(error)));}finally{input.value="";}
 }
 function initializeBusinessFeatures(){
