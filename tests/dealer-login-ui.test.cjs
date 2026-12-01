@@ -23,7 +23,7 @@ assert.ok(html.indexOf('id="authRegisterForm"') < html.indexOf('id="authRegister
 assert.match(html, /id="headerUserRow"/);
 assert.match(html, /Hello!, "\+authIdentity\.name/);
 assert.match(html, /async function prepareDealerCloudData\(\)/);
-assert.match(html, /authRequest\("\/data"/);
+assert.match(html, /dealerDataRequest\("\/data"/);
 assert.match(html, /function scheduleDealerCloudSync\(\)/);
 assert.match(html, /cloudSyncBootstrapping/);
 assert.match(html, /dealerCloudPendingKey/);
