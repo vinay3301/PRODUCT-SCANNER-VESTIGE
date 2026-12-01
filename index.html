@@ -1253,7 +1253,7 @@ async function dealerDataRequest(path,body,token){
   const options={method:body?"POST":"GET",mode:"cors",cache:"no-store",headers};
   if(body){headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
   if(token)headers.Authorization="Bearer "+token;
-  const response=await fetch(API_URL.replace(/\\/+$/,"")+path,options);
+  const response=await fetch(API_URL.replace(/\/+$/,"")+path,options);
   let data={};try{data=await response.json();}catch(error){}
   if(!response.ok||data.success!==true){
     const error=new Error(data.error||"Dealer cloud data service is unavailable.");error.status=response.status;
