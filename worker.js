@@ -8,7 +8,7 @@ const ALLOWED_ORIGINS = new Set([
 const PIN_HASH_ITERATIONS = 100000;
 const LOGIN_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LOCKOUT_MS = 24 * 60 * 60 * 1000;
-const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+const SESSION_IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_AUTH_BODY_BYTES = 8192;
 const MAX_DATA_BODY_BYTES = 900000;
 
@@ -130,8 +130,10 @@ async function readJson(request) {
   if (length > MAX_AUTH_BODY_BYTES) throw new Error("Request body is too large.");
   const type = request.headers.get("Content-Type") || "";
   if (!type.toLowerCase().includes("application/json")) throw new Error("Content-Type must be application/json.");
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).length > MAX_AUTH_BODY_BYTES) throw new Error("Request body is too large.");
   try {
-    const value = await request.json();
+    const value = JSON.parse(raw);
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
     return value;
   } catch {
@@ -195,17 +197,30 @@ function bearerToken(request) {
 }
 
 
-async function getAuthenticatedDealer(request, env) {
+async function getAuthenticatedDealer(request, env, refreshIdleExpiry = false) {
   const token = bearerToken(request);
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
+  const now = Date.now();
+  if (refreshIdleExpiry) {
+    const refreshed = await env.DB.prepare(`
+      UPDATE dealer_sessions
+      SET expires_at = ?
+      WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?
+        AND EXISTS (
+          SELECT 1 FROM dealers d
+          WHERE d.id = dealer_sessions.dealer_id AND d.is_active = 1
+        )
+    `).bind(now + SESSION_IDLE_TIMEOUT_MS, tokenHash, now).run();
+    if (Number(refreshed.meta?.changes || 0) !== 1) return null;
+  }
   return env.DB.prepare(`
     SELECT d.id AS dealer_id, d.name
     FROM dealer_sessions s
     INNER JOIN dealers d ON d.id = s.dealer_id
     WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND d.is_active = 1
     LIMIT 1
-  `).bind(tokenHash, Date.now()).first();
+  `).bind(tokenHash, now).first();
 }
 
 async function readDealerDataJson(request) {
@@ -388,11 +403,14 @@ async function loginDealer(request, env) {
   const token = base64Url(randomBytes(32));
   const tokenHash = await sha256Hex(token);
   const sessionId = crypto.randomUUID();
-  const expiresAt = now + SESSION_LIFETIME_MS;
-  await env.DB.prepare(`
-    INSERT INTO dealer_sessions (id, dealer_id, token_hash, created_at, expires_at, revoked_at)
-    VALUES (?, ?, ?, ?, ?, NULL)
-  `).bind(sessionId, dealer.id, tokenHash, now, expiresAt).run();
+  const expiresAt = now + SESSION_IDLE_TIMEOUT_MS;
+  await env.DB.batch([
+    env.DB.prepare("UPDATE dealer_sessions SET revoked_at = ? WHERE dealer_id = ? AND revoked_at IS NULL").bind(now, dealer.id),
+    env.DB.prepare(`
+      INSERT INTO dealer_sessions (id, dealer_id, token_hash, created_at, expires_at, revoked_at)
+      VALUES (?, ?, ?, ?, ?, NULL)
+    `).bind(sessionId, dealer.id, tokenHash, now, expiresAt)
+  ]);
 
   return json(request, {
     success: true,
@@ -408,22 +426,14 @@ async function getDealerSession(request, env) {
   if (!token) {
     return json(request, { success: false, error: "Login required." }, 401, { noStore: true });
   }
-  const tokenHash = await sha256Hex(token);
-  const now = Date.now();
-  const session = await env.DB.prepare(`
-    SELECT s.id AS session_id, s.expires_at, d.id AS dealer_id, d.name
-    FROM dealer_sessions s
-    INNER JOIN dealers d ON d.id = s.dealer_id
-    WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND d.is_active = 1
-    LIMIT 1
-  `).bind(tokenHash, now).first();
-  if (!session) {
-    return json(request, { success: false, error: "Session expired. Please log in again." }, 401, { noStore: true });
+  const dealer = await getAuthenticatedDealer(request, env, true);
+  if (!dealer) {
+    return json(request, { success: false, error: "Session expired or signed in on another device. Please log in again." }, 401, { noStore: true });
   }
   return json(request, {
     success: true,
-    dealer: { id: session.dealer_id, name: session.name },
-    expiresAt: Number(session.expires_at)
+    dealer: { id: dealer.dealer_id, name: dealer.name },
+    expiresAt: Date.now() + SESSION_IDLE_TIMEOUT_MS
   }, 200, { noStore: true });
 }
 
