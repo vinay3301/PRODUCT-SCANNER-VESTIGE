@@ -131,7 +131,7 @@ Stock status is read from this browser's local dealer inventory. It is not a liv
 | **＋ Add to Cart** | Adds one unit of the selected product to the active Stock-in Cart or Sale Cart. In an Actual Sale, the application prevents adding more units than the available stock. |
 | **Match score** | Shows how closely the OCR text matches a catalogue product. It is an algorithmic similarity score, not a guarantee or probability that the product is correct. |
 
-The camera OCR matching engine displays up to five candidates. A sufficiently high top match can be selected automatically after a short delay, but the user can still choose a different suggested result. If the match is uncertain, select the correct result manually. Manual catalogue search is a separate path and selects a product immediately when its result row is tapped.
+The camera OCR matching engine displays up to five candidates. A sufficiently high top match can be selected automatically after a short delay, but the user can still choose a different suggested result. If the match is uncertain, select the correct result manually. Manual catalogue search is a separate path and selects a product immediately when its result row is tapped. The round language button at the right of the search field switches only the manual-search result names between English and their phonetic Telugu-script display names; the search input remains English-only. The selected display language is remembered in this browser. Telugu display names are maintained in `telugu-product-names.js`; products without a mapping fall back to their original English name. Product data, selection, stock labels, product details, carts, histories, and PDFs are not translated by this search-only feature.
 
 ### 4. Work-mode controls
 
