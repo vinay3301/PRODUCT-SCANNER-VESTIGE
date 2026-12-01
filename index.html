@@ -2946,7 +2946,7 @@ function validSavedCartPayload(list){return Array.isArray(list)&&list.every(s=>s
 function makeRecordId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
 function saveBusinessData(next){
   try{localStorage.setItem(BUSINESS_STORAGE_KEY,JSON.stringify(next));businessData=next;scheduleDealerCloudSync();return true;}
-  catch(e){console.error(e);setCloudStatus("Could not save business data. Check browser storage space; your previous saved data has not been intentionally cleared.","error");return false;}
+  catch(e){console.error(e);const message="Could not save business data. Check browser storage space; your previous saved data has not been intentionally cleared.";if(typeof setCloudStatus==="function")setCloudStatus(message,"error");else setStatus(message);return false;}
 }
 function getStockQuantity(key){return Math.max(0,Number(businessData.inventory[key]?.quantity)||0);}
 function getSaleStockLimit(key){
