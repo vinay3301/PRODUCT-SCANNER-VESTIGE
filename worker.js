@@ -511,7 +511,8 @@ export default {
       // Diagnostic only: never log request bodies, PINs, tokens, or secrets.
       console.error("Worker request error", { path: pathname, message });
       const status = /PIN_LOOKUP_SECRET|D1 database binding/.test(message) ? 503
-        : /Request body|Content-Type/.test(message) ? 400 : 500;
+        : /too large to sync/i.test(message) ? 413
+        : /Request body|Content-Type|Dealer data must be valid JSON/.test(message) ? 400 : 500;
       return json(request, {
         success: false,
         error: status === 500 ? "The account service could not complete the request." : message
