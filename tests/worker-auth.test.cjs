@@ -1,0 +1,31 @@
+// Static regression checks for the dealer account API. No live D1 or production Worker is contacted.
+const fs = require("node:fs");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+
+const worker = fs.readFileSync(path.join(__dirname, "..", "worker.js"), "utf8");
+
+assert.doesNotMatch(worker, /pin\s*:\s*pin\s*[,}]/i, "Raw PIN values must not be persisted in account records");
+assert.match(worker, /PIN_LOOKUP_SECRET/);
+assert.match(worker, /PBKDF2/);
+assert.match(worker, /PIN_HASH_ITERATIONS\s*=\s*210000/);
+assert.match(worker, /hmacHex\(secret, "dealer-pin:" \+ pin\)/);
+assert.match(worker, /token_hash/);
+assert.match(worker, /sha256Hex\(token\)/);
+assert.match(worker, /failed_attempts/);
+assert.match(worker, /LOCKOUT_MS\s*=\s*24 \* 60 \* 60 \* 1000/);
+assert.match(worker, /SESSION_LIFETIME_MS\s*=\s*30 \* 24 \* 60 \* 60 \* 1000/);
+assert.match(worker, /PIN already taken\. Try another one\./);
+assert.match(worker, /pathname === "\/auth\/register"/);
+assert.match(worker, /pathname === "\/auth\/login"/);
+assert.match(worker, /pathname === "\/auth\/session"/);
+assert.match(worker, /pathname === "\/auth\/logout"/);
+assert.match(worker, /"https:\/\/vinay3301\.github\.io"/);
+assert.match(worker, /async function productCatalogue\(request\)/);
+assert.match(worker, /pathname !== "\/"/);
+assert.match(worker, /request\.method !== "GET"/);
+assert.match(worker, /Account creation deliberately does not create a login session/);
+
+new vm.Script(worker, { filename: "worker.js" });
+console.log("Dealer account API safety and syntax checks passed.");
