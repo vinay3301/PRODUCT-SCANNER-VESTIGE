@@ -931,7 +931,7 @@ test("Manual search stock status reflects dealer inventory quantities", () => {
 
 test("Manual product search matches word prefixes only, prioritizes exact names, and sorts alphabetically", () => {
   assert.ok(html.indexOf('class="manual-search-panel"') < html.indexOf('class="camera-scanner-area hidden"'));
-  assert.match(html, /grid-template-columns:minmax\(0,4fr\) minmax\(0,1fr\)/);
+  assert.match(html, /grid-template-columns:minmax\(0,4fr\) 40px minmax\(0,1fr\)/);
   assert.match(html, /addEventListener\("input", renderManualProductSearch\)/);
   assert.match(html, /id="showCameraScannerBtn"[^>]*>[\s\S]*?SCAN/);
   assert.match(html, /id="cameraScannerArea" class="camera-scanner-area hidden"/);
