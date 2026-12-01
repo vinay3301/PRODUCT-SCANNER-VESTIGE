@@ -5,6 +5,7 @@ const vm = require("node:vm");
 const assert = require("node:assert/strict");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const teluguNames = fs.readFileSync(path.join(__dirname, "..", "telugu-product-names.js"), "utf8");
 const start = html.indexOf("function emptyBusinessData()");
 const end = html.indexOf("// PRODUCT MATCHING", start);
 assert.ok(start >= 0 && end > start, "Could not locate business-logic section in index.html");
@@ -1138,6 +1139,21 @@ test("PDF filename formats retain sale/customer and stock/reference conventions"
   assert.match(html, /\(isSale\?"SALE":"STOCK"\)\+"_HISTORY_"\+dateRange\+"\.PDF"/);
   assert.match(html, /PAYMENT STATUS:/);
   assert.match(html, /STOCK REFERENCE:/);
+});
+
+
+test("Manual search Telugu toggle is isolated, persistent, and display-only", () => {
+  assert.match(html, /grid-template-columns:minmax\\(0,4fr\\) 40px minmax\\(0,1fr\\)/);
+  assert.match(html, /id="searchLanguageToggleBtn"/);
+  assert.match(html, /localStorage\\.getItem\\("psv-search-language"\\)/);
+  assert.match(html, /localStorage\\.setItem\\("psv-search-language", manualSearchLanguage\\)/);
+  assert.match(html, /name\\.textContent = getManualProductDisplayName\\(product\\)/);
+  assert.match(html, /function findManualProductMatches\\(query\\)[\\s\\S]*?normalizeText\\(product\\.name\\)/);
+  assert.match(html, /function toggleManualSearchLanguage\\(\\)[\\s\\S]*?renderManualProductSearch\\(\\)/);
+  assert.match(html, /<script src="telugu-product-names\\.js"><\\/script>/);
+  assert.match(teluguNames, /"assure enchant body talk": "అష్యూర్ ఎన్‌చాంట్ బాడీ టాక్"/);
+  assert.match(teluguNames, /"assure hair conditioner": "అష్యూర్ హెయిర్ కండిషనర్"/);
+  assert.match(html, /return names\\[key\\] \\|\\| product\\?\\.name \\|\\| "Product"/);
 });
 
 (async () => {
