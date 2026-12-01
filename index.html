@@ -847,10 +847,19 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
 .auth-field label{display:block;margin:0 0 6px;color:#526c62;font-size:13px;font-weight:600}
 .auth-field input{width:100%;min-height:52px;padding:12px 14px;border:1px solid #c7d8d0;border-radius:12px;background:#fff;color:#29483f;font:inherit;font-size:18px;letter-spacing:2px}
 .auth-field input:focus{outline:3px solid rgba(120,169,154,.22);border-color:#78a99a}
-.auth-message{min-height:22px;margin:14px 0 0;color:#567168;font-size:13px;line-height:1.5}
+.auth-message{height:42px;min-height:42px;max-height:42px;overflow-y:auto;margin:0;color:#567168;font-size:13px;line-height:1.45}
 .auth-message.error{color:#a1433c}
-.auth-back{align-self:flex-start;margin:0 0 14px;padding:5px 0;border:0;background:transparent;color:#4b7c70;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.auth-back{align-self:flex-start;margin:18px 0 0;padding:5px 0;border:0;background:transparent;color:#4b7c70;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .auth-logout{padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--secondary-bg);color:var(--text);font-size:12px;font-weight:600}
+.auth-field input{height:52px;min-height:52px}
+.auth-header{display:block}
+.auth-header-inner{max-width:760px;margin:0 auto}
+.header-top-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.header-top-actions{display:flex;align-items:center;gap:10px;flex:none}
+.header-user-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+.header-user-row[hidden]{display:none!important}
+.dealer-greeting{font-size:14px;font-weight:650;color:var(--subtle-text);overflow-wrap:anywhere}
+@media(max-width:380px){.header-top-actions{gap:6px}.header-user-row{margin-top:7px}.dealer-greeting{font-size:13px}}
 @media(max-width:520px){.auth-gate{padding:12px}.auth-card{min-height:calc(100svh - 24px);border-radius:24px;padding:28px 22px}.auth-handshake{width:72px;height:72px;margin-bottom:20px}.auth-links{gap:13px}.auth-link{font-size:14px}}
 
 </style>
@@ -890,7 +899,6 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
       </form>
     </div>
     <div id="authRegisterView" hidden>
-      <button class="auth-back" id="authRegisterBack" type="button">← Back</button>
       <h1 class="auth-title">Create Account</h1>
       <p class="auth-subtitle">Set up your dealer account</p>
       <form class="auth-form" id="authRegisterForm">
@@ -900,20 +908,27 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
         <button class="auth-primary" id="authRegisterSubmit" type="submit">Create Account</button>
         <p class="auth-message" id="authRegisterMessage" role="status" aria-live="polite"></p>
       </form>
+      <button class="auth-back" id="authRegisterBack" type="button">← Back</button>
     </div>
   </div>
 </section>
 
-<header>
-  <div>
-    <h1>VESTIGE SALES</h1>
-    <div class="sub">Smart Product and Sales Management</div>
+<header class="auth-header">
+  <div class="auth-header-inner">
+    <div class="header-top-row">
+      <div><h1>VESTIGE SALES</h1><div class="sub">Smart Product and Sales Management</div></div>
+      <div class="header-top-actions">
+        <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+        </button>
+        <span class="pill" id="apiBadge">Connecting…</span>
+      </div>
+    </div>
+    <div class="header-user-row" id="headerUserRow" hidden>
+      <span class="dealer-greeting" id="dealerGreeting"></span>
+      <button class="auth-logout" id="logoutBtn" type="button">Log out</button>
+    </div>
   </div>
-  <button class="auth-logout" id="logoutBtn" type="button" hidden>Log out</button>
-  <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
-  </button>
-  <span class="pill" id="apiBadge">Connecting…</span>
 </header>
 
 <main>
@@ -1163,6 +1178,8 @@ const AUTH_TOKEN_STORAGE_KEY = "psv-dealer-session-token";
 const AUTH_DEALER_STORAGE_KEY = "psv-dealer-session-profile";
 let authIdentity = {type:"guest",id:"guest",name:"Guest"};
 let appInitialized = false;
+let cloudDataVersion = 0, cloudSyncEnabled = false, cloudSyncTimer = null;
+let cloudSyncInFlight = false, cloudSyncPending = false, cloudSyncConflict = false;
 
 // ==========================================
 // ELEMENTS
@@ -1228,7 +1245,7 @@ async function authRequest(path,body,token){
   if(token)headers.Authorization="Bearer "+token;
   const response=await fetch(AUTH_API_URL+path,options);
   let data={};try{data=await response.json();}catch(error){}
-  if(!response.ok||data.success!==true)throw new Error(data.error||"Account service is unavailable. Please try again.");
+  if(!response.ok||data.success!==true){const error=new Error(data.error||"Account service is unavailable. Please try again.");error.status=response.status;throw error;}
   return data;
 }
 function setIdentityStorage(identity){
@@ -1244,11 +1261,90 @@ function setIdentityStorage(identity){
     BUSINESS_STORAGE_KEY=GUEST_BUSINESS_STORAGE_KEY;
   }
 }
+async function collectLocalDealerCloudData(){
+  const businessRaw=localStorage.getItem(BUSINESS_STORAGE_KEY),cartRaw=localStorage.getItem(CART_STORAGE_KEY),savedRaw=localStorage.getItem(SAVED_CARTS_STORAGE_KEY);
+  const business=businessRaw?JSON.parse(businessRaw):emptyBusinessData();
+  const activeCart=cartRaw?JSON.parse(cartRaw):{cartName:"",cart:[],cartMode:"selling",carts:{stocking:{cart:[],cartName:""},selling:{cart:[],cartName:""}}};
+  const saved=savedRaw?JSON.parse(savedRaw):[];
+  if(!validBusinessData(business)||!validCartPayload(activeCart)||!validSavedCartPayload(saved))throw new Error("Local dealer data is invalid. Export a backup before syncing.");
+  return {businessData:normalizeBusinessData(business),activeCart,savedCarts:saved};
+}
+function hasDealerContent(snapshot){
+  const b=snapshot.businessData,c=snapshot.activeCart;
+  return Object.keys(b.inventory||{}).length>0||(b.stockIns||[]).length>0||(b.sales||[]).length>0||(b.stockClears||[]).length>0||
+    (c.cart||[]).length>0||Object.values(c.carts||{}).some(d=>(d?.cart||[]).length>0)||snapshot.savedCarts.length>0;
+}
+function applyDealerCloudData(snapshot){
+  if(!snapshot||!validBusinessData(snapshot.businessData)||!validCartPayload(snapshot.activeCart)||!validSavedCartPayload(snapshot.savedCarts))throw new Error("Cloud data format is invalid. Your local data has been left untouched.");
+  const keys=[BUSINESS_STORAGE_KEY,CART_STORAGE_KEY,SAVED_CARTS_STORAGE_KEY],previous=keys.map(key=>localStorage.getItem(key));
+  try{
+    localStorage.setItem(BUSINESS_STORAGE_KEY,JSON.stringify(normalizeBusinessData(snapshot.businessData)));
+    localStorage.setItem(CART_STORAGE_KEY,JSON.stringify(snapshot.activeCart));
+    localStorage.setItem(SAVED_CARTS_STORAGE_KEY,JSON.stringify(snapshot.savedCarts));
+  }catch(error){
+    keys.forEach((key,index)=>{try{previous[index]===null?localStorage.removeItem(key):localStorage.setItem(key,previous[index]);}catch(rollback){console.error(rollback);}});
+    throw error;
+  }
+}
+async function prepareDealerCloudData(){
+  const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  if(!token)throw new Error("Login session is missing.");
+  const remote=await authRequest("/data",null,token);
+  if(remote.exists){
+    applyDealerCloudData(remote.data);
+    cloudDataVersion=remote.version;
+  }else{
+    const local=collectLocalDealerCloudData();
+    cloudDataVersion=0;
+    if(hasDealerContent(local)){
+      const saved=await authRequest("/data",{expectedVersion:0,data:local},token);
+      cloudDataVersion=saved.version;
+    }
+  }
+  cloudSyncConflict=false;cloudSyncEnabled=true;
+}
+function collectDealerCloudData(){
+  return {businessData:normalizeBusinessData(businessData),
+    activeCart:{cartName,cart:cart.map(item=>({...item,product:{...item.product}})),cartMode,carts:JSON.parse(JSON.stringify(modeCarts))},
+    savedCarts:JSON.parse(JSON.stringify(savedCarts))};
+}
+function scheduleDealerCloudSync(){
+  if(authIdentity.type!=="dealer"||!cloudSyncEnabled||cloudSyncConflict)return;
+  cloudSyncPending=true;if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
+  cloudSyncTimer=setTimeout(flushDealerCloudSync,650);
+}
+async function flushDealerCloudSync(){
+  if(cloudSyncInFlight||!cloudSyncPending||!cloudSyncEnabled||cloudSyncConflict)return;
+  cloudSyncInFlight=true;
+  try{
+    while(cloudSyncPending&&!cloudSyncConflict){
+      cloudSyncPending=false;
+      const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+      if(!token)throw new Error("Login session expired. Log in again to sync.");
+      const saved=await authRequest("/data",{expectedVersion:cloudDataVersion,data:collectDealerCloudData()},token);
+      cloudDataVersion=saved.version;
+    }
+  }catch(error){
+    if(error.status===409){cloudSyncConflict=true;setStatus("Cloud data changed in another browser. Reload this page before making more changes.");}
+    else setStatus("Cloud sync failed. Your latest changes remain saved on this device; check your connection.");
+    console.error("Dealer cloud sync failed:",error);
+  }finally{
+    cloudSyncInFlight=false;
+    if(cloudSyncPending&&!cloudSyncConflict&&cloudSyncEnabled){if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(flushDealerCloudSync,650);}
+  }
+}
+
 function initializeAppForIdentity(){
   if(appInitialized)return;
+  if(authIdentity.type==="dealer"){
+    try{await prepareDealerCloudData();}
+    catch(error){cloudSyncEnabled=false;console.error("Dealer cloud data could not be prepared:",error);}
+  }
   appInitialized=true;
   document.body.classList.add("app-active");
   $("authGate").hidden=true;
+  $("headerUserRow").hidden=authIdentity.type!=="dealer";
+  $("dealerGreeting").textContent=authIdentity.type==="dealer"?"Hello!, "+authIdentity.name:"";
   $("logoutBtn").hidden=authIdentity.type!=="dealer";
   initializeManualSearchLanguage();
   $("searchLanguageToggleBtn").addEventListener("click",toggleManualSearchLanguage);
@@ -1267,10 +1363,11 @@ function initializeAppForIdentity(){
   loadSavedCartsFromStorage();
   initializeBusinessFeatures();
   loadProducts();
+  if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.");
 }
 async function enterGuestMode(){
   setIdentityStorage({type:"guest",id:"guest",name:"Guest"});
-  initializeAppForIdentity();
+  await await initializeAppForIdentity();
 }
 async function loginWithPin(pin){
   const messageId="authLoginMessage";
@@ -1280,7 +1377,7 @@ async function loginWithPin(pin){
     localStorage.setItem(AUTH_TOKEN_STORAGE_KEY,result.token);
     localStorage.setItem(AUTH_DEALER_STORAGE_KEY,JSON.stringify(result.dealer));
     setIdentityStorage({type:"dealer",id:result.dealer.id,name:result.dealer.name});
-    initializeAppForIdentity();
+    await initializeAppForIdentity();
   }catch(error){
     setAuthMessage(messageId,error.message||"Login failed.",true);
     $("authLoginPin").value="";
@@ -1323,7 +1420,7 @@ async function initializeAuthGate(){
       const result=await authRequest("/session",null,token);
       localStorage.setItem(AUTH_DEALER_STORAGE_KEY,JSON.stringify(result.dealer));
       setIdentityStorage({type:"dealer",id:result.dealer.id,name:result.dealer.name});
-      initializeAppForIdentity();
+      await initializeAppForIdentity();
       return;
     }catch(error){
       localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);localStorage.removeItem(AUTH_DEALER_STORAGE_KEY);
@@ -1722,6 +1819,7 @@ function saveCartToStorage() {
 
     modeCarts[cartMode]={cart:cart.map(item=>({...item,product:{...item.product}})),cartName};
     localStorage.setItem(CART_STORAGE_KEY,JSON.stringify({cartName,cart,cartMode,carts:modeCarts}));
+    scheduleDealerCloudSync();
 
     return true;
 
@@ -1783,6 +1881,7 @@ function saveSavedCartsToStorage() {
       SAVED_CARTS_STORAGE_KEY,
       JSON.stringify(savedCarts)
     );
+    scheduleDealerCloudSync();
 
     return true;
 
@@ -2681,7 +2780,7 @@ function validCartPayload(c){return !!c&&typeof c==="object"&&Array.isArray(c.ca
 function validSavedCartPayload(list){return Array.isArray(list)&&list.every(s=>s&&typeof s.id==="string"&&Array.isArray(s.cart)&&s.cart.every(validCartItem));}
 function makeRecordId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
 function saveBusinessData(next){
-  try{localStorage.setItem(BUSINESS_STORAGE_KEY,JSON.stringify(next));businessData=next;return true;}
+  try{localStorage.setItem(BUSINESS_STORAGE_KEY,JSON.stringify(next));businessData=next;scheduleDealerCloudSync();return true;}
   catch(e){console.error(e);setStatus("Could not save business data. Check browser storage space.");return false;}
 }
 function getStockQuantity(key){return Math.max(0,Number(businessData.inventory[key]?.quantity)||0);}
