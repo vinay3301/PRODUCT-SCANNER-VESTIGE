@@ -219,6 +219,40 @@ test("Record Sale rejects quantities above available stock", () => {
   assert.match(x.alerts.join(" "), /Insufficient stock/);
 });
 
+test("Product Details DP follows Selling Actual/Record and always stays catalogue DP in Stocking", () => {
+  const x = createHarness();
+  const sourceStart = html.indexOf("function renderSelectedProductDP()");
+  const sourceEnd = html.indexOf("\\nfunction selectProduct(", sourceStart);
+  assert.ok(sourceStart >= 0 && sourceEnd > sourceStart, "Could not locate Product Details DP renderer");
+  x.context.selectedProduct = product("ASSURE ENCHANT BODY TALK", 103, 73, 1.99);
+  x.context.currentMode = "selling";
+  x.context.saleType = "actual";
+  x.context.getRecordSaleDP = product => product.name === "Assure Hair Shampoo 200ML" ? 200 : Math.ceil(Number(product.DP) / 10) * 10;
+  x.context.formatMoney = value => "₹" + value;
+  vm.runInNewContext(html.slice(sourceStart, sourceEnd), x.context);
+  x.context.renderSelectedProductDP();
+  assert.equal(x.$("dp").textContent, "₹73", "Selling Actual shows catalogue DP");
+  x.context.saleType = "record";
+  x.context.renderSelectedProductDP();
+  assert.equal(x.$("dp").textContent, "₹80", "Selling Record shows rounded DP");
+  x.context.selectedProduct = product("Assure Hair Shampoo 200ML", 250, 166, 3);
+  x.context.renderSelectedProductDP();
+  assert.equal(x.$("dp").textContent, "₹200", "Special shampoo override is reflected in Product Details");
+  x.context.currentMode = "stocking";
+  x.context.renderSelectedProductDP();
+  assert.equal(x.$("dp").textContent, "₹166", "Stocking always shows catalogue DP even if Record was last selected");
+  x.context.selectedProduct = product("ASSURE ENCHANT BODY TALK", 103, 73, 1.99);
+  x.context.currentMode = "selling";
+  x.context.saleType = "actual";
+  x.context.renderSelectedProductDP();
+  assert.equal(x.$("dp").textContent, "₹73");
+  x.context.saleType = "record";
+  x.context.renderSelectedProductDP();
+  assert.equal(x.$("dp").textContent, "₹80", "Displayed DP can be refreshed immediately after mode changes");
+  assert.match(html, /function selectProduct\\([\\s\\S]*?renderSelectedProductDP\\(\\)/);
+  assert.match(html, /function renderCart\\(\\)[\\s\\S]*?renderSelectedProductDP\\(\\)/);
+});
+
 test("Record Sale rounds DP upward while preserving original catalogue DP", () => {
   const x = createHarness();
   seedStock(x, k1, assure, 5);
