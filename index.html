@@ -834,7 +834,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
 .auth-card:before,.auth-card:after{content:"";position:absolute;z-index:-1;left:-12%;width:124%;height:115px;pointer-events:none;background:linear-gradient(110deg,rgba(116,207,157,.48),rgba(151,220,192,.38),rgba(229,246,216,.28));border-radius:50%}
 .auth-card:before{top:-64px;transform:rotate(-8deg)}
 .auth-card:after{bottom:-82px;transform:rotate(-8deg)}
-.auth-handshake{width:86px;height:86px;margin:0 0 24px;color:#21875a}
+.auth-handshake{display:block;width:104px;height:104px;margin:0 0 24px;filter:drop-shadow(0 5px 8px rgba(23,107,73,.12))}
 .auth-title{margin:0;color:#1f6547;font-size:clamp(27px,6vw,36px);font-weight:600;line-height:1.2;letter-spacing:-.5px}
 .auth-subtitle{margin:12px 0 34px;color:#526e5d;font-size:15px;line-height:1.5}
 .auth-primary{width:100%;min-height:62px;border:1px solid #21875a;border-radius:15px;background:#21875a;color:#fff;font-size:20px;font-weight:700;box-shadow:0 5px 14px rgba(33,135,90,.22)}
@@ -867,7 +867,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
 .header-user-row[hidden]{display:none!important}
 .dealer-greeting{font-size:14px;font-weight:650;color:var(--subtle-text);overflow-wrap:anywhere}
 @media(max-width:380px){.header-top-actions{gap:6px}.header-user-row{margin-top:7px}.dealer-greeting{font-size:13px}}
-@media(max-width:520px){.auth-gate{padding:12px}.auth-card{min-height:calc(100svh - 24px);border-radius:24px;padding:28px 22px}.auth-handshake{width:72px;height:72px;margin-bottom:20px}.auth-links{gap:13px}.auth-link{font-size:14px}}
+@media(max-width:520px){.auth-gate{padding:12px}.auth-card{min-height:calc(100svh - 24px);border-radius:24px;padding:28px 22px}.auth-handshake{width:88px;height:88px;margin-bottom:20px}.auth-links{gap:13px}.auth-link{font-size:14px}}
 
 </style>
 </head>
@@ -878,10 +878,16 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
 <section class="auth-gate" id="authGate" aria-label="Account access">
   <div class="auth-card">
     <div id="authWelcomeView">
-      <svg class="auth-handshake" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m10 31 13-16 15 12-13 17L10 31Zm76 0L73 15 58 27l13 17 15-13Z"/>
-        <path d="m25 43 15 14c4 4 8 4 11 1l5-5 5 4c3 3 8 2 10-2l2-3c4 1 8-2 8-7l-9-11-13-9-10 1-9-1-15 18Z"/>
-        <path d="m39 56 10 10c3 3 7 3 10 0l3-3m-5-10 10 10c3 3 7 2 9-1l2-3m-9-18 14 13"/>
+      <svg class="auth-handshake" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+        <circle cx="48" cy="48" r="45" fill="#dff3e6"/>
+        <g stroke="#176b49" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m8 34 17-18 17 13-16 21L8 34Z" fill="#a8d9b9"/>
+          <path d="m88 34-17-18-17 13 16 21 18-16Z" fill="#a8d9b9"/>
+          <path d="m25 46 14-13c3-3 7-3 10 0l5 5 5-4c3-3 7-2 10 1l10 10c3 3 3 7 0 10L62 72c-3 3-7 3-10 0l-5-5-3 3c-3 3-7 3-10 0L25 54c-3-2-3-6 0-8Z" fill="#ffffff"/>
+          <path d="m38 38 10 9c3 3 7 3 10 0l6-6"/>
+          <path d="m34 53 12 11c3 3 7 3 10 0l2-2m-12-3 9 8c3 3 7 3 10 0l2-2m-9-9 8 7c3 2 6 2 8-1"/>
+        </g>
+        <path d="m8 34 10 8m70-8-10 8" stroke="#176b49" stroke-width="3.4" stroke-linecap="round"/>
       </svg>
       <h1 class="auth-title">Welcome to Vestige Sales</h1>
       <p class="auth-subtitle">Access your account or continue as Guest</p>
