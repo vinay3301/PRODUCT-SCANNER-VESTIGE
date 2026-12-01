@@ -1179,7 +1179,7 @@ const AUTH_DEALER_STORAGE_KEY = "psv-dealer-session-profile";
 let authIdentity = {type:"guest",id:"guest",name:"Guest"};
 let appInitialized = false;
 let cloudDataVersion = 0, cloudSyncEnabled = false, cloudSyncBootstrapping = false, cloudSyncTimer = null;
-let cloudSyncInFlight = false, cloudSyncPending = false, cloudSyncConflict = false;
+let cloudSyncInFlight = false, cloudSyncPending = false, cloudSyncConflict = false, cloudSyncStartupMessage = "";
 
 // ==========================================
 // ELEMENTS
@@ -1311,7 +1311,7 @@ async function prepareDealerCloudData(){
       cloudDataVersion=saved.version;
     }
   }
-  cloudSyncConflict=false;cloudSyncEnabled=true;cloudSyncBootstrapping=true;
+  cloudSyncConflict=false;cloudSyncStartupMessage="";cloudSyncEnabled=true;cloudSyncBootstrapping=true;
 }
 function collectDealerCloudData(){
   return {businessData:normalizeBusinessData(businessData),
@@ -1354,7 +1354,7 @@ async function initializeAppForIdentity(){
   if(appInitialized)return;
   if(authIdentity.type==="dealer"){
     try{await prepareDealerCloudData();}
-    catch(error){cloudSyncEnabled=false;cloudSyncBootstrapping=false;console.error("Dealer cloud data could not be prepared:",error);}
+    catch(error){cloudSyncEnabled=false;cloudSyncBootstrapping=false;cloudSyncStartupMessage=cloudSyncConflict?"Local changes are waiting to sync, but cloud data changed in another browser. Keep this browser's data and export a backup; do not clear it.":"Cloud sync is unavailable. Your local data has been preserved on this device.";console.error("Dealer cloud data could not be prepared:",error);}
   }
   appInitialized=true;
   document.body.classList.add("app-active");
@@ -1380,11 +1380,11 @@ async function initializeAppForIdentity(){
   initializeBusinessFeatures();
   loadProducts();
   cloudSyncBootstrapping=false;
-  if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.");
+  if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setStatus(cloudSyncStartupMessage||"Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.");
 }
 async function enterGuestMode(){
   setIdentityStorage({type:"guest",id:"guest",name:"Guest"});
-  await await initializeAppForIdentity();
+  await initializeAppForIdentity();
 }
 async function loginWithPin(pin){
   const messageId="authLoginMessage";
