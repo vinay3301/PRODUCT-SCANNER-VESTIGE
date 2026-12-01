@@ -1288,6 +1288,7 @@ function applyDealerCloudData(snapshot){
 }
 function dealerCloudPendingKey(){return "psv-cloud-pending-"+authIdentity.id;}
 async function prepareDealerCloudData(){
+  cloudSyncStartupMessage="";
   const token=localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
   if(!token)throw new Error("Login session is missing.");
   const remote=await authRequest("/data",null,token);
@@ -1309,9 +1310,11 @@ async function prepareDealerCloudData(){
     if(hasDealerContent(local)){
       const saved=await authRequest("/data",{expectedVersion:0,data:local},token);
       cloudDataVersion=saved.version;
+    }else{
+      cloudSyncStartupMessage="No cloud records were found yet. If your stock or sales history is already saved in another browser, sign in there first before making changes here.";
     }
   }
-  cloudSyncConflict=false;cloudSyncStartupMessage="";cloudSyncEnabled=true;cloudSyncBootstrapping=true;
+  cloudSyncConflict=false;cloudSyncEnabled=true;cloudSyncBootstrapping=true;
 }
 function collectDealerCloudData(){
   return {businessData:normalizeBusinessData(businessData),
@@ -1380,7 +1383,8 @@ async function initializeAppForIdentity(){
   initializeBusinessFeatures();
   loadProducts();
   cloudSyncBootstrapping=false;
-  if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setStatus(cloudSyncStartupMessage||"Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.");
+  if(authIdentity.type==="dealer"&&cloudSyncStartupMessage)setStatus(cloudSyncStartupMessage);
+  else if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.");
 }
 async function enterGuestMode(){
   setIdentityStorage({type:"guest",id:"guest",name:"Guest"});
