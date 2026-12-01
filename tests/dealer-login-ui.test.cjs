@@ -26,5 +26,8 @@ assert.match(html, /async function prepareDealerCloudData\(\)/);
 assert.match(html, /authRequest\("\/data"/);
 assert.match(html, /function scheduleDealerCloudSync\(\)/);
 assert.match(html, /cloudSyncBootstrapping/);
+assert.match(html, /dealerCloudPendingKey/);
+assert.match(html, /await flushDealerCloudSync\\(\\)/);
+assert.match(html, /No cloud records were found yet/);
 assert.doesNotMatch(html, /initializeBusinessFeatures\(\);\s*loadProducts\(\);\s*\}\)\(\);/);
 console.log("Dealer login UI and storage isolation checks passed.");
