@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vestige-products-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-23",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vestige-dealer-data",
+      "database_id": "e48db365-b6fe-44f9-8e70-b5af0e86267a",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
