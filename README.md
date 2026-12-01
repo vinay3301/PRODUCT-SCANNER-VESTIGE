@@ -362,3 +362,32 @@ A frontend-only README or HTML change does not require a Cloudflare Worker deplo
 ---
 
 *Documentation checked against the current `main` branch `index.html` and regression tests after merged PR #24. This guide describes the current Selling-mode visibility and Sale History placement, Stock actions and PDF exports, custom in-app dialogs, and scroll chaining. Keep it synchronized with future UI and workflow changes.*
+
+
+---
+
+## Cloud account storage foundation
+
+The registered-dealer account system is being introduced in stages. The first database migration is in `migrations/0001_create_dealer_accounts.sql`.
+
+The D1 schema prepares four tables:
+
+- `dealers`: dealer name, globally unique keyed PIN lookup value, secure PIN hash and account status.
+- `dealer_data`: one versioned JSON business-data document per registered dealer.
+- `dealer_sessions`: hashed session tokens with expiry and revocation timestamps.
+- `login_attempts`: server-side failed-attempt windows and lockout timestamps.
+
+PINs and session tokens must never be stored in plaintext. The Worker will use server-side secrets for keyed PIN lookup and secure PIN verification. Guest-mode data remains in browser `localStorage` and is not uploaded to D1.
+
+### Create the Cloudflare D1 database
+
+After creating the D1 database in your Cloudflare account, configure its binding as `DB` in `wrangler.jsonc` using the database name and ID returned by Cloudflare. Then apply the migration:
+
+```sh
+npx wrangler d1 create vestige-dealer-data
+npx wrangler d1 migrations apply vestige-dealer-data --remote
+```
+
+Keep the returned database ID in the Worker configuration. Do not commit PIN secrets or other credentials to this repository. The Worker binding and authentication secrets will be added in a later implementation stage after the D1 database is created.
+
+This foundation migration does not change the existing product-catalogue API, browser storage, or dealer workflows.

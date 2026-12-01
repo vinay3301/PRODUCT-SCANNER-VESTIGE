@@ -31,5 +31,7 @@ jobs:
           node-version: 22
       - name: Validate Cloudflare Worker build (dry run)
         run: npx --yes wrangler@4 deploy --dry-run
-      - name: Run regression tests
+      - name: Run dealer business logic regression tests
         run: node tests/business-logic.test.cjs
+      - name: Validate D1 account schema
+        run: node tests/d1-schema.test.cjs
