@@ -47,6 +47,9 @@ function createHarness() {
     listeners: new Map()
   };
   const context = {
+    // The isolated harness runs as Guest and stubs cloud scheduling; cloud sync is tested separately.
+    authIdentity: { type: "guest" },
+    scheduleDealerCloudSync: () => {},
     document: fakeDocument,
     businessData: { schemaVersion: 1, inventory: {}, stockIns: [], sales: [] },
     cart: [], cartName: "", modeCarts: { stocking: { cart: [], cartName: "" }, selling: { cart: [], cartName: "" } }, savedCarts: [], currentMode: "stocking",
