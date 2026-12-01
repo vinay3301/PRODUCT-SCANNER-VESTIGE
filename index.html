@@ -1302,6 +1302,11 @@ async function prepareDealerCloudData(){
     cloudDataVersion=saved.version;
     localStorage.removeItem(dealerCloudPendingKey());
   }else if(remote.exists){
+    const local=collectLocalDealerCloudData();
+    if(hasDealerContent(local)&&JSON.stringify(local)!==JSON.stringify(remote.data)){
+      cloudSyncConflict=true;
+      throw new Error("This browser contains local dealer records that differ from cloud data. Keep this browser's data and export a backup before continuing.");
+    }
     applyDealerCloudData(remote.data);
     cloudDataVersion=remote.version;
   }else{
