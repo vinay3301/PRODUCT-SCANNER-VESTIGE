@@ -1,4 +1,4 @@
-# Dealer account API (first backend phase)
+# Dealer accounts and D1 cloud data synchronisation
 
 This document describes the registered-dealer account API and D1 cloud data synchronisation. The frontend uses authenticated sessions to read and save each dealer's inventory, stock-in history, sales history, and cart state. Guest data remains local to the browser.
 
