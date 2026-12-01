@@ -1178,7 +1178,7 @@ const AUTH_TOKEN_STORAGE_KEY = "psv-dealer-session-token";
 const AUTH_DEALER_STORAGE_KEY = "psv-dealer-session-profile";
 let authIdentity = {type:"guest",id:"guest",name:"Guest"};
 let appInitialized = false;
-let cloudDataVersion = 0, cloudSyncEnabled = false, cloudSyncTimer = null;
+let cloudDataVersion = 0, cloudSyncEnabled = false, cloudSyncBootstrapping = false, cloudSyncTimer = null;
 let cloudSyncInFlight = false, cloudSyncPending = false, cloudSyncConflict = false;
 
 // ==========================================
@@ -1301,7 +1301,7 @@ async function prepareDealerCloudData(){
       cloudDataVersion=saved.version;
     }
   }
-  cloudSyncConflict=false;cloudSyncEnabled=true;
+  cloudSyncConflict=false;cloudSyncEnabled=true;cloudSyncBootstrapping=true;
 }
 function collectDealerCloudData(){
   return {businessData:normalizeBusinessData(businessData),
@@ -1309,7 +1309,7 @@ function collectDealerCloudData(){
     savedCarts:JSON.parse(JSON.stringify(savedCarts))};
 }
 function scheduleDealerCloudSync(){
-  if(authIdentity.type!=="dealer"||!cloudSyncEnabled||cloudSyncConflict)return;
+  if(authIdentity.type!=="dealer"||!cloudSyncEnabled||cloudSyncBootstrapping||cloudSyncConflict)return;
   cloudSyncPending=true;if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
   cloudSyncTimer=setTimeout(flushDealerCloudSync,650);
 }
@@ -1338,7 +1338,7 @@ async function initializeAppForIdentity(){
   if(appInitialized)return;
   if(authIdentity.type==="dealer"){
     try{await prepareDealerCloudData();}
-    catch(error){cloudSyncEnabled=false;console.error("Dealer cloud data could not be prepared:",error);}
+    catch(error){cloudSyncEnabled=false;cloudSyncBootstrapping=false;console.error("Dealer cloud data could not be prepared:",error);}
   }
   appInitialized=true;
   document.body.classList.add("app-active");
@@ -1363,6 +1363,7 @@ async function initializeAppForIdentity(){
   loadSavedCartsFromStorage();
   initializeBusinessFeatures();
   loadProducts();
+  cloudSyncBootstrapping=false;
   if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.");
 }
 async function enterGuestMode(){
