@@ -27,5 +27,5 @@ assert.match(worker, /pathname !== "\/"/);
 assert.match(worker, /request\.method !== "GET"/);
 assert.match(worker, /Account creation deliberately does not create a login session/);
 
-new vm.Script(worker, { filename: "worker.js" });
+new vm.Script(worker.replace("export default {", "const workerExport = {"), { filename: "worker.js" });
 console.log("Dealer account API safety and syntax checks passed.");
