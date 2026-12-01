@@ -31,7 +31,7 @@ function parseCSV(input) {
   return rows;
 }
 
-function corsHeaders(request) {
+function corsHeaders(request, publicCatalogue = false) {
   const headers = {
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -39,7 +39,9 @@ function corsHeaders(request) {
     "Vary": "Origin"
   };
   const origin = request.headers.get("Origin");
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (publicCatalogue) {
+    headers["Access-Control-Allow-Origin"] = "*";
+  } else if (origin && ALLOWED_ORIGINS.has(origin)) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
   return headers;
@@ -47,7 +49,7 @@ function corsHeaders(request) {
 
 function json(request, data, status = 200, options = {}) {
   const headers = {
-    ...corsHeaders(request),
+    ...corsHeaders(request, Boolean(options.publicCatalogue)),
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": options.noStore ? "no-store" : "public, max-age=30"
   };
@@ -358,7 +360,7 @@ async function productCatalogue(request) {
     throw new Error("Published CSV did not return CSV data. Check that the products tab is published as CSV.");
   }
   const rows = parseCSV(csv);
-  if (rows.length < 2) return json(request, { success: true, totalProducts: 0, products: [] });
+  if (rows.length < 2) return json(request, { success: true, totalProducts: 0, products: [] }, 200, { publicCatalogue: true });
   const headers = rows[0].map(v => String(v).trim().toLowerCase());
   const ni = headers.indexOf("name"), mi = headers.indexOf("mrp"), di = headers.indexOf("dp"), pi = headers.indexOf("pv");
   if ([ni, mi, di, pi].some(i => i < 0)) throw new Error("Required CSV headers missing. Found: " + headers.join(", "));
@@ -368,7 +370,7 @@ async function productCatalogue(request) {
     DP: String(r[di] ?? "").trim(),
     pv: String(r[pi] ?? "").trim()
   }));
-  return json(request, { success: true, totalProducts: products.length, products });
+  return json(request, { success: true, totalProducts: products.length, products }, 200, { publicCatalogue: true });
 }
 
 export default {
@@ -377,7 +379,7 @@ export default {
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(request) });
+      return new Response(null, { status: 204, headers: corsHeaders(request, pathname === "/") });
     }
 
     try {
@@ -391,7 +393,7 @@ export default {
         return json(request, { success: false, error: "Not found." }, 404, { noStore: true });
       }
       if (request.method !== "GET") {
-        return json(request, { success: false, error: "Only GET is supported for the product catalogue." }, 405);
+        return json(request, { success: false, error: "Only GET is supported for the product catalogue." }, 405, { publicCatalogue: true });
       }
       try {
         return await productCatalogue(request);
