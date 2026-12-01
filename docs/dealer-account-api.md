@@ -1,6 +1,6 @@
 # Dealer account API (first backend phase)
 
-This document describes the account endpoints added to `worker.js`. They are not called by the public website yet; the existing `index.html` remains local-storage based until a separate frontend integration is reviewed.
+This document describes the account endpoints added to `worker.js`. The `index.html` frontend now calls these endpoints for account creation, PIN login, session validation, and logout. Dealer stock and sales data still remains in browser-local storage for this phase; it is namespaced by dealer on each browser and is not yet synchronized through D1.
 
 ## Before deploying
 
