@@ -5,7 +5,7 @@ const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQqxE08q7N5Wjv5
 const ALLOWED_ORIGINS = new Set([
   "https://vinay3301.github.io"
 ]);
-const PIN_HASH_ITERATIONS = 210000;
+const PIN_HASH_ITERATIONS = 100000;
 const LOGIN_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LOCKOUT_MS = 24 * 60 * 60 * 1000;
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
