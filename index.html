@@ -828,6 +828,7 @@ button:disabled {
 
 /* Dealer account entry screens */
 body:not(.app-active)>header,body:not(.app-active)>main{display:none}
+.auth-gate[hidden]{display:none!important}
 .auth-gate{min-height:100svh;display:grid;place-items:center;padding:22px;background:#f5f5ed;color:#24443d}
 .auth-card{position:relative;isolation:isolate;overflow:hidden;width:min(100%,520px);min-height:min(760px,calc(100svh - 44px));display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(28px,7vw,54px) clamp(22px,6vw,42px);border:1px solid #c3d6ce;border-radius:30px;background:linear-gradient(145deg,#fbfbf5 0%,#f2f6ed 100%);box-shadow:0 18px 44px rgba(56,104,88,.12);text-align:center}
 .auth-card:before,.auth-card:after{content:"";position:absolute;z-index:-1;left:-12%;width:124%;height:115px;pointer-events:none;background:linear-gradient(110deg,rgba(164,214,190,.42),rgba(181,226,220,.30),rgba(238,245,226,.2));border-radius:50%}
