@@ -379,15 +379,41 @@ The D1 schema prepares four tables:
 
 PINs and session tokens must never be stored in plaintext. The Worker will use server-side secrets for keyed PIN lookup and secure PIN verification. Guest-mode data remains in browser `localStorage` and is not uploaded to D1.
 
-### Create the Cloudflare D1 database
+### Cloudflare Worker configuration
 
-After creating the D1 database in your Cloudflare account, configure its binding as `DB` in `wrangler.jsonc` using the database name and ID returned by Cloudflare. Then apply the migration:
+The frontend and product-catalogue API are separate deployments:
+
+- `wrangler.jsonc` belongs to the GitHub Pages frontend Worker project.
+- `worker.js` is the existing product-catalogue API source.
+- `wrangler.api.jsonc` is the dedicated Wrangler configuration for `vestige-products-api`. It declares the D1 binding as `DB` and points to the existing `vestige-dealer-data` database.
+- The API configuration also points Wrangler migrations to `migrations/`.
+
+Keep these configurations separate. Do not deploy the frontend configuration as the product API Worker, or vice versa.
+
+### Apply the D1 migration
+
+The D1 database has already been created in Cloudflare. From the repository root, apply the checked-in migration to that existing remote database with:
 
 ```sh
-npx wrangler d1 create vestige-dealer-data
-npx wrangler d1 migrations apply vestige-dealer-data --remote
+npx wrangler@4 d1 migrations apply vestige-dealer-data --remote --config wrangler.api.jsonc
 ```
 
-Keep the returned database ID in the Worker configuration. Do not commit PIN secrets or other credentials to this repository. The Worker binding and authentication secrets will be added in a later implementation stage after the D1 database is created.
+The command applies the migration; it does not deploy or change the running product API Worker.
 
-This foundation migration does not change the existing product-catalogue API, browser storage, or dealer workflows.
+### Validate or deploy the product API Worker
+
+Validate the API Worker configuration without deploying:
+
+```sh
+npx wrangler@4 deploy --config wrangler.api.jsonc --dry-run
+```
+
+A real API Worker deployment, when explicitly intended, uses:
+
+```sh
+npx wrangler@4 deploy --config wrangler.api.jsonc
+```
+
+Do not run the real deploy command as part of the database migration step. The current product API source remains read-only and continues to serve the product catalogue; account endpoints will be implemented in a later stage.
+
+Do not commit PIN lookup secrets, authentication secrets, or other credentials to this repository. This foundation migration does not change the frontend, browser storage, inventory, sales, carts, histories, or PDFs.
