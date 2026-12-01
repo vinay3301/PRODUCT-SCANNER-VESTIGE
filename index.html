@@ -1501,6 +1501,14 @@ async function initializeAppForIdentity(){
   if(authIdentity.type==="dealer"&&cloudSyncStartupMessage)setCloudStatus(cloudSyncStartupMessage,cloudSyncEnabled?"warning":"error");
   else if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setCloudStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.","error");
   else if(authIdentity.type==="dealer"&&cloudSyncEnabled)setCloudStatus("Connected to your account. Changes sync automatically.","success");
+  if(authIdentity.type==="dealer"){
+    window.addEventListener("offline",()=>setCloudStatus("You are offline. Changes remain saved on this device and will sync when the connection returns.","error"));
+    window.addEventListener("online",()=>{
+      if(cloudSyncConflict){setCloudStatus("Sync conflict: cloud data changed in another browser. Resolve the conflict before continuing.","error");return;}
+      if(cloudSyncEnabled){setCloudStatus("Connection restored. Syncing your changes…","info");if(cloudSyncPending)scheduleDealerCloudSync();else{cloudSyncPending=true;scheduleDealerCloudSync();}}
+      else setCloudStatus("Connection restored, but cloud sync is unavailable. Your changes remain on this device.","error");
+    });
+  }
   startDealerSessionMonitoring();
 }
 async function enterGuestMode(){
