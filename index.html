@@ -1261,7 +1261,7 @@ function setIdentityStorage(identity){
     BUSINESS_STORAGE_KEY=GUEST_BUSINESS_STORAGE_KEY;
   }
 }
-async function collectLocalDealerCloudData(){
+function collectLocalDealerCloudData(){
   const businessRaw=localStorage.getItem(BUSINESS_STORAGE_KEY),cartRaw=localStorage.getItem(CART_STORAGE_KEY),savedRaw=localStorage.getItem(SAVED_CARTS_STORAGE_KEY);
   const business=businessRaw?JSON.parse(businessRaw):emptyBusinessData();
   const activeCart=cartRaw?JSON.parse(cartRaw):{cartName:"",cart:[],cartMode:"selling",carts:{stocking:{cart:[],cartName:""},selling:{cart:[],cartName:""}}};
@@ -1334,7 +1334,7 @@ async function flushDealerCloudSync(){
   }
 }
 
-function initializeAppForIdentity(){
+async function initializeAppForIdentity(){
   if(appInitialized)return;
   if(authIdentity.type==="dealer"){
     try{await prepareDealerCloudData();}
