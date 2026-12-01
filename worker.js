@@ -10,6 +10,7 @@ const LOGIN_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LOCKOUT_MS = 24 * 60 * 60 * 1000;
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_AUTH_BODY_BYTES = 8192;
+const MAX_DATA_BODY_BYTES = 900000;
 
 function parseCSV(input) {
   const rows = [];
@@ -193,6 +194,100 @@ function bearerToken(request) {
   return match ? match[1] : "";
 }
 
+
+async function getAuthenticatedDealer(request, env) {
+  const token = bearerToken(request);
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token);
+  return env.DB.prepare(`
+    SELECT d.id AS dealer_id, d.name
+    FROM dealer_sessions s
+    INNER JOIN dealers d ON d.id = s.dealer_id
+    WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND d.is_active = 1
+    LIMIT 1
+  `).bind(tokenHash, Date.now()).first();
+}
+
+async function readDealerDataJson(request) {
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > MAX_DATA_BODY_BYTES) throw new Error("Dealer data is too large to sync.");
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).length > MAX_DATA_BODY_BYTES) throw new Error("Dealer data is too large to sync.");
+  try {
+    const value = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
+    return value;
+  } catch {
+    throw new Error("Dealer data must be valid JSON.");
+  }
+}
+
+function validDealerDataPayload(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+  const business = data.businessData;
+  const active = data.activeCart;
+  return Boolean(
+    business && typeof business === "object" && business.schemaVersion === 1 &&
+    business.inventory && typeof business.inventory === "object" && !Array.isArray(business.inventory) &&
+    Array.isArray(business.stockIns) && Array.isArray(business.sales) &&
+    active && typeof active === "object" && Array.isArray(active.cart) &&
+    Array.isArray(data.savedCarts)
+  );
+}
+
+async function getDealerData(request, env) {
+  requireDatabase(env);
+  const dealer = await getAuthenticatedDealer(request, env);
+  if (!dealer) return json(request, { success: false, error: "Session expired. Please log in again." }, 401, { noStore: true });
+  const row = await env.DB.prepare(
+    "SELECT data_json, version, updated_at FROM dealer_data WHERE dealer_id = ? LIMIT 1"
+  ).bind(dealer.dealer_id).first();
+  if (!row) return json(request, { success: true, exists: false, version: 0, data: null }, 200, { noStore: true });
+  let data;
+  try { data = JSON.parse(row.data_json); }
+  catch { throw new Error("Saved dealer data is unreadable. Contact support before making changes."); }
+  return json(request, { success: true, exists: true, version: Number(row.version), updatedAt: Number(row.updated_at), data }, 200, { noStore: true });
+}
+
+async function saveDealerData(request, env) {
+  requireDatabase(env);
+  const dealer = await getAuthenticatedDealer(request, env);
+  if (!dealer) return json(request, { success: false, error: "Session expired. Please log in again." }, 401, { noStore: true });
+  const body = await readDealerDataJson(request);
+  const expectedVersion = body.expectedVersion;
+  if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0 || !validDealerDataPayload(body.data)) {
+    return json(request, { success: false, error: "Dealer data format is invalid." }, 400, { noStore: true });
+  }
+  const dataJson = JSON.stringify(body.data);
+  if (new TextEncoder().encode(dataJson).length > MAX_DATA_BODY_BYTES - 256) {
+    return json(request, { success: false, error: "Dealer data is too large to sync. Export a backup before continuing." }, 413, { noStore: true });
+  }
+  const now = Date.now();
+  const result = await env.DB.prepare(`
+    INSERT INTO dealer_data (dealer_id, data_json, version, updated_at)
+    SELECT ?, ?, 1, ? WHERE ? = 0
+    ON CONFLICT(dealer_id) DO UPDATE SET
+      data_json = excluded.data_json,
+      version = dealer_data.version + 1,
+      updated_at = excluded.updated_at
+    WHERE dealer_data.version = ?
+  `).bind(dealer.dealer_id, dataJson, now, expectedVersion, expectedVersion).run();
+  if (Number(result.meta?.changes || 0) !== 1) {
+    const current = await env.DB.prepare(
+      "SELECT version FROM dealer_data WHERE dealer_id = ? LIMIT 1"
+    ).bind(dealer.dealer_id).first();
+    return json(request, {
+      success: false,
+      error: "Dealer data was changed in another browser. Reload the app before saving more changes.",
+      currentVersion: Number(current?.version || 0)
+    }, 409, { noStore: true });
+  }
+  const saved = await env.DB.prepare(
+    "SELECT version, updated_at FROM dealer_data WHERE dealer_id = ? LIMIT 1"
+  ).bind(dealer.dealer_id).first();
+  return json(request, { success: true, version: Number(saved.version), updatedAt: Number(saved.updated_at) }, 200, { noStore: true });
+}
+
 async function registerDealer(request, env) {
   requireDatabase(env);
   const secret = getSecret(env);
@@ -341,6 +436,12 @@ async function logoutDealer(request, env) {
   return json(request, { success: true, message: "Logged out." }, 200, { noStore: true });
 }
 
+async function handleDealerData(request, env, pathname) {
+  if (pathname === "/data" && request.method === "GET") return getDealerData(request, env);
+  if (pathname === "/data" && request.method === "POST") return saveDealerData(request, env);
+  return null;
+}
+
 async function handleAuth(request, env, pathname) {
   if (pathname === "/auth/register" && request.method === "POST") return registerDealer(request, env);
   if (pathname === "/auth/login" && request.method === "POST") return loginDealer(request, env);
@@ -384,6 +485,8 @@ export default {
 
     try {
       const authResponse = await handleAuth(request, env, pathname);
+      const dataResponse = await handleDealerData(request, env, pathname);
+      if (dataResponse) return dataResponse;
       if (authResponse) return authResponse;
 
       if (pathname.startsWith("/auth/")) {
