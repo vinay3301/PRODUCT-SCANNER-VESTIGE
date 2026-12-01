@@ -265,13 +265,16 @@ async function saveDealerData(request, env) {
   const now = Date.now();
   const result = await env.DB.prepare(`
     INSERT INTO dealer_data (dealer_id, data_json, version, updated_at)
-    SELECT ?, ?, 1, ? WHERE ? = 0
+    SELECT ?, ?, 1, ?
+    WHERE ? = 0 OR EXISTS (
+      SELECT 1 FROM dealer_data WHERE dealer_id = ? AND version = ?
+    )
     ON CONFLICT(dealer_id) DO UPDATE SET
       data_json = excluded.data_json,
       version = dealer_data.version + 1,
       updated_at = excluded.updated_at
     WHERE dealer_data.version = ?
-  `).bind(dealer.dealer_id, dataJson, now, expectedVersion, expectedVersion).run();
+  `).bind(dealer.dealer_id, dataJson, now, expectedVersion, dealer.dealer_id, expectedVersion, expectedVersion).run();
   if (Number(result.meta?.changes || 0) !== 1) {
     const current = await env.DB.prepare(
       "SELECT version FROM dealer_data WHERE dealer_id = ? LIMIT 1"
