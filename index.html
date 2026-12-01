@@ -1490,7 +1490,6 @@ async function initializeAppForIdentity(){
   $("stopBtn").addEventListener("click",()=>stopCamera());
   $("captureBtn").addEventListener("click",()=>captureAndRecognize(true));
   $("scanAgainBtn").addEventListener("click",scanAnotherProduct);
-  $("themeToggleBtn").addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme(next);try{localStorage.setItem("psv-theme",next);}catch(error){}});
   setupSalesUI();
   initializeTheme();
   loadCartFromStorage();
