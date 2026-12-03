@@ -1,0 +1,536 @@
+PRODUCT-SCANNER-VESTIGE — THINGS TO LOOK OUT FOR
+=================================================
+
+MANDATORY CHANGE CONTROL
+------------------------
+Read this file before every analysis or code change. Preserve working logic.
+Do not remove, bypass, simplify, or replace protected behaviour merely because
+another implementation appears cleaner.
+
+If a proposed change affects protected calculations, storage, backups, dealer
+accounts, D1 sync, conflict handling, sessions, OCR/camera, PDFs, PWA cache,
+Workers or deployment, STOP and ask for explicit approval. Explain current
+behaviour, necessity, exact impact, alternatives and regression tests.
+Approval wording:
+"This changes [protected logic]. It is documented in Thing_to_Look_Out.txt.
+The reason is [reason], impact is [impact], alternatives are [alternatives].
+Do you explicitly approve this specific change?"
+General permission to fix a bug or edit a file is not approval to change
+unrelated protected behaviour. Never blindly replace index.html or worker.js.
+Do not clear, overwrite, migrate or delete dealer data as a speculative fix.
+Do not expose PINs, bearer tokens, PIN_LOOKUP_SECRET, hashes or dealer data.
+A GitHub Pages commit does not deploy either Cloudflare Worker; a Wrangler
+dry-run does not deploy; CI does not prove D1 migration or live sync. Keep this
+guide updated for every approved change and distinguish verified facts from
+assumptions or user-reported behaviour.
+
+PROTECTED ARCHITECTURE
+----------------------
+
+1. THREE DEPLOYMENT COMPONENTS
+- GitHub Pages serves the frontend (index.html and static assets).
+- Cloudflare Worker product-scanner-vestige is the static-assets/frontend
+  Worker configured by wrangler.jsonc.
+- Cloudflare Worker vestige-products-api serves product catalogue and
+  authenticated dealer APIs. It uses worker.js and wrangler.api.jsonc with
+  D1 binding DB.
+- Do not conflate the two Worker configurations. Updating frontend does not
+  update API Worker; deploying one does not deploy the other.
+- Product catalogue comes from published Google Sheets CSV. Preserve API
+  response contract expected by frontend: success true and products array.
+- Current API URL:
+  https://vestige-products-api.vinaykinnera3301.workers.dev/
+- D1 migration is a separate operation. Never apply destructive migrations
+  or change live D1 data without explicit approval.
+
+2. PRODUCT CATALOGUE, SEARCH AND OCR SCANNER
+- Preserve product loading, response schema, filtering, MRP/DP/PV display,
+  Tesseract.js v5 OCR and Browser Camera API/getUserMedia lifecycle.
+- Manual search is above camera and searches the already-loaded catalogue;
+  no API request per keystroke. Each typed term must begin a product-name word.
+  Exact full-name match first; remaining matches alphabetical.
+- Selecting a result immediately displays product details. Search result rows
+  show product name and local dealer stock status.
+- Telugu toggle changes display names only; matching remains English. Keep the
+  192-entry phonetic dictionary separate; unmapped future products fall back
+  to English.
+- SCAN reveals scanner but does not start camera. CLOSE while camera is active
+  or starting requires in-app confirmation. STOP CAMERA stops tracks and closes.
+  Keep scanner hidden by default and release camera resources safely.
+- Product API timeout remains active through response-body parsing. Preserve
+  one transient retry and a clear final success/failure state.
+- Service worker uses network-first for page navigation, cached HTML only as
+  offline fallback, and cache-first for lightweight same-origin assets.
+  Preserve cache version bumps to avoid stale app-shell trapping users.
+- GitHub Pages project paths and manifest relative paths must continue working.
+
+3. GUEST DATA AND REGISTERED DEALER DATA
+- Guest mode remains browser-local and is never uploaded to D1.
+- Registered dealer storage is namespaced by dealer ID. Do not mix one dealer's
+  stock, carts or histories with another dealer or Guest.
+- Guest storage keys remain unchanged for backwards compatibility.
+- Existing local dealer data should first be migrated from the browser that
+  contains it when that dealer's cloud record is empty. Do not sign in first
+  from a blank second browser.
+- Preserve local cache, pending-write state and recovery snapshot. If snapshot
+  cannot be saved, do not replace local business data with cloud data.
+- Never clear localStorage as a troubleshooting shortcut. Export JSON backup
+  before migration/conflict work. Theme/language preferences remain local.
+
+4. AUTHENTICATION AND SESSION SECURITY
+- Authentication routes: POST /auth/register, POST /auth/login,
+  GET /auth/session, POST /auth/logout.
+- Dealer data routes: authenticated GET /data and POST /data. Do not confuse
+  /auth with /data.
+- PIN is exactly four digits and globally unique.
+- PIN lookup uses server-only PIN_LOOKUP_SECRET with HMAC-SHA-256; PIN
+  verification uses per-account salt and PBKDF2-HMAC-SHA-256, 100,000 rounds.
+- Never store plaintext PINs or bearer tokens. PIN_LOOKUP_SECRET is a Cloudflare
+  secret (minimum 32 random characters), never source code or GitHub content.
+- Preserve failed-attempt tracking and 24-hour lockout after three failed
+  attempts within the attempt window. Store only HMAC-derived client identifier,
+  not raw client IP.
+- Preserve restricted GitHub Pages CORS, no-store auth responses and bounded
+  JSON request bodies. Registration does not create a session.
+- Current merged session behaviour: new successful login revokes previous
+  active session (single-device session). Server idle expiry is 10 minutes;
+  only authenticated /auth/session activity refreshes it. Background data
+  sync must not keep an idle session alive.
+- Preserve frontend inactivity logout and takeover detection. On expiry or
+  takeover, preserve local business data.
+
+5. D1 CLOUD SYNC AND CONFLICT PROTECTION
+- D1 migration: migrations/0001_create_dealer_accounts.sql. Tables cover
+  dealers, versioned per-dealer JSON business data, hashed sessions and
+  login-attempt windows.
+- API Worker uses wrangler.api.jsonc and DB binding. Frontend Worker retains
+  separate wrangler.jsonc.
+- Server derives dealer ID from authenticated session, never client-supplied ID.
+- POST /data uses expectedVersion optimistic concurrency. Stale write returns
+  HTTP 409; never silently overwrite another device's newer data.
+- Do not auto-merge concurrent histories or guess which version wins. On
+  conflict pause sync and preserve local copy/recovery snapshot for review.
+- On login, load cloud data before showing registered-dealer app. If cloud data
+  is empty, migrate existing dealer data from that browser. If cloud data
+  exists and local differs, preserve local and do not overwrite cloud.
+- Save local changes first and queue cloud sync; retain pending recovery snapshot.
+  Logout attempts to flush pending changes.
+- Backup import checks authenticated cloud state. If no cloud record exists,
+  upload imported snapshot. If cloud record exists and differs, preserve local
+  imported data and refuse overwrite. Clear stale queued snapshot before check.
+  Show truthful success/failure; never claim sync occurred when skipped.
+- Preserve recovery snapshot before applying cloud snapshot. Never remove
+  pending-write version conflict protections.
+
+6. BUSINESS DATA DOCUMENT
+- Cloud document contains businessData (inventory, stockIns, stock-clear
+  history and sales), activeCart (Stocking and Selling drafts) and savedCarts.
+- Preserve schemaVersion validation and required object/array shapes.
+- Worker data payload limit is 900,000 bytes; auth request body limit is 8,192.
+- Do not rename fields, alter schema version, remove histories/carts or change
+  localStorage keys without a migration plan, backup compatibility tests and
+  explicit approval.
+
+7. STOCK, SALES AND CART CALCULATIONS
+- Stocking and Selling are separate modes with separate cart drafts. Switching
+  modes must not silently discard the other cart.
+- Default is Selling when no unfinished cart exists; preserve unfinished
+  cart's mode.
+- Sale Cart and Stock-In Cart are separate. Preserve their checkout validation.
+- Actual and Record sale modes have distinct DP calculations. Record uses
+  rounded DP including Assure Hair Shampoo 200ML ₹200 override. Product Details
+  must show catalogue DP for Stocking/Actual and Record DP for Record mode.
+- Free quantity is included in total units; paid quantity = total minus free.
+  Only paid units contribute to sale amount, while full quantity is deducted
+  from inventory wherever stock deduction applies.
+- Adding products to active sale cart reserves available-to-add quantity but
+  does not physically deduct stock until checkout.
+- Current merged behaviour: Actual sales deduct stock. New Record sales also
+  deduct paid and free quantities and carry a marker to avoid double deduction
+  on edit/type conversion. Older Record Sale rows remain non-deducting for
+  backward compatibility.
+- Preserve stock validation and edit/type conversion/delete/return adjustments.
+  Partial returns restore removed quantities. Full return removes the sale and
+  restores all previously deducted inventory.
+- During edit of a stock-deducting Record Sale, temporarily add its own old
+  quantity to the available-stock limit. Do not falsely block an unchanged edit.
+- During edit, zero-quantity rows remain visible until checkout. If every item
+  is reduced to zero, checkout removes the sale and restores prior deductions.
+- Preserve PAID, UNPAID, NOT SPECIFIED payment status choices where present.
+  Do not reintroduce removed payment amount tracking or obsolete refund ledger.
+- Preserve daily/monthly totals, PV/DP, stock-clear, history, and backup
+  migration semantics.
+
+8. HISTORY AND UI
+- Search, scanner and Product Details remain visible in Selling mode.
+- Sale History initially hidden; toggle at bottom of Sale Cart. Stock List and
+  Stock-in History initially hidden in Stock mode and mutually exclusive.
+- Preserve compact summary lists, newest-first ordering, expandable details,
+  alphabetical stock-in product order and scroll chaining.
+- Preserve configured cart/history viewport limits and page scroll chaining.
+  Do not reintroduce scroll trapping.
+- Use custom in-page confirmation dialogs, not native alert/confirm.
+- Preserve user-approved dealer-friendly typography, themes and accessible
+  sync-status labels.
+
+9. PDF EXPORTS
+- Exports are read-only; never mutate inventory, carts, sales or histories.
+- Preserve individual and full/date-range Sale and Stock-in History PDFs,
+  inclusive date selection, native share sheet and download fallback.
+- Current Stock PDF uses shared cart-style renderer.
+- Preserve approved white-page/pale-green cart design, DP/PV, quantities,
+  availability, customer/payment details for sales and stock reference/date/
+  before-after values for stock where recorded.
+- Actual/Record calculation selection must be explicit where required.
+- Cards must not split across pages. Use actual captured card boundaries and
+  paginate complete cards. Current layout: maximum seven cards/page, equal
+  10pt margins and top alignment.
+- Preserve descriptive filenames including customer/reference; use
+  Multiple_Customers or Multiple_References when mixed.
+- Keep PDF layout and pagination regression assertions.
+
+10. THEME, LANGUAGE AND PWA
+- Theme preference key is psv-theme. Keep exactly one theme-toggle click
+  handler; duplicate handler was fixed in PR #55.
+- Telugu dictionary is phonetic display only; search remains English.
+- Preserve service-worker network-first navigation, offline HTML fallback,
+  cache-first lightweight assets and cache-version update.
+- Preserve GitHub Pages relative paths and manifest.
+- Keep camera cleanup and scanner state safe.
+
+11. CI AND DEPLOYMENT
+- Workflow: .github/workflows/dealer-business-tests.yml.
+- It uses Node.js 22; dry-runs both Wrangler configs; runs business logic,
+  D1 schema, Worker auth/syntax and dealer login/storage-isolation tests.
+- A Wrangler dry-run is not a deployment. CI does not prove live browser,
+  camera/OCR, native share-sheet, D1 migration or cross-device sync behaviour.
+- Do not deploy either Worker, apply D1 migration or change live dealer data
+  unless explicitly authorized.
+
+KNOWN ISSUES, ROOT CAUSES AND FIXES — PR HISTORY
+------------------------------------------------
+GitHub returned PRs #1–#55. All listed below were merged except #21 and #48.
+PR links are included for traceability.
+
+#1 Add dealer inventory and sales management
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/1
+- Established Stocking/Selling, inventory, stock-in, sales, free quantities,
+  payments/refunds, edit limits, JSON backup/restore and regression tests.
+
+#2 Fix free-item quantities and add light/dark themes
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/2
+- Fixed total vs paid quantity: free units count in stock deduction but not
+  sale amount. Migrated older carts to avoid double-counting; added psv-theme.
+
+#3 Fix Cloudflare Wrangler preview build configuration
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/3
+- Preview build failed because Wrangler config lacked previews block. Added
+  explicit config while preserving Worker/assets settings.
+
+#4 Add Actual Sale and Record Sale workflows
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/4
+- Added Actual/Record, manual Record date/time, stock picker, daily/monthly
+  totals and history. Migrated old data; removed payment/refund UI at that stage.
+
+#5 Fix product catalogue startup failure
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/5
+- Missing salesHistoryList caused setupSalesUI() to throw before loadProducts().
+  Added/created container defensively, corrected style injection and added
+  15-second product API timeout/failure state.
+
+#6 Improve sale cart workflow and manual stock controls
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/6
+- Refined Actual/Record cart controls, cart preservation across modes and stock
+  controls. Preserve separate carts and stock reservation.
+
+#7 Fix startup after removing Saved Cart UI
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/7
+- Stale savedList listener referenced removed UI and broke startup. Removed it;
+  added test that listener targets exist in static/generated UI.
+
+#8 Keep cart and history sections compact with continuous scrolling
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/8
+- Added compact scroll viewports and alphabetical stock/picker lists.
+
+#9 Fix Sale History layout and sorting
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/9
+- Fixed checkout/clear layout and newest-first sale/stock-in sorting.
+
+#10 Make stock and sale histories compact and expandable
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/10
+- Five summary rows, expandable product details, visible metrics/timestamps
+  and scroll chaining.
+
+#11 docs: update README for current application workflows
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/11
+- Updated README for local storage, Stock/Selling, Actual/Record, free units,
+  backup and history behaviour.
+
+#12 feat: add live manual product catalogue search
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/12
+- Added live search, multi-word matching, exact match priority, alphabetical
+  order and scrollable five-row result area.
+
+#13 feat: refine manual search and make selling the default
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/13
+- Refined to word-prefix matching and immediate selection; SCAN reveals but
+  does not start camera; Selling default unless unfinished cart exists.
+
+#14 feat: add close action for camera scanner
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/14
+- Added SCAN/CLOSE and confirmation while camera running/starting; stop tracks
+  before hiding scanner.
+
+#15 feat: show stock status in manual product search
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/15
+- Added local In-stock/Out-of-stock labels without changing selection logic.
+
+#16 docs: update README for latest search and scanner workflows
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/16
+- Updated docs for search/scanner and removed obsolete saved-cart UI wording.
+
+#17 Improve mobile text readability and cart clarity
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/17
+- Added typography tokens and clearer cart surfaces; business logic preserved.
+
+#18 Add PDF sharing for sale and stock-in history
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/18
+- Added individual and date-range/full-history PDFs; read-only export, native
+  share sheet where supported and download fallback.
+
+#19 Fix product catalogue loading and stale app cache
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/19
+- App stuck Connecting despite API returning products. Timeout was cleared
+  before body parse and stale service-worker HTML could be served. Kept timeout
+  through body parse, added one transient retry, clear final state, network-first
+  navigation and cache-version bump.
+
+#20 Fix product catalogue initialization blocked by history controls
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/20
+- Dynamic history/share buttons were queried before insertion, returning null
+  and aborting loadProducts(). Attach listeners after inserting the section.
+
+#21 Prepare README for repository rename — NOT MERGED
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/21
+- Proposed URL rename only. User chose to keep PRODUCT-SCANNER-VESTIGE.
+  Do not rename repository or Pages URL based on this PR.
+
+#22 Improve product cart, stock picker and sale payment tracking
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/22
+- Added inline product quantity control, separate Stock-In/Sale drafts,
+  custom available-stock picker and reserved-quantity validation.
+
+#23 Refine cart layout and mode-specific history navigation
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/23
+- Removed direct stock +/- editing; mode-specific hidden history panels,
+  six-entry cart viewport and PAID/UNPAID/NOT SPECIFIED payment choices.
+
+#24 Keep selling fields visible and refine stock/history UI
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/24
+- Kept search/scanner/details visible in Selling; moved Sale History toggle
+  below cart; 40/40/20 stock actions; custom dialogs and scroll chaining.
+
+#25 Update README for merged selling and stock UI changes
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/25
+- Updated documentation for current selling/stock UI, histories and PDFs.
+
+#26 Redesign PDF exports with cart-style reports and descriptive filenames
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/26
+- Began shared cart-style PDF renderer and descriptive file naming.
+
+#27 Add stock-in editing, mobile PDFs and Record-mode DP rounding
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/27
+- Added stock-in editing, mobile PDF and Record-mode DP rounding/overrides.
+
+#28 Deduct stock for Record sales and improve history scrolling
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/28
+- New Record sales deduct stock with marker preventing double-deduction on
+  edit/type conversion. Older Record sales remain non-deducting for backwards
+  compatibility. PDF calculation mode must be explicit.
+
+#29 Include customer and stock reference in PDF names and enlarge PDF text
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/29
+- Added customer/reference-aware filenames and larger readable PDF typography.
+
+#30 Fix full sale returns and show three history entries
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/30
+- Fixed partial/full return inventory restoration; zero-quantity edited sale
+  is removed and prior stock deductions restored. Three visible history rows.
+
+#31 Fix stock availability when editing Record Sales
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/31
+- Temporarily account for a Record Sale's own previous deduction while editing,
+  avoiding false insufficient-stock errors.
+
+#32 Keep zero-quantity products visible while editing a sale
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/32
+- Keep zero rows during edit so full-return checkout can complete and restore
+  prior inventory.
+
+#33 Use cart-style design and consistent names for every shared PDF
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/33
+- Unified cart-style design and naming across current stock and transaction PDFs.
+
+#34 Make shared PDFs look like the actual cart
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/34
+- Replaced dark report design with white/pale-green cart replica and transaction
+  metadata while preserving calculations.
+
+#35 Show total DP value on each PDF product card
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/35
+- Added DP times full quantity (paid plus free) total per product card.
+
+#36 Match PDF product cards to the approved cart column layout
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/36
+- Aligned PDF columns and spacing while retaining DP/PV, availability and
+  paid/free quantities.
+
+#37 Match shared PDFs to the supplied cart design
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/37
+- Matched supplied cart reference and metadata; preserved mode calculations.
+
+#38 Fit PDF cards cleanly and limit each page to eight products
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/38
+- Added dynamic card heights and intact-card pagination, initially eight cards.
+
+#39 Prevent product cards from splitting across PDF pages
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/39
+- Captured actual card boundaries and moved complete cards to next page rather
+  than slicing through them.
+
+#40 Limit PDF pages to seven cards with equal margins
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/40
+- Final seven-card limit and equal 10pt margins.
+
+#41 Keep PDF content aligned to the same top margin
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/41
+- Top-aligned page content while retaining seven-card limit and margins.
+
+#42 Show Product Details DP according to sale mode
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/42
+- Product Details shows catalogue DP for Stocking/Actual and rounded Record DP
+  including the shampoo override.
+
+#43 Add Telugu phonetic names to manual search results
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/43
+- Added phonetic Telugu display mapping for 192 products; English matching
+  remains unchanged and unmapped products fall back to English.
+
+#44 Prepare Cloudflare D1 foundation for dealer accounts
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/44
+- Added D1 schema for dealers, versioned data, hashed sessions and login
+  attempts, plus schema safety tests. No auth UI/API in this phase.
+
+#45 Add dedicated Wrangler config for product API D1 binding
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/45
+- Added wrangler.api.jsonc for API Worker and DB binding; frontend config
+  remains separate. CI dry-runs both.
+
+#46 Add secure dealer account API endpoints
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/46
+- Added registration/login/session/logout, PIN hashing, failed-attempt
+  protection, restricted CORS, no-store responses and body limits.
+
+#47 Add dealer welcome and PIN login screens
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/47
+- Added welcome/login/register screens and dealer-specific local storage.
+  Guest keys remain unchanged; D1 business-data sync was not yet in this phase.
+
+#48 Refine dealer account UI and add D1 cloud data sync — NOT MERGED
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/48
+- PR not merged according to GitHub metadata. Do not treat this PR itself as
+  deployed. Check later merged main-branch changes and current source.
+
+#49 Fix dealer backup import cloud synchronization
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/49
+- Backup import checks cloud state; upload only if cloud has no record. If
+  different cloud data exists, preserve imported local copy and refuse overwrite.
+  Clear stale queued snapshot first; report truthful sync result.
+
+#50 Fix dealer cloud sync and enforce secure single-device sessions
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/50
+- Corrected /data vs /auth usage; new login revokes old session; 10-minute
+  server idle expiry refreshed only by /auth/session; frontend idle logout and
+  takeover detection; preserve local business data.
+
+#51 Brighten account screens and add four-box PIN login
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/51
+- Four PIN digit boxes with focus, backspace and paste support; account API,
+  guest mode and cloud sync preserved.
+
+#52 Fix cloud sync recovery and persistent status messages
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/52
+- Save local recovery snapshot before applying cloud snapshot; leave local
+  data untouched if snapshot cannot be saved. Added inline sync status badge
+  and preserved pending-write conflicts.
+
+#53 Fix cloud sync recovery with inline verification status badge
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/53
+- Continued recovery snapshot, inline sync badge and pending-write conflict
+  protection.
+
+#54 Align cloud sync badge with dealer name
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/54
+- Refined badge placement and size only; preserved status semantics.
+
+#55 Fix theme toggle double event handler
+https://github.com/vinay3301/PRODUCT-SCANNER-VESTIGE/pull/55
+- Removed duplicate theme click listener; one listener calls applyTheme once
+  and persists psv-theme.
+
+IMPORTANT REGRESSION ROOT CAUSES
+-------------------------------
+- Catalogue stuck at Connecting although API returned 139 products: timeout
+  ended before response-body parse and service worker could serve stale HTML.
+  Fixed by retaining timeout through body parse, retrying one transient error,
+  explicit final state, network-first navigation and cache version bump (PR19).
+- Catalogue initialization stopped before loadProducts(): dynamically created
+  history/share controls were queried before insertion (PR20). Attach listeners
+  after insertion.
+- Startup failed after Saved Cart UI removal: stale savedList listener targeted
+  removed element. Removed and added listener-target regression test (PR7).
+- Sale return/edit regressions: zero rows vanished during edit, full return did
+  not complete, and Record Sale edit availability ignored its own old deduction.
+  Fixed across PR30–32. Preserve all.
+- PDF cards clipped/split: fixed by actual rendered card boundaries, dynamic
+  heights, intact-card pagination, seven-card maximum, equal margins and
+  top alignment (PR38–41).
+- Dealer sync data-loss risk: preserve local recovery snapshot before applying
+  cloud data; pause on version conflict; never silently overwrite newer cloud
+  data. Backup import must inspect cloud state before upload (PR49–53).
+- Theme toggle double-fired due duplicate listener; fixed in PR55.
+
+CHECKLIST BEFORE EVERY CHANGE
+-----------------------------
+Before:
+[ ] Read this file and README.md.
+[ ] Inspect index.html, worker.js, tests, migrations and both Wrangler configs.
+[ ] Identify effects on guest/dealer data, storage, D1, backup, carts, stock,
+    sales, PDF, OCR/camera, service worker, auth or deployment.
+[ ] Ask explicit approval if protected behaviour must change.
+[ ] Define regression scenarios before editing.
+
+After:
+[ ] Review complete diff for unrelated removals and schema/storage changes.
+[ ] Run node tests/business-logic.test.cjs.
+[ ] Run node tests/d1-schema.test.cjs.
+[ ] Run node tests/worker-auth.test.cjs.
+[ ] Run node tests/dealer-login-ui.test.cjs.
+[ ] Dry-run frontend Worker: npx --yes wrangler@4 deploy --dry-run
+[ ] Dry-run API Worker: npx --yes wrangler@4 deploy --config wrangler.api.jsonc --dry-run
+[ ] Verify backup compatibility and recovery snapshot when sync/storage changes.
+[ ] Verify stock, Actual/Record, free quantity, edit/return/delete calculations.
+[ ] Verify PDF pagination, metadata and card boundaries.
+[ ] Verify service-worker cache/navigation/offline behaviour.
+[ ] Do not deploy Workers, apply migrations or alter live dealer data without
+    explicit authorization.
+[ ] Update this guide with issue, root cause, fix, tests and PR link.
+
+AUDIT BASIS
+-----------
+Repository vinay3301/PRODUCT-SCANNER-VESTIGE; default branch main.
+GitHub PR history returned #1–#55. PRs #21 and #48 were not merged; the
+remaining listed PRs show merged_at metadata. Current README, Worker,
+service worker, both Wrangler configs, D1 migration, account API documentation
+and CI workflow were inspected. A CI dry-run does not prove production deploy
+or live D1 state; verify those independently.
