@@ -3201,15 +3201,24 @@ function limitListTo(el,visibleCount,overscrollBehavior="auto"){
 function limitListToThreeHistoryCards(el){
   if(!el)return;
   const cards=Array.from(el.children).filter(card=>!card.classList.contains("hidden"));
-  if(cards.length<=3){el.style.maxHeight="";el.style.overflowY="visible";return;}
-  const containerTop=el.getBoundingClientRect().top;
-  const fourthTop=cards[3].getBoundingClientRect().top;
-  const gap=parseFloat(getComputedStyle(el).rowGap)||0;
-  const height=Math.max(0,Math.ceil(fourthTop-containerTop-gap));
-  el.style.maxHeight=height+"px";
   el.style.overflowY="auto";
   el.style.overscrollBehavior="auto";
   el.style.scrollbarGutter="stable";
+  el.style.display="grid";
+  el.style.gridAutoRows="max-content";
+  el.style.alignContent="start";
+  el.style.boxSizing="border-box";
+  if(cards.length<=3){
+    el.style.height="";
+    el.style.maxHeight="";
+    el.style.overflowY="visible";
+    return;
+  }
+  const gap=parseFloat(getComputedStyle(el).rowGap)||0;
+  const firstThreeHeight=cards.slice(0,3).reduce((total,card)=>total+card.getBoundingClientRect().height,0);
+  const viewportHeight=Math.ceil(firstThreeHeight+gap*2);
+  el.style.height=viewportHeight+"px";
+  el.style.maxHeight=viewportHeight+"px";
 }
 function limitListToFive(el){limitListTo(el,5);}
 function limitListToTen(el){limitListTo(el,10);}
@@ -3506,7 +3515,7 @@ function renderSalesHistory(){
   const unpaidButton=$("unpaidSalesFilterBtn");
   unpaidButton.textContent="UNPAID SALES: "+unpaidCount;unpaidButton.dataset.filter="all";
   unpaidButton.classList.toggle("hidden",unpaidCount===0);
-  unpaidButton.onclick=()=>{const only=unpaidButton.dataset.filter!=="unpaid";unpaidButton.dataset.filter=only?"unpaid":"all";unpaidButton.textContent=(only?"SHOWING UNPAID: ":"UNPAID SALES: ")+unpaidCount;el.querySelectorAll(".history-card").forEach(card=>card.classList.toggle("hidden",only&&card.dataset.paymentStatus!=="unpaid"));};
+  unpaidButton.onclick=()=>{const only=unpaidButton.dataset.filter!=="unpaid";unpaidButton.dataset.filter=only?"unpaid":"all";unpaidButton.textContent=(only?"SHOWING UNPAID: ":"UNPAID SALES: ")+unpaidCount;el.querySelectorAll(".history-card").forEach(card=>card.classList.toggle("hidden",only&&card.dataset.paymentStatus!=="unpaid"));limitListToThreeHistoryCards(el);};
   el.innerHTML=records.length?records.map((r,index)=>{
     const d=new Date(r.saleDate||r.createdAt),canEdit=Date.now()-new Date(r.createdAt).getTime()<=7*86400000;
     const items=r.items||[],qty=items.reduce((sum,i)=>sum+Number(i.quantity||0)+Number(i.freeQuantity||0),0);
