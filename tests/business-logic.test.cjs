@@ -686,7 +686,7 @@ test("Stock-In and Sale carts show six entries and scroll only inside the produc
 
 test("Stock-in History shows three compact summaries with expandable alphabetized products", () => {
   assert.ok(businessSource.includes("function renderStockHistory()"));
-  assert.match(businessSource, /limitListTo\(el,3,"auto"\)/);
+  assert.match(businessSource, /limitListToThreeHistoryCards\(el\)/);
   assert.match(businessSource, /class="history-summary-toggle" data-history-toggle aria-expanded="false"/);
   assert.match(businessSource, /class="history-detail" id=.*hidden/);
   assert.ok(html.includes('$("stockHistoryList").addEventListener("click",handleHistoryToggle);'));
@@ -845,7 +845,7 @@ test("Selling mode keeps product fields visible and opens Sale History from the 
   assert.match(html, /function showSellingView\(view\)/);
   assert.match(html, /\$\("productListSection"\)\.classList\.remove\("hidden"\)/);
   assert.match(html, /history\.classList\.toggle\("hidden",!showHistory\)/);
-  assert.match(html, /if\(showHistory\)\{\s*\/\/ The list was rendered while its parent section was hidden[\s\S]*?limitListTo\(\$\("salesHistoryList"\),3,"auto"\)/);
+  assert.match(html, /if\(showHistory\)\{[\s\S]*?limitListToThreeHistoryCards\(\$\("salesHistoryList"\)\)/);
   assert.match(html, /saleHistoryToggleBtn.*SHOW SALE HISTORY/);
   assert.match(html, /saleHistoryToggleBtn"\)\.classList\.toggle\("hidden",currentMode!=="selling"\)/);
   assert.match(html, /section\.id="salesHistorySection";section\.className="sale-history-section hidden"/);
@@ -1044,6 +1044,13 @@ test("Manual product search matches word prefixes only, prioritizes exact names,
     "Aloe Vera Vestige Gel",
     "Vestige Aloe Vera Gel"
   ]);
+});
+
+test("Sale History viewport ends before the fourth visible card", () => {
+  assert.match(html, /function limitListToThreeHistoryCards\(el\)/);
+  assert.match(html, /const fourthTop=cards\[3\]\.getBoundingClientRect\(\)\.top/);
+  assert.match(html, /const height=Math\.max\(0,Math\.ceil\(fourthTop-containerTop-gap\)\)/);
+  assert.match(html, /limitListToThreeHistoryCards\(el\)/);
 });
 
 test("Sale History is placed below the cart and its controls bind after insertion", () => {
