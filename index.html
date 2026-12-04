@@ -3198,6 +3198,19 @@ function limitListTo(el,visibleCount,overscrollBehavior="auto"){
   }
   el.scrollTop=oldScrollTop;
 }
+function limitListToThreeHistoryCards(el){
+  if(!el)return;
+  const cards=Array.from(el.children).filter(card=>!card.classList.contains("hidden"));
+  if(cards.length<=3){el.style.maxHeight="";el.style.overflowY="visible";return;}
+  const containerTop=el.getBoundingClientRect().top;
+  const fourthTop=cards[3].getBoundingClientRect().top;
+  const gap=parseFloat(getComputedStyle(el).rowGap)||0;
+  const height=Math.max(0,Math.ceil(fourthTop-containerTop-gap));
+  el.style.maxHeight=height+"px";
+  el.style.overflowY="auto";
+  el.style.overscrollBehavior="auto";
+  el.style.scrollbarGutter="stable";
+}
 function limitListToFive(el){limitListTo(el,5);}
 function limitListToTen(el){limitListTo(el,10);}
 function compareProductEntriesByName(a,b){
@@ -3400,7 +3413,7 @@ function showSellingView(view){
   if(showHistory){
     // The list was rendered while its parent section was hidden, so its
     // measured height may be zero. Recalculate the viewport after revealing it.
-    limitListTo($("salesHistoryList"),3,"auto");
+    limitListToThreeHistoryCards($("salesHistoryList"));
     history.scrollIntoView({behavior:"smooth",block:"start"});
   }
 }
@@ -3504,7 +3517,7 @@ function renderSalesHistory(){
     const stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN"),detailsId="sale-history-details-"+index;
     return '<article class="history-card" data-payment-status="'+(r.paymentStatus||"unknown")+'"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'"><span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+' · '+type+' · Payment: '+(r.paymentStatus==="paid"?"PAID":r.paymentStatus==="unpaid"?"UNPAID":"Not recorded")+'</small><small>'+items.length+' product types · '+qty+' total quantity · Amount sold: '+formatCartMoney(r.total)+' · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small>'+(revisions?'<small>'+revisions+'</small>':'')+'</span><span class="history-chevron" aria-hidden="true">＋</span></button><div class="history-detail" id="'+detailsId+'" hidden>'+lines+'</div><button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button><div class="business-actions">'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div></article>';
   }).join(""):'<div class="business-muted">No sales recorded yet.</div>';
-  limitListTo(el,3,"auto");
+  limitListToThreeHistoryCards(el);
 }
 async function beginSaleEdit(id){
   const sale=businessData.sales.find(s=>s.id===id);if(!sale)return;
