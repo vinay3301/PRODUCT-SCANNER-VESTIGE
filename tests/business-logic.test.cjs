@@ -1046,11 +1046,14 @@ test("Manual product search matches word prefixes only, prioritizes exact names,
   ]);
 });
 
-test("Sale History viewport ends before the fourth visible card", () => {
+test("Sale History viewport is sized to exactly the first three visible cards", () => {
   assert.match(html, /function limitListToThreeHistoryCards\(el\)/);
-  assert.match(html, /const fourthTop=cards\[3\]\.getBoundingClientRect\(\)\.top/);
-  assert.match(html, /const height=Math\.max\(0,Math\.ceil\(fourthTop-containerTop-gap\)\)/);
+  assert.match(html, /const firstThreeHeight=cards\.slice\(0,3\)\.reduce/);
+  assert.match(html, /const viewportHeight=Math\.ceil\(firstThreeHeight\+gap\*2\)/);
+  assert.match(html, /el\.style\.height=viewportHeight\+"px"/);
+  assert.match(html, /el\.style\.gridAutoRows="max-content"/);
   assert.match(html, /limitListToThreeHistoryCards\(el\)/);
+  assert.match(html, /limitListToThreeHistoryCards\(el\);};/);
 });
 
 test("Sale History is placed below the cart and its controls bind after insertion", () => {
