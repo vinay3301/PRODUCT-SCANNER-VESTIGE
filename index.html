@@ -3397,7 +3397,12 @@ function showSellingView(view){
   history.classList.toggle("hidden",!showHistory);
   $("productListSection").classList.remove("hidden");
   $("saleHistoryToggleBtn").textContent=showHistory?"HIDE SALE HISTORY":"SHOW SALE HISTORY";
-  if(showHistory)history.scrollIntoView({behavior:"smooth",block:"start"});
+  if(showHistory){
+    // The list was rendered while its parent section was hidden, so its
+    // measured height may be zero. Recalculate the viewport after revealing it.
+    limitListTo($("salesHistoryList"),3,"auto");
+    history.scrollIntoView({behavior:"smooth",block:"start"});
+  }
 }
 function renderCart(){
   legacyRenderCart();
