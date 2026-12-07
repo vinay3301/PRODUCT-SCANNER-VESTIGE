@@ -1740,7 +1740,15 @@ async function loadProducts() {
         }
 
         products = loadedProducts;
-        migrateProductIdentityToIds();
+        try {
+          const migration = migrateProductIdentityToIds();
+          if (migration.unmatched) {
+            setStatus("Product database ready. Some older records were kept unchanged because their product match needs review.");
+          }
+        } catch (migrationError) {
+          console.error("Product ID migration could not be completed; existing dealer data was preserved:", migrationError);
+          setStatus("Product database ready. Existing saved records were preserved, but their ID migration could not be saved. Check browser storage and reload to retry.");
+        }
         $("apiBadge").textContent = "Products: " + products.length;
         $("apiBadge").style.borderColor = "#386449";
         setStatus("Product database ready. Start the camera to scan.");
@@ -2145,21 +2153,22 @@ function migrateProductIdentityToIds(){
   const migrateItem=item=>{
     const product=resolve(item);
     if(!product){unmatched++;return;}
-    const id=String(product.productId),oldName=String(item.product.name||""),oldKey=String(item.key||"");
+    const id=String(product.productId),oldName=String(item.product.name||""),oldKey=String(item.key||""),oldProductId=String(item.product.productId||"");
     item.key=id;
     item.product.productId=id;
     item.product.name=product.name;
-    if(oldKey!==id||item.product.productId!==id||oldName!==product.name)changed=true;
+    if(oldKey!==id||oldProductId!==id||oldName!==product.name)changed=true;
   };
   const nextInventory={};
   Object.entries(nextBusiness.inventory||{}).forEach(([key,row])=>{
     const product=resolve({key,product:row?.product});
     if(!product){nextInventory[key]=row;unmatched++;return;}
     const id=String(product.productId),quantity=Math.max(0,Number(row.quantity)||0);
+    const oldProductId=String(row.product.productId||"");
     const existing=nextInventory[id];
     if(existing)existing.quantity+=quantity;
     else nextInventory[id]={...row,product:{...row.product,productId:id,name:product.name}};
-    if(key!==id||row.product.productId!==id||row.product.name!==product.name)changed=true;
+    if(key!==id||oldProductId!==id||row.product.name!==product.name)changed=true;
   });
   nextBusiness.inventory=nextInventory;
   (nextBusiness.stockIns||[]).forEach(record=>(record.items||[]).forEach(migrateItem));
@@ -3723,8 +3732,19 @@ async function importBusinessBackup(event){
     const migrated=normalizeBusinessData(p.businessData),old={b:localStorage.getItem(BUSINESS_STORAGE_KEY),c:localStorage.getItem(CART_STORAGE_KEY),s:localStorage.getItem(SAVED_CARTS_STORAGE_KEY)};
     try{localStorage.setItem(BUSINESS_STORAGE_KEY,JSON.stringify(migrated));localStorage.setItem(CART_STORAGE_KEY,JSON.stringify(p.activeCart||{cartName:"",cart:[]}));localStorage.setItem(SAVED_CARTS_STORAGE_KEY,JSON.stringify(p.savedCarts||[]));}
     catch(error){try{old.b===null?localStorage.removeItem(BUSINESS_STORAGE_KEY):localStorage.setItem(BUSINESS_STORAGE_KEY,old.b);old.c===null?localStorage.removeItem(CART_STORAGE_KEY):localStorage.setItem(CART_STORAGE_KEY,old.c);old.s===null?localStorage.removeItem(SAVED_CARTS_STORAGE_KEY):localStorage.setItem(SAVED_CARTS_STORAGE_KEY,old.s);}catch(rollback){console.error(rollback);}throw error;}
-    businessData=migrated;loadCartFromStorage();loadSavedCartsFromStorage();renderInventory();renderStockHistory();renderSalesHistory();renderSalesOverview();
-    let importMessage="Backup restored in this browser.";
+    businessData=migrated;loadCartFromStorage();loadSavedCartsFromStorage();
+    let migrationMessage="";
+    if(products.length){
+      try{
+        const migration=migrateProductIdentityToIds();
+        if(migration.unmatched)migrationMessage=" Some older product records were kept unchanged because they could not be matched safely.";
+      }catch(migrationError){
+        console.error("Imported backup was preserved, but Product ID migration could not be saved:",migrationError);
+        migrationMessage=" Product ID migration could not be saved; the imported backup remains preserved. Reload after checking browser storage to retry.";
+      }
+    }
+    renderInventory();renderStockHistory();renderSalesHistory();renderSalesOverview();
+    let importMessage="Backup restored in this browser."+migrationMessage;
     if(authIdentity.type==="dealer"){
       try{importMessage=await syncImportedDealerBackup();}
       catch(syncError){importMessage="Backup imported on this device, but cloud sync did not complete. Your local data is preserved. "+(syncError?.message||String(syncError));console.error("Imported dealer backup could not be synced:",syncError);}
