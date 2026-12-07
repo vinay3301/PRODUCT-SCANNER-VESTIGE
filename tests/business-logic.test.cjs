@@ -151,10 +151,10 @@ test("Sales startup markup includes the history container required by initializa
   assert.match(html, /document\.head\.appendChild\(style\)/);
 });
 
-test("Product ID migration updates renamed stock, histories, revisions, carts and saved carts while preserving transaction snapshots", () => {
+test("Product ID migration matches exact product names and preserves stock, histories, revisions, carts and saved carts", () => {
   const x = createHarness();
-  const legacy = product("Assure Gano Paste", 250, 180, 3.5);
-  const current = { productId: "VST-0192", name: "Dent Assure Gano Paste", MRP: 270, DP: 190, pv: 3.8 };
+  const legacy = product("Assure Enchant", 250, 180, 3.5);
+  const current = { productId: "VST-0192", name: "Dent Assure Enchant", MRP: 270, DP: 190, pv: 3.8 };
   x.context.products = [current];
   x.context.businessData.inventory[k1] = { product: legacy, quantity: 7 };
   x.context.businessData.stockIns = [{ id: "stock-1", createdAt: new Date().toISOString(), items: [{ key: k1, product: legacy, quantity: 2 }] }];
@@ -169,7 +169,7 @@ test("Product ID migration updates renamed stock, histories, revisions, carts an
   const result = x.context.migrateProductIdentityToIds();
   assert.equal(result.changed, true);
   assert.equal(x.context.businessData.inventory["VST-0192"].quantity, 7);
-  assert.equal(x.context.businessData.inventory["VST-0192"].product.name, "Dent Assure Gano Paste");
+  assert.equal(x.context.businessData.inventory["VST-0192"].product.name, "Dent Assure Enchant");
   assert.equal(x.context.businessData.inventory["VST-0192"].product.DP, 180);
   assert.equal(x.context.businessData.stockIns[0].items[0].key, "VST-0192");
   assert.equal(x.context.businessData.sales[0].items[0].key, "VST-0192");
