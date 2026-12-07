@@ -154,7 +154,7 @@ test("Sales startup markup includes the history container required by initializa
 test("Product ID migration matches exact product names and preserves stock, histories, revisions, carts and saved carts", () => {
   const x = createHarness();
   const legacy = product("Assure Enchant", 250, 180, 3.5);
-  const current = { productId: "VST-0192", name: "Dent Assure Enchant", MRP: 270, DP: 190, pv: 3.8 };
+  const current = { productId: "VST-0192", name: "Assure Enchant", MRP: 270, DP: 190, pv: 3.8 };
   x.context.products = [current];
   x.context.businessData.inventory[k1] = { product: legacy, quantity: 7 };
   x.context.businessData.stockIns = [{ id: "stock-1", createdAt: new Date().toISOString(), items: [{ key: k1, product: legacy, quantity: 2 }] }];
@@ -169,7 +169,7 @@ test("Product ID migration matches exact product names and preserves stock, hist
   const result = x.context.migrateProductIdentityToIds();
   assert.equal(result.changed, true);
   assert.equal(x.context.businessData.inventory["VST-0192"].quantity, 7);
-  assert.equal(x.context.businessData.inventory["VST-0192"].product.name, "Dent Assure Enchant");
+  assert.equal(x.context.businessData.inventory["VST-0192"].product.name, "Assure Enchant");
   assert.equal(x.context.businessData.inventory["VST-0192"].product.DP, 180);
   assert.equal(x.context.businessData.stockIns[0].items[0].key, "VST-0192");
   assert.equal(x.context.businessData.sales[0].items[0].key, "VST-0192");
@@ -202,7 +202,7 @@ test("Product ID migration keeps ambiguous and unmatched legacy records without 
 test("Product ID migration safely rolls back local storage when a write fails", () => {
   const x = createHarness();
   const legacy = product("Assure Gano Paste", 250, 180, 3.5);
-  x.context.products = [{ productId: "VST-0192", name: "Dent Assure Gano Paste", MRP: 270, DP: 190, pv: 3.8 }];
+  x.context.products = [{ productId: "VST-0192", name: "Assure Gano Paste", MRP: 270, DP: 190, pv: 3.8 }];
   x.context.businessData.inventory[k1] = { product: legacy, quantity: 7 };
   const old = [[x.context.BUSINESS_STORAGE_KEY, "old-business"], [x.context.CART_STORAGE_KEY, "old-cart"], [x.context.SAVED_CARTS_STORAGE_KEY, "old-saved"]];
   old.forEach(([key, value]) => x.storage.set(key, value));
