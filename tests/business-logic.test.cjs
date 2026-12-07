@@ -32,6 +32,7 @@ function createHarness() {
   const alerts = [];
   const storage = new Map();
   let failStorageWriteNumber = 0;
+  let failAllStorageWrites = false;
   let storageWriteCount = 0;
   function $(id) {
     if (id === "salePaymentDialog" && !elements.has(id)) return null;
@@ -63,7 +64,7 @@ function createHarness() {
     editingSaleId: null, editingStockInId: null, transactionBusy: false, saleType: "actual", cartMode: "stocking",
     BUSINESS_STORAGE_KEY: "test-business", CART_STORAGE_KEY: "test-cart", SAVED_CARTS_STORAGE_KEY: "test-saved",
     $, localStorage: {
-      setItem: (k, v) => { storageWriteCount++; if (failStorageWriteNumber && storageWriteCount === failStorageWriteNumber) throw new Error("QuotaExceededError"); storage.set(k, v); },
+      setItem: (k, v) => { storageWriteCount++; if (failAllStorageWrites || (failStorageWriteNumber && storageWriteCount === failStorageWriteNumber)) throw new Error("QuotaExceededError"); storage.set(k, v); },
       getItem: k => storage.has(k) ? storage.get(k) : null,
       removeItem: k => storage.delete(k)
     },
@@ -106,7 +107,7 @@ function createHarness() {
   context.loadCartFromStorage = () => {};
   context.loadSavedCartsFromStorage = () => {};
   $("saleDateInput").value = new Date().toISOString().slice(0, 16);
-  return { context, alerts, storage, $, setFailStorageWriteNumber: value => { failStorageWriteNumber = value; storageWriteCount = 0; } };
+  return { context, alerts, storage, $, setFailStorageWriteNumber: value => { failStorageWriteNumber = value; failAllStorageWrites = false; storageWriteCount = 0; }, setFailStorageWrites: value => { failAllStorageWrites = value; failStorageWriteNumber = 0; storageWriteCount = 0; } };
 }
 
 const results = [];
@@ -993,7 +994,8 @@ test("Manual search stock status reflects dealer inventory quantities", () => {
         "assure face wash": { quantity: -2 }
       }
     },
-    normalizeText: value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, " ").replace(/\\s+/g, " ").trim()
+    normalizeText: value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, " ").replace(/\\s+/g, " ").trim(),
+    getCartProductKey: product => String(product?.productId || "").trim() || String(product?.name || "").toLowerCase().replace(/[^a-z0-9]/g, " ").replace(/\\s+/g, " ").trim()
   };
   vm.runInNewContext(html.slice(start, end), context);
   assert.equal(context.getManualProductStockStatus({ name: "Assure Enchant" }), "In-stock");
