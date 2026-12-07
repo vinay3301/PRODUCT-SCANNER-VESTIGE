@@ -10,6 +10,10 @@ const start = html.indexOf("function emptyBusinessData()");
 const end = html.indexOf("// PRODUCT MATCHING", start);
 assert.ok(start >= 0 && end > start, "Could not locate business-logic section in index.html");
 const businessSource = html.slice(start, end);
+const migrationStart = html.indexOf("function migrateProductIdentityToIds()");
+const migrationEnd = html.indexOf("\\nfunction getCartProductKey", migrationStart);
+assert.ok(migrationStart >= 0 && migrationEnd > migrationStart, "Could not locate Product ID migration function");
+const migrationSource = html.slice(migrationStart, migrationEnd);
 const totalsStart = html.indexOf("function calculateCartTotals(items)");
 const totalsEnd = html.indexOf("\n// RENDER SAVED CARTS", totalsStart);
 assert.ok(totalsStart >= 0 && totalsEnd > totalsStart, "Could not locate cart totals function");
@@ -27,7 +31,8 @@ function createHarness() {
   const elements = new Map();
   const alerts = [];
   const storage = new Map();
-  let failStorageWrites = false;
+  let failStorageWriteNumber = 0;
+  let storageWriteCount = 0;
   function $(id) {
     if (id === "salePaymentDialog" && !elements.has(id)) return null;
     if (!elements.has(id)) {
@@ -52,11 +57,13 @@ function createHarness() {
     scheduleDealerCloudSync: () => {},
     document: fakeDocument,
     businessData: { schemaVersion: 1, inventory: {}, stockIns: [], sales: [] },
+    products: [],
     cart: [], cartName: "", modeCarts: { stocking: { cart: [], cartName: "" }, selling: { cart: [], cartName: "" } }, savedCarts: [], currentMode: "stocking",
+    renderInventory: () => {}, renderStockHistory: () => {}, renderSalesHistory: () => {}, renderSavedCarts: () => {},
     editingSaleId: null, editingStockInId: null, transactionBusy: false, saleType: "actual", cartMode: "stocking",
     BUSINESS_STORAGE_KEY: "test-business", CART_STORAGE_KEY: "test-cart", SAVED_CARTS_STORAGE_KEY: "test-saved",
     $, localStorage: {
-      setItem: (k, v) => { if (failStorageWrites) throw new Error("QuotaExceededError"); storage.set(k, v); },
+      setItem: (k, v) => { storageWriteCount++; if (failStorageWriteNumber && storageWriteCount === failStorageWriteNumber) throw new Error("QuotaExceededError"); storage.set(k, v); },
       getItem: k => storage.has(k) ? storage.get(k) : null,
       removeItem: k => storage.delete(k)
     },
@@ -71,6 +78,7 @@ function createHarness() {
     showAppConfirm: () => Promise.resolve(true), console
   };
   vm.runInNewContext(businessSource, context, { filename: "index.html#dealer-business-logic" });
+  vm.runInNewContext(migrationSource, context, { filename: "index.html#product-id-migration" });
   // Replace the interactive modal UI with deterministic test responses after script evaluation.
   context.showAppAlert = message => { alerts.push(String(message)); return Promise.resolve(true); };
   context.showAppConfirm = () => Promise.resolve(true);
@@ -98,7 +106,7 @@ function createHarness() {
   context.loadCartFromStorage = () => {};
   context.loadSavedCartsFromStorage = () => {};
   $("saleDateInput").value = new Date().toISOString().slice(0, 16);
-  return { context, alerts, storage, $, setFailStorageWrites: value => { failStorageWrites = value; } };
+  return { context, alerts, storage, $, setFailStorageWriteNumber: value => { failStorageWriteNumber = value; storageWriteCount = 0; } };
 }
 
 const results = [];
@@ -140,6 +148,67 @@ test("Sales startup markup includes the history container required by initializa
   assert.match(html, /id="salesHistoryList"/);
   assert.match(html, /const history=\$\("salesHistoryList"\) \|\| document\.createElement\("div"\)/);
   assert.match(html, /document\.head\.appendChild\(style\)/);
+});
+
+test("Product ID migration updates renamed stock, histories, revisions, carts and saved carts while preserving transaction snapshots", () => {
+  const x = createHarness();
+  const legacy = product("Assure Gano Paste", 250, 180, 3.5);
+  const current = { productId: "VST-0192", name: "Dent Assure Gano Paste", MRP: 270, DP: 190, pv: 3.8 };
+  x.context.products = [current];
+  x.context.businessData.inventory[k1] = { product: legacy, quantity: 7 };
+  x.context.businessData.stockIns = [{ id: "stock-1", createdAt: new Date().toISOString(), items: [{ key: k1, product: legacy, quantity: 2 }] }];
+  x.context.businessData.sales = [{
+    id: "sale-1", createdAt: new Date().toISOString(), total: 360,
+    items: [{ key: k1, product: legacy, quantity: 2, freeQuantity: 0 }],
+    revisions: [{ previousItems: [{ key: k1, product: legacy, quantity: 1, freeQuantity: 0 }] }]
+  }];
+  x.context.cart = [{ key: k1, product: legacy, quantity: 1, freeQuantity: 0 }];
+  x.context.modeCarts.stocking.cart = [{ key: k1, product: legacy, quantity: 1, freeQuantity: 0 }];
+  x.context.savedCarts = [{ id: "saved-1", cart: [{ key: k1, product: legacy, quantity: 3, freeQuantity: 0 }] }];
+  const result = x.context.migrateProductIdentityToIds();
+  assert.equal(result.changed, true);
+  assert.equal(x.context.businessData.inventory["VST-0192"].quantity, 7);
+  assert.equal(x.context.businessData.inventory["VST-0192"].product.name, "Dent Assure Gano Paste");
+  assert.equal(x.context.businessData.inventory["VST-0192"].product.DP, 180);
+  assert.equal(x.context.businessData.stockIns[0].items[0].key, "VST-0192");
+  assert.equal(x.context.businessData.sales[0].items[0].key, "VST-0192");
+  assert.equal(x.context.businessData.sales[0].items[0].product.DP, 180);
+  assert.equal(x.context.businessData.sales[0].total, 360);
+  assert.equal(x.context.businessData.sales[0].revisions[0].previousItems[0].key, "VST-0192");
+  assert.equal(x.context.cart[0].key, "VST-0192");
+  assert.equal(x.context.modeCarts.stocking.cart[0].key, "VST-0192");
+  assert.equal(x.context.savedCarts[0].cart[0].key, "VST-0192");
+  assert.ok(x.storage.has(x.context.BUSINESS_STORAGE_KEY));
+  assert.ok(x.storage.has(x.context.CART_STORAGE_KEY));
+  assert.ok(x.storage.has(x.context.SAVED_CARTS_STORAGE_KEY));
+});
+
+test("Product ID migration keeps ambiguous and unmatched legacy records without guessing", () => {
+  const x = createHarness();
+  const legacy = product("Old Product Name", 100, 70, 1);
+  x.context.products = [
+    { productId: "VST-0001", name: "Old Product Name", MRP: 100, DP: 70, pv: 1 },
+    { productId: "VST-0002", name: "Old Product Name", MRP: 100, DP: 70, pv: 1 }
+  ];
+  x.context.businessData.inventory[k1] = { product: legacy, quantity: 4 };
+  const result = x.context.migrateProductIdentityToIds();
+  assert.equal(result.changed, false);
+  assert.equal(result.unmatched, 1);
+  assert.equal(x.context.businessData.inventory[k1].quantity, 4);
+  assert.equal(x.context.businessData.inventory[k1].product.name, "Old Product Name");
+});
+
+test("Product ID migration safely rolls back local storage when a write fails", () => {
+  const x = createHarness();
+  const legacy = product("Assure Gano Paste", 250, 180, 3.5);
+  x.context.products = [{ productId: "VST-0192", name: "Dent Assure Gano Paste", MRP: 270, DP: 190, pv: 3.8 }];
+  x.context.businessData.inventory[k1] = { product: legacy, quantity: 7 };
+  const old = [[x.context.BUSINESS_STORAGE_KEY, "old-business"], [x.context.CART_STORAGE_KEY, "old-cart"], [x.context.SAVED_CARTS_STORAGE_KEY, "old-saved"]];
+  old.forEach(([key, value]) => x.storage.set(key, value));
+  x.setFailStorageWriteNumber(2);
+  assert.throws(() => x.context.migrateProductIdentityToIds(), /could not be saved safely/i);
+  old.forEach(([key, value]) => assert.equal(x.storage.get(key), value));
+  assert.equal(x.context.businessData.inventory[k1].quantity, 7);
 });
 
 test("Legacy cart free quantities migrate once into total quantity", () => {
