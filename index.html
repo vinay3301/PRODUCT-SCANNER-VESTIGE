@@ -1740,18 +1740,19 @@ async function loadProducts() {
         }
 
         products = loadedProducts;
+        let catalogueStatus = "Product database ready. Start the camera to scan.";
         try {
           const migration = migrateProductIdentityToIds();
           if (migration.unmatched) {
-            setStatus("Product database ready. Some older records were kept unchanged because their product match needs review.");
+            catalogueStatus = "Product database ready. Some older records were kept unchanged because their product match needs review.";
           }
         } catch (migrationError) {
           console.error("Product ID migration could not be completed; existing dealer data was preserved:", migrationError);
-          setStatus("Product database ready. Existing saved records were preserved, but their ID migration could not be saved. Check browser storage and reload to retry.");
+          catalogueStatus = "Product database ready. Existing saved records were preserved, but their ID migration could not be saved. Check browser storage and reload to retry.";
         }
         $("apiBadge").textContent = "Products: " + products.length;
         $("apiBadge").style.borderColor = "#386449";
-        setStatus("Product database ready. Start the camera to scan.");
+        setStatus(catalogueStatus);
         return true;
 
       } catch (error) {
