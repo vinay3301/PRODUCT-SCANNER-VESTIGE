@@ -245,8 +245,10 @@ app as internal identity data. The app uses these IDs for inventory, carts and
 transaction records; it continues to display product names only. Keep IDs
 permanent when products are renamed or the sheet is sorted. Do not regenerate
 IDs on each catalogue load. Existing records are migrated only when their
-stored product name uniquely matches a current catalogue entry; unmatched
-legacy records are retained rather than guessed or discarded.
+stored product name uniquely matches a current catalogue entry (with explicitly
+reviewed exact-name aliases for confirmed renames); unmatched legacy records
+are retained rather than guessed or discarded. Migration covers stock,
+transaction histories/revisions, both cart modes, saved carts and backup imports.
 
 ## Stock and sales calculations
 
