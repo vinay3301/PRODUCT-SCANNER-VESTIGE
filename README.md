@@ -237,6 +237,17 @@ Sale History is ordered newest first by sale date/time. Stock-in History is orde
 
 ---
 
+## Permanent product IDs
+
+The catalogue's Google Sheet includes a `Product_ID` column (column G). The
+API validates that every product has a unique, nonblank ID and passes it to the
+app as internal identity data. The app uses these IDs for inventory, carts and
+transaction records; it continues to display product names only. Keep IDs
+permanent when products are renamed or the sheet is sorted. Do not regenerate
+IDs on each catalogue load. Existing records are migrated only when their
+stored product name uniquely matches a current catalogue entry; unmatched
+legacy records are retained rather than guessed or discarded.
+
 ## Stock and sales calculations
 
 ### Stock-in
