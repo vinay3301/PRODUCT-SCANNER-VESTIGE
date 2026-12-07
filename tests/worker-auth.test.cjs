@@ -32,6 +32,11 @@ assert.match(worker, /EXISTS \(\s*SELECT 1 FROM dealer_data WHERE dealer_id = \?
 assert.match(worker, /WHERE dealer_data\.version = \?/);
 assert.match(worker, /"https:\/\/vinay3301\.github\.io"/);
 assert.match(worker, /async function productCatalogue\(request\)/);
+assert.match(worker, /headers\\.indexOf\\("product_id"\\)/);
+assert.match(worker, /Required CSV headers missing\\. Expected Name, MRP, DP, PV and Product_ID/);
+assert.match(worker, /Duplicate Product_ID found in the catalogue/);
+assert.match(worker, /Product_ID is blank for catalogue row/);
+assert.match(worker, /productId,/);
 assert.match(worker, /pathname !== "\/"/);
 assert.match(worker, /request\.method !== "GET"/);
 assert.match(worker, /Account creation deliberately does not create a login session/);
