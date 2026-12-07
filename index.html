@@ -1728,14 +1728,19 @@ async function loadProducts() {
         }
 
         const loadedProducts = data.products.filter(product =>
-          product && String(product.name || "").trim()
+          product && String(product.name || "").trim() && String(product.productId || "").trim()
         );
+        const productIds = new Set(loadedProducts.map(product => String(product.productId).trim()));
+        if (productIds.size !== loadedProducts.length) {
+          throw new Error("The product catalogue contains missing or duplicate Product_ID values. Check column G.");
+        }
 
         if (!loadedProducts.length) {
           throw new Error("The product database returned no products.");
         }
 
         products = loadedProducts;
+        migrateProductIdentityToIds();
         $("apiBadge").textContent = "Products: " + products.length;
         $("apiBadge").style.borderColor = "#386449";
         setStatus("Product database ready. Start the camera to scan.");
@@ -1798,7 +1803,7 @@ function findManualProductMatches(query) {
 }
 
 function getManualProductStockStatus(product) {
-  const key = normalizeText(product?.name || "");
+  const key = getCartProductKey(product);
   const quantity = Math.max(0, Number(businessData?.inventory?.[key]?.quantity) || 0);
   return quantity > 0 ? "In-stock" : "Out of stock";
 }
@@ -2113,8 +2118,69 @@ function loadSavedCartsFromStorage() {
 // CART PRODUCT KEY
 // ==========================================
 
+function migrateProductIdentityToIds(){
+  if(!Array.isArray(products)||!products.length)return {changed:false,unmatched:0};
+  const byName=new Map(),byId=new Map();
+  products.forEach(product=>{
+    const id=String(product.productId||"").trim(),nameKey=normalizeText(product.name);
+    if(id)byId.set(id,product);
+    if(nameKey){const matches=byName.get(nameKey)||[];matches.push(product);byName.set(nameKey,matches);}
+  });
+  const resolve=(item)=>{
+    if(!item||!item.product)return null;
+    const existingId=String(item.product.productId||"").trim();
+    if(existingId&&byId.has(existingId))return byId.get(existingId);
+    const matches=byName.get(normalizeText(item.product.name))||[];
+    return matches.length===1?matches[0]:null;
+  };
+  let changed=false,unmatched=0;
+  const migrateItem=(item)=>{
+    const product=resolve(item);
+    if(!product){unmatched++;return;}
+    const id=String(product.productId),oldName=String(item.product.name||""),oldKey=String(item.key||"");
+    if(oldKey!==id||item.product.productId!==id||oldName!==product.name)changed=true;
+    item.key=id;
+    item.product.productId=id;
+    item.product.name=product.name;
+  };
+  const nextInventory={};
+  Object.entries(businessData.inventory||{}).forEach(([key,row])=>{
+    const holder={key,product:row?.product};
+    const product=resolve(holder);
+    if(!product){nextInventory[key]=row;unmatched++;return;}
+    const id=String(product.productId),quantity=Math.max(0,Number(row.quantity)||0);
+    const existing=nextInventory[id];
+    if(existing)existing.quantity+=quantity;
+    else nextInventory[id]={...row,product:{...row.product,productId:id,name:product.name}};
+    if(key!==id||row.product.productId!==id||row.product.name!==product.name)changed=true;
+  });
+  if(changed)businessData.inventory=nextInventory;
+  const migrateLines=items=>(items||[]).forEach(migrateItem);
+  (businessData.stockIns||[]).forEach(record=>migrateLines(record.items));
+  (businessData.sales||[]).forEach(record=>{
+    migrateLines(record.items);
+    (record.revisions||[]).forEach(revision=>migrateLines(revision.previousItems));
+  });
+  const migrateCart=items=>migrateLines(items);
+  migrateCart(cart);
+  Object.values(modeCarts||{}).forEach(draft=>migrateCart(draft?.cart));
+  (savedCarts||[]).forEach(saved=>migrateCart(saved.cart));
+  if(changed){
+    saveBusinessData(businessData);
+    saveCartToStorage();
+    saveSavedCartsToStorage();
+    renderInventory();
+    renderStockHistory();
+    renderSalesHistory();
+    renderSavedCarts();
+  }
+  if(unmatched)console.warn("Product ID migration left "+unmatched+" legacy records unchanged because no unique current catalogue-name match was found.");
+  return {changed,unmatched};
+}
+
 function getCartProductKey(product) {
-  return normalizeText(product?.name || "");
+  const productId = String(product?.productId || "").trim();
+  return productId || normalizeText(product?.name || "");
 }
 
 // ==========================================
@@ -2158,6 +2224,7 @@ function addSelectedProductToCart() {
     cart.push({
       key,
       product:{
+        productId:product.productId,
         name:product.name,
         MRP:product.MRP,
         DP:product.DP,
@@ -3002,7 +3069,7 @@ function updateCheckoutButton(){
   const notice=$("stockShortageNotice");
   if(notice){notice.textContent=shortages.length?"Insufficient stock — "+shortages.map(x=>x.name+": "+x.required+" in cart, "+x.available+" available (short by "+x.shortage+")").join("; "):"";notice.classList.toggle("hidden",!shortages.length);}
 }
-function productSnapshot(item){return {key:item.key,product:{name:String(item.product.name||""),MRP:numericValue(item.product.MRP),DP:numericValue(item.product.DP),pv:numericValue(item.product.pv)}};}
+function productSnapshot(item){return {key:item.key,product:{productId:String(item.product.productId||""),name:String(item.product.name||""),MRP:numericValue(item.product.MRP),DP:numericValue(item.product.DP),pv:numericValue(item.product.pv)}};}
 function getCartDP(item){const dp=numericValue(item?.product?.DP);if(cartMode!=="selling"||saleType!=="record")return dp;return getRecordSaleDP(item.product);}
 function getRecordSaleDP(product){const dp=numericValue(product?.DP),name=String(product?.name||"").trim().toLocaleLowerCase("en");return name==="assure hair shampoo 200ml"?200:Math.ceil(dp/10)*10;}
 function hasStockValueSnapshot(value){return value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value));}
