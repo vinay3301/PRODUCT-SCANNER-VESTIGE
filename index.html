@@ -2129,8 +2129,7 @@ function loadSavedCartsFromStorage() {
 
 function migrateProductIdentityToIds(){
   if(!Array.isArray(products)||!products.length)return {changed:false,unmatched:0};
-  // Explicit historical rename aliases are deliberately narrow; never infer identity from fuzzy similarity.
-  const legacyProductNameAliases={"assure gano paste":"dent assure gano paste"};
+  // Match legacy records only by an exact normalized product name; never infer renamed identities.
   const byName=new Map(),byId=new Map();
   products.forEach(product=>{
     const id=String(product.productId||"").trim(),nameKey=normalizeText(product.name);
@@ -2142,8 +2141,7 @@ function migrateProductIdentityToIds(){
     const existingId=String(item.product.productId||"").trim();
     if(existingId&&byId.has(existingId))return byId.get(existingId);
     const legacyName=normalizeText(item.product.name);
-    const mappedName=legacyProductNameAliases[legacyName]||legacyName;
-    const matches=byName.get(mappedName)||[];
+    const matches=byName.get(legacyName)||[];
     return matches.length===1?matches[0]:null;
   };
   const nextBusiness=JSON.parse(JSON.stringify(businessData));
