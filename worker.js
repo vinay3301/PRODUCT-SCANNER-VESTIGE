@@ -476,14 +476,23 @@ async function productCatalogue(request) {
   const rows = parseCSV(csv);
   if (rows.length < 2) return json(request, { success: true, totalProducts: 0, products: [] }, 200, { publicCatalogue: true });
   const headers = rows[0].map(v => String(v).trim().toLowerCase());
-  const ni = headers.indexOf("name"), mi = headers.indexOf("mrp"), di = headers.indexOf("dp"), pi = headers.indexOf("pv");
-  if ([ni, mi, di, pi].some(i => i < 0)) throw new Error("Required CSV headers missing. Found: " + headers.join(", "));
-  const products = rows.slice(1).filter(r => String(r[ni] ?? "").trim()).map(r => ({
-    name: String(r[ni] ?? "").trim(),
-    MRP: String(r[mi] ?? "").trim(),
-    DP: String(r[di] ?? "").trim(),
-    pv: String(r[pi] ?? "").trim()
-  }));
+  const ni = headers.indexOf("name"), mi = headers.indexOf("mrp"), di = headers.indexOf("dp"), pi = headers.indexOf("pv"), idi = headers.indexOf("product_id");
+  if ([ni, mi, di, pi, idi].some(i => i < 0)) throw new Error("Required CSV headers missing. Expected Name, MRP, DP, PV and Product_ID. Found: " + headers.join(", "));
+  const sourceRows = rows.slice(1).filter(r => String(r[ni] ?? "").trim());
+  const seenIds = new Set();
+  const products = sourceRows.map((r, index) => {
+    const productId = String(r[idi] ?? "").trim();
+    if (!productId) throw new Error("Product_ID is blank for catalogue row " + (index + 2) + ". Fill column G for every product.");
+    if (seenIds.has(productId)) throw new Error("Duplicate Product_ID found in the catalogue: " + productId);
+    seenIds.add(productId);
+    return {
+      productId,
+      name: String(r[ni] ?? "").trim(),
+      MRP: String(r[mi] ?? "").trim(),
+      DP: String(r[di] ?? "").trim(),
+      pv: String(r[pi] ?? "").trim()
+    };
+  });
   return json(request, { success: true, totalProducts: products.length, products }, 200, { publicCatalogue: true });
 }
 

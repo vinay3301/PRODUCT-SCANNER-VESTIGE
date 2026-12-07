@@ -237,6 +237,19 @@ Sale History is ordered newest first by sale date/time. Stock-in History is orde
 
 ---
 
+## Permanent product IDs
+
+The catalogue's Google Sheet includes a `Product_ID` column (column G). The
+API validates that every product has a unique, nonblank ID and passes it to the
+app as internal identity data. The app uses these IDs for inventory, carts and
+transaction records; it continues to display product names only. Keep IDs
+permanent when products are renamed or the sheet is sorted. Do not regenerate
+IDs on each catalogue load. Existing records are migrated only when their
+stored product name uniquely matches a current catalogue entry (with explicitly
+reviewed exact-name aliases for confirmed renames); unmatched legacy records
+are retained rather than guessed or discarded. Migration covers stock,
+transaction histories/revisions, both cart modes, saved carts and backup imports.
+
 ## Stock and sales calculations
 
 ### Stock-in
@@ -467,7 +480,7 @@ Validate the API Worker configuration without deploying:
 npx wrangler@4 deploy --config wrangler.api.jsonc --dry-run
 ```
 
-A real API Worker deployment, when Worker source changes are not already deployed through the connected Cloudflare build, uses:
+The API Worker is a separate deployment. A GitHub Pages/frontend deployment does not update it. **Deploy the API Worker first**, verify that GET / returns every product with a nonblank productId, and only then publish the frontend version that requires Product_ID. The API Worker deployment uses:
 
 ```sh
 npx wrangler@4 deploy --config wrangler.api.jsonc
