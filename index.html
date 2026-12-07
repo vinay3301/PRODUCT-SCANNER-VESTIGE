@@ -2128,8 +2128,8 @@ function migrateProductIdentityToIds(){
     if(id)byId.set(id,product);
     if(nameKey){const matches=byName.get(nameKey)||[];matches.push(product);byName.set(nameKey,matches);}
   });
-  const resolve=(item)=>{
-    if(!item||!item.product)return null;
+  const resolve=item=>{
+    if(!item?.product)return null;
     const existingId=String(item.product.productId||"").trim();
     if(existingId&&byId.has(existingId))return byId.get(existingId);
     const legacyName=normalizeText(item.product.name);
@@ -2137,21 +2137,23 @@ function migrateProductIdentityToIds(){
     const matches=byName.get(mappedName)||[];
     return matches.length===1?matches[0]:null;
   };
+  const nextBusiness=JSON.parse(JSON.stringify(businessData));
+  const nextCart=JSON.parse(JSON.stringify(cart));
+  const nextModeCarts=JSON.parse(JSON.stringify(modeCarts));
+  const nextSavedCarts=JSON.parse(JSON.stringify(savedCarts));
   let changed=false,unmatched=0;
-  const migrateItem=(item)=>{
+  const migrateItem=item=>{
     const product=resolve(item);
     if(!product){unmatched++;return;}
     const id=String(product.productId),oldName=String(item.product.name||""),oldKey=String(item.key||"");
-    if(oldKey!==id||item.product.productId!==id||oldName!==product.name)changed=true;
     item.key=id;
     item.product.productId=id;
     item.product.name=product.name;
-    changed=true;
+    if(oldKey!==id||item.product.productId!==id||oldName!==product.name)changed=true;
   };
   const nextInventory={};
-  Object.entries(businessData.inventory||{}).forEach(([key,row])=>{
-    const holder={key,product:row?.product};
-    const product=resolve(holder);
+  Object.entries(nextBusiness.inventory||{}).forEach(([key,row])=>{
+    const product=resolve({key,product:row?.product});
     if(!product){nextInventory[key]=row;unmatched++;return;}
     const id=String(product.productId),quantity=Math.max(0,Number(row.quantity)||0);
     const existing=nextInventory[id];
@@ -2159,28 +2161,40 @@ function migrateProductIdentityToIds(){
     else nextInventory[id]={...row,product:{...row.product,productId:id,name:product.name}};
     if(key!==id||row.product.productId!==id||row.product.name!==product.name)changed=true;
   });
-  if(changed)businessData.inventory=nextInventory;
-  const migrateLines=items=>(items||[]).forEach(migrateItem);
-  (businessData.stockIns||[]).forEach(record=>migrateLines(record.items));
-  (businessData.sales||[]).forEach(record=>{
-    migrateLines(record.items);
-    (record.revisions||[]).forEach(revision=>migrateLines(revision.previousItems));
+  nextBusiness.inventory=nextInventory;
+  (nextBusiness.stockIns||[]).forEach(record=>(record.items||[]).forEach(migrateItem));
+  (nextBusiness.sales||[]).forEach(record=>{
+    (record.items||[]).forEach(migrateItem);
+    (record.revisions||[]).forEach(revision=>(revision.previousItems||[]).forEach(migrateItem));
   });
-  const migrateCart=items=>migrateLines(items);
-  migrateCart(cart);
-  Object.values(modeCarts||{}).forEach(draft=>migrateCart(draft?.cart));
-  (savedCarts||[]).forEach(saved=>migrateCart(saved.cart));
-  if(changed){
-    saveBusinessData(businessData);
-    saveCartToStorage();
-    saveSavedCartsToStorage();
-    renderInventory();
-    renderStockHistory();
-    renderSalesHistory();
-    renderSavedCarts();
+  nextCart.forEach(migrateItem);
+  Object.values(nextModeCarts||{}).forEach(draft=>(draft?.cart||[]).forEach(migrateItem));
+  nextSavedCarts.forEach(saved=>(saved.cart||[]).forEach(migrateItem));
+  if(!changed)return {changed:false,unmatched};
+  if(!validBusinessData(nextBusiness))throw new Error("Product ID migration produced invalid business data. Existing data was not changed.");
+  const activeCartSnapshot={cartName,cart:nextCart,cartMode,carts:nextModeCarts};
+  const previous=[BUSINESS_STORAGE_KEY,CART_STORAGE_KEY,SAVED_CARTS_STORAGE_KEY].map(key=>localStorage.getItem(key));
+  const values=[JSON.stringify(nextBusiness),JSON.stringify(activeCartSnapshot),JSON.stringify(nextSavedCarts)];
+  try{
+    [BUSINESS_STORAGE_KEY,CART_STORAGE_KEY,SAVED_CARTS_STORAGE_KEY].forEach((key,index)=>localStorage.setItem(key,values[index]));
+  }catch(error){
+    [BUSINESS_STORAGE_KEY,CART_STORAGE_KEY,SAVED_CARTS_STORAGE_KEY].forEach((key,index)=>{
+      try{previous[index]===null?localStorage.removeItem(key):localStorage.setItem(key,previous[index]);}
+      catch(rollbackError){console.error("Product ID migration rollback failed:",rollbackError);}
+    });
+    throw new Error("Product ID migration could not be saved safely. Previous local data was restored where storage allowed: "+(error?.message||"storage error"));
   }
+  businessData=nextBusiness;
+  cart=nextCart;
+  modeCarts=nextModeCarts;
+  savedCarts=nextSavedCarts;
+  scheduleDealerCloudSync();
+  renderInventory();
+  renderStockHistory();
+  renderSalesHistory();
+  renderSavedCarts();
   if(unmatched)console.warn("Product ID migration left "+unmatched+" legacy records unchanged because no unique current catalogue-name match was found.");
-  return {changed,unmatched};
+  return {changed:true,unmatched};
 }
 
 function getCartProductKey(product) {
