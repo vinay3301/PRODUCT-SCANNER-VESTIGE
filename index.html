@@ -2139,7 +2139,9 @@ function migrateProductIdentityToIds(){
   const resolve=item=>{
     if(!item?.product)return null;
     const existingId=String(item.product.productId||"").trim();
-    if(existingId&&byId.has(existingId))return byId.get(existingId);
+    // An existing ID is authoritative. Never fall back to a name if that ID is unknown.
+    if(existingId)return byId.get(existingId)||null;
+    // Name matching is permitted only for one-time migration of records created before IDs existed.
     const legacyName=normalizeText(item.product.name);
     const matches=byName.get(legacyName)||[];
     return matches.length===1?matches[0]:null;
@@ -2206,8 +2208,8 @@ function migrateProductIdentityToIds(){
 }
 
 function getCartProductKey(product) {
-  const productId = String(product?.productId || "").trim();
-  return productId || normalizeText(product?.name || "");
+  // Product_ID is the only valid identity for current catalogue products.
+  return String(product?.productId || "").trim();
 }
 
 // ==========================================
