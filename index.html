@@ -2120,6 +2120,8 @@ function loadSavedCartsFromStorage() {
 
 function migrateProductIdentityToIds(){
   if(!Array.isArray(products)||!products.length)return {changed:false,unmatched:0};
+  // Explicit historical rename aliases are deliberately narrow; never infer identity from fuzzy similarity.
+  const legacyProductNameAliases={"assure gano paste":"dent assure gano paste"};
   const byName=new Map(),byId=new Map();
   products.forEach(product=>{
     const id=String(product.productId||"").trim(),nameKey=normalizeText(product.name);
@@ -2130,7 +2132,9 @@ function migrateProductIdentityToIds(){
     if(!item||!item.product)return null;
     const existingId=String(item.product.productId||"").trim();
     if(existingId&&byId.has(existingId))return byId.get(existingId);
-    const matches=byName.get(normalizeText(item.product.name))||[];
+    const legacyName=normalizeText(item.product.name);
+    const mappedName=legacyProductNameAliases[legacyName]||legacyName;
+    const matches=byName.get(mappedName)||[];
     return matches.length===1?matches[0]:null;
   };
   let changed=false,unmatched=0;
@@ -2142,6 +2146,7 @@ function migrateProductIdentityToIds(){
     item.key=id;
     item.product.productId=id;
     item.product.name=product.name;
+    changed=true;
   };
   const nextInventory={};
   Object.entries(businessData.inventory||{}).forEach(([key,row])=>{
@@ -2331,6 +2336,7 @@ function saveCurrentCart() {
     cart:cart.map(item => ({
       key:item.key,
       product:{
+        productId:item.product.productId,
         name:item.product.name,
         MRP:item.product.MRP,
         DP:item.product.DP,
@@ -3225,7 +3231,7 @@ function addSelectedProductToCart(){
   if(!selectedProduct)return;
   const p=selectedProduct,key=getCartProductKey(p),old=cart.find(i=>i.key===key);if(!key)return;
   if(cartMode==="selling"&&(Number(old?.quantity)||0)+1>getSaleStockLimit(key)){showAppAlert("No additional stock is available for "+p.name+".");return;}
-  if(old)old.quantity+=1;else cart.push({key,product:{name:p.name,MRP:p.MRP,DP:p.DP,pv:p.pv},quantity:1,freeQuantity:0,quantityIncludesFree:true});
+  if(old)old.quantity+=1;else cart.push({key,product:{productId:p.productId,name:p.name,MRP:p.MRP,DP:p.DP,pv:p.pv},quantity:1,freeQuantity:0,quantityIncludesFree:true});
   saveCartToStorage();renderCart();setStatus("Added to cart: "+p.name+".");
 }
 function changeCartQuantity(key,change){
