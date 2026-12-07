@@ -1727,18 +1727,42 @@ async function loadProducts() {
           throw new Error(data?.error || "The product API returned an invalid response.");
         }
 
-        const loadedProducts = data.products.filter(product =>
-          product && String(product.name || "").trim()
-        );
-
-        if (!loadedProducts.length) {
+        if (!data.products.length) {
           throw new Error("The product database returned no products.");
+        }
+        const loadedProducts = data.products.map((product, index) => {
+          if (!product || typeof product !== "object") {
+            throw new Error("The product API returned an invalid product at row " + (index + 1) + ".");
+          }
+          const name = String(product.name || "").trim();
+          const productId = String(product.productId || "").trim();
+          if (!name) {
+            throw new Error("The product API returned a product without a name at row " + (index + 1) + ".");
+          }
+          if (!productId) {
+            throw new Error("The product API is outdated or the catalogue is missing Product_ID. Deploy the updated vestige-products-api Worker and check Google Sheets column G.");
+          }
+          return { ...product, name, productId };
+        });
+        const productIds = new Set(loadedProducts.map(product => product.productId));
+        if (productIds.size !== loadedProducts.length) {
+          throw new Error("The product catalogue contains duplicate Product_ID values. Check column G.");
         }
 
         products = loadedProducts;
+        let catalogueStatus = "Product database ready. Start the camera to scan.";
+        try {
+          const migration = migrateProductIdentityToIds();
+          if (migration.unmatched) {
+            catalogueStatus = "Product database ready. Some older records were kept unchanged because their product match needs review.";
+          }
+        } catch (migrationError) {
+          console.error("Product ID migration could not be completed; existing dealer data was preserved:", migrationError);
+          catalogueStatus = "Product database ready. Existing saved records were preserved, but their ID migration could not be saved. Check browser storage and reload to retry.";
+        }
         $("apiBadge").textContent = "Products: " + products.length;
         $("apiBadge").style.borderColor = "#386449";
-        setStatus("Product database ready. Start the camera to scan.");
+        setStatus(catalogueStatus);
         return true;
 
       } catch (error) {
@@ -1798,7 +1822,7 @@ function findManualProductMatches(query) {
 }
 
 function getManualProductStockStatus(product) {
-  const key = normalizeText(product?.name || "");
+  const key = getCartProductKey(product);
   const quantity = Math.max(0, Number(businessData?.inventory?.[key]?.quantity) || 0);
   return quantity > 0 ? "In-stock" : "Out of stock";
 }
@@ -2113,8 +2137,89 @@ function loadSavedCartsFromStorage() {
 // CART PRODUCT KEY
 // ==========================================
 
+function migrateProductIdentityToIds(){
+  if(!Array.isArray(products)||!products.length)return {changed:false,unmatched:0};
+  // Match legacy records only by an exact normalized product name; never infer renamed identities.
+  const byName=new Map(),byId=new Map();
+  products.forEach(product=>{
+    const id=String(product.productId||"").trim(),nameKey=normalizeText(product.name);
+    if(id)byId.set(id,product);
+    if(nameKey){const matches=byName.get(nameKey)||[];matches.push(product);byName.set(nameKey,matches);}
+  });
+  const resolve=item=>{
+    if(!item?.product)return null;
+    const existingId=String(item.product.productId||"").trim();
+    // An existing ID is authoritative. Never fall back to a name if that ID is unknown.
+    if(existingId)return byId.get(existingId)||null;
+    // Name matching is permitted only for one-time migration of records created before IDs existed.
+    const legacyName=normalizeText(item.product.name);
+    const matches=byName.get(legacyName)||[];
+    return matches.length===1?matches[0]:null;
+  };
+  const nextBusiness=JSON.parse(JSON.stringify(businessData));
+  const nextCart=JSON.parse(JSON.stringify(cart));
+  const nextModeCarts=JSON.parse(JSON.stringify(modeCarts));
+  const nextSavedCarts=JSON.parse(JSON.stringify(savedCarts));
+  let changed=false,unmatched=0;
+  const migrateItem=item=>{
+    const product=resolve(item);
+    if(!product){unmatched++;return;}
+    const id=String(product.productId),oldName=String(item.product.name||""),oldKey=String(item.key||""),oldProductId=String(item.product.productId||"");
+    item.key=id;
+    item.product.productId=id;
+    item.product.name=product.name;
+    if(oldKey!==id||oldProductId!==id||oldName!==product.name)changed=true;
+  };
+  const nextInventory={};
+  Object.entries(nextBusiness.inventory||{}).forEach(([key,row])=>{
+    const product=resolve({key,product:row?.product});
+    if(!product){nextInventory[key]=row;unmatched++;return;}
+    const id=String(product.productId),quantity=Math.max(0,Number(row.quantity)||0);
+    const oldProductId=String(row.product.productId||"");
+    const existing=nextInventory[id];
+    if(existing)existing.quantity+=quantity;
+    else nextInventory[id]={...row,product:{...row.product,productId:id,name:product.name}};
+    if(key!==id||oldProductId!==id||row.product.name!==product.name)changed=true;
+  });
+  nextBusiness.inventory=nextInventory;
+  (nextBusiness.stockIns||[]).forEach(record=>(record.items||[]).forEach(migrateItem));
+  (nextBusiness.sales||[]).forEach(record=>{
+    (record.items||[]).forEach(migrateItem);
+    (record.revisions||[]).forEach(revision=>(revision.previousItems||[]).forEach(migrateItem));
+  });
+  nextCart.forEach(migrateItem);
+  Object.values(nextModeCarts||{}).forEach(draft=>(draft?.cart||[]).forEach(migrateItem));
+  nextSavedCarts.forEach(saved=>(saved.cart||[]).forEach(migrateItem));
+  if(!changed)return {changed:false,unmatched};
+  if(!validBusinessData(nextBusiness))throw new Error("Product ID migration produced invalid business data. Existing data was not changed.");
+  const activeCartSnapshot={cartName,cart:nextCart,cartMode,carts:nextModeCarts};
+  const previous=[BUSINESS_STORAGE_KEY,CART_STORAGE_KEY,SAVED_CARTS_STORAGE_KEY].map(key=>localStorage.getItem(key));
+  const values=[JSON.stringify(nextBusiness),JSON.stringify(activeCartSnapshot),JSON.stringify(nextSavedCarts)];
+  try{
+    [BUSINESS_STORAGE_KEY,CART_STORAGE_KEY,SAVED_CARTS_STORAGE_KEY].forEach((key,index)=>localStorage.setItem(key,values[index]));
+  }catch(error){
+    [BUSINESS_STORAGE_KEY,CART_STORAGE_KEY,SAVED_CARTS_STORAGE_KEY].forEach((key,index)=>{
+      try{previous[index]===null?localStorage.removeItem(key):localStorage.setItem(key,previous[index]);}
+      catch(rollbackError){console.error("Product ID migration rollback failed:",rollbackError);}
+    });
+    throw new Error("Product ID migration could not be saved safely. Previous local data was restored where storage allowed: "+(error?.message||"storage error"));
+  }
+  businessData=nextBusiness;
+  cart=nextCart;
+  modeCarts=nextModeCarts;
+  savedCarts=nextSavedCarts;
+  scheduleDealerCloudSync();
+  renderInventory();
+  renderStockHistory();
+  renderSalesHistory();
+  renderSavedCarts();
+  if(unmatched)console.warn("Product ID migration left "+unmatched+" legacy records unchanged because no unique current catalogue-name match was found.");
+  return {changed:true,unmatched};
+}
+
 function getCartProductKey(product) {
-  return normalizeText(product?.name || "");
+  // Product_ID is the only valid identity for current catalogue products.
+  return String(product?.productId || "").trim();
 }
 
 // ==========================================
@@ -2158,6 +2263,7 @@ function addSelectedProductToCart() {
     cart.push({
       key,
       product:{
+        productId:product.productId,
         name:product.name,
         MRP:product.MRP,
         DP:product.DP,
@@ -2264,6 +2370,7 @@ function saveCurrentCart() {
     cart:cart.map(item => ({
       key:item.key,
       product:{
+        productId:item.product.productId,
         name:item.product.name,
         MRP:item.product.MRP,
         DP:item.product.DP,
@@ -3002,7 +3109,7 @@ function updateCheckoutButton(){
   const notice=$("stockShortageNotice");
   if(notice){notice.textContent=shortages.length?"Insufficient stock — "+shortages.map(x=>x.name+": "+x.required+" in cart, "+x.available+" available (short by "+x.shortage+")").join("; "):"";notice.classList.toggle("hidden",!shortages.length);}
 }
-function productSnapshot(item){return {key:item.key,product:{name:String(item.product.name||""),MRP:numericValue(item.product.MRP),DP:numericValue(item.product.DP),pv:numericValue(item.product.pv)}};}
+function productSnapshot(item){return {key:item.key,product:{productId:String(item.product.productId||""),name:String(item.product.name||""),MRP:numericValue(item.product.MRP),DP:numericValue(item.product.DP),pv:numericValue(item.product.pv)}};}
 function getCartDP(item){const dp=numericValue(item?.product?.DP);if(cartMode!=="selling"||saleType!=="record")return dp;return getRecordSaleDP(item.product);}
 function getRecordSaleDP(product){const dp=numericValue(product?.DP),name=String(product?.name||"").trim().toLocaleLowerCase("en");return name==="assure hair shampoo 200ml"?200:Math.ceil(dp/10)*10;}
 function hasStockValueSnapshot(value){return value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value));}
@@ -3158,7 +3265,7 @@ function addSelectedProductToCart(){
   if(!selectedProduct)return;
   const p=selectedProduct,key=getCartProductKey(p),old=cart.find(i=>i.key===key);if(!key)return;
   if(cartMode==="selling"&&(Number(old?.quantity)||0)+1>getSaleStockLimit(key)){showAppAlert("No additional stock is available for "+p.name+".");return;}
-  if(old)old.quantity+=1;else cart.push({key,product:{name:p.name,MRP:p.MRP,DP:p.DP,pv:p.pv},quantity:1,freeQuantity:0,quantityIncludesFree:true});
+  if(old)old.quantity+=1;else cart.push({key,product:{productId:p.productId,name:p.name,MRP:p.MRP,DP:p.DP,pv:p.pv},quantity:1,freeQuantity:0,quantityIncludesFree:true});
   saveCartToStorage();renderCart();setStatus("Added to cart: "+p.name+".");
 }
 function changeCartQuantity(key,change){
@@ -3636,8 +3743,19 @@ async function importBusinessBackup(event){
     const migrated=normalizeBusinessData(p.businessData),old={b:localStorage.getItem(BUSINESS_STORAGE_KEY),c:localStorage.getItem(CART_STORAGE_KEY),s:localStorage.getItem(SAVED_CARTS_STORAGE_KEY)};
     try{localStorage.setItem(BUSINESS_STORAGE_KEY,JSON.stringify(migrated));localStorage.setItem(CART_STORAGE_KEY,JSON.stringify(p.activeCart||{cartName:"",cart:[]}));localStorage.setItem(SAVED_CARTS_STORAGE_KEY,JSON.stringify(p.savedCarts||[]));}
     catch(error){try{old.b===null?localStorage.removeItem(BUSINESS_STORAGE_KEY):localStorage.setItem(BUSINESS_STORAGE_KEY,old.b);old.c===null?localStorage.removeItem(CART_STORAGE_KEY):localStorage.setItem(CART_STORAGE_KEY,old.c);old.s===null?localStorage.removeItem(SAVED_CARTS_STORAGE_KEY):localStorage.setItem(SAVED_CARTS_STORAGE_KEY,old.s);}catch(rollback){console.error(rollback);}throw error;}
-    businessData=migrated;loadCartFromStorage();loadSavedCartsFromStorage();renderInventory();renderStockHistory();renderSalesHistory();renderSalesOverview();
-    let importMessage="Backup restored in this browser.";
+    businessData=migrated;loadCartFromStorage();loadSavedCartsFromStorage();
+    let migrationMessage="";
+    if(products.length){
+      try{
+        const migration=migrateProductIdentityToIds();
+        if(migration.unmatched)migrationMessage=" Some older product records were kept unchanged because they could not be matched safely.";
+      }catch(migrationError){
+        console.error("Imported backup was preserved, but Product ID migration could not be saved:",migrationError);
+        migrationMessage=" Product ID migration could not be saved; the imported backup remains preserved. Reload after checking browser storage to retry.";
+      }
+    }
+    renderInventory();renderStockHistory();renderSalesHistory();renderSalesOverview();
+    let importMessage="Backup restored in this browser."+migrationMessage;
     if(authIdentity.type==="dealer"){
       try{importMessage=await syncImportedDealerBackup();}
       catch(syncError){importMessage="Backup imported on this device, but cloud sync did not complete. Your local data is preserved. "+(syncError?.message||String(syncError));console.error("Imported dealer backup could not be synced:",syncError);}
