@@ -42,7 +42,7 @@ function createHarness() {
     return elements.get(id);
   }
   const fakeDocument = {
-    createElement: tag => ({ tagName: tag, id: "", hidden: false, dataset: {}, addEventListener: (name, fn) => { fakeDocument.listeners.set("created:" + name, fn); } }),
+    createElement: tag => { const checkoutInput = { value: "" }; return { tagName: tag, id: "", hidden: false, dataset: {}, querySelector: selector => selector === "#saleCheckoutAmount" ? checkoutInput : { value: "", textContent: "" }, addEventListener: (name, fn) => { fakeDocument.listeners.set("created:" + name, fn); } }; },
     body: { appendChild: el => elements.set(el.id, el) },
     listeners: new Map()
   };
@@ -790,6 +790,17 @@ test("Sale checkout records paid or unpaid status", () => {
   paid.context.postSale();
   paid.context.document.listeners.get("created:click")({ target: { closest: () => ({ dataset: { paymentChoice: "paid" } }) } });
   assert.equal(paid.context.businessData.sales[0].paymentStatus, "paid");
+
+  const partial = createHarness();
+  seedStock(partial, k1, assure, 5);
+  partial.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
+  partial.context.deferPaymentChoice = true;
+  partial.context.postSale();
+  partial.$("salePaymentDialog").querySelector("#saleCheckoutAmount").value = "30";
+  partial.context.document.listeners.get("created:click")({ target: { closest: () => ({ dataset: { paymentChoice: "paid" } }) } });
+  assert.equal(partial.context.businessData.sales[0].paymentStatus, "partial");
+  assert.equal(partial.context.businessData.sales[0].paymentEntries[0].amount, 30);
+  assert.equal(partial.context.saleBalance(partial.context.businessData.sales[0]), 43);
 
   const unpaid = createHarness();
   seedStock(unpaid, k1, assure, 5);
