@@ -15,7 +15,7 @@ const promptStart = businessSource.indexOf("function showSalePaymentDialog(");
 const promptEnd = businessSource.indexOf("function salePaymentEntries", promptStart);
 assert.ok(promptStart >= 0 && promptEnd > promptStart, "Could not locate payment dialog and payment helpers");
 businessSource = businessSource.slice(0, promptStart) +
-  'function showSalePaymentDialog(onChoice,total){ const choice = typeof testPaymentChoice === "string" ? testPaymentChoice : "paid"; const amount = choice === "paid" ? (testPaymentAmount === undefined ? total : Number(testPaymentAmount)) : 0; onChoice({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount }); }\\n' +
+  'function showSalePaymentDialog(onChoice,total){ const choice = typeof testPaymentChoice === "string" ? testPaymentChoice : "paid"; const amount = choice === "paid" ? (testPaymentAmount === undefined ? total : Number(testPaymentAmount)) : 0; onChoice({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount }); }\n' +
   businessSource.slice(promptEnd);
 const totalsStart = html.indexOf("function calculateCartTotals(items)");
 const totalsEnd = html.indexOf("\n// RENDER SAVED CARTS", totalsStart);
