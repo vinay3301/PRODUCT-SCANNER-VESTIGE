@@ -817,6 +817,53 @@ test("Legacy sales keep payment status unknown rather than being marked paid or 
   assert.equal(migrated.sales[0].paymentStatus, "unknown");
 });
 
+test("Legacy paid and unpaid sales migrate to dated payment entries without losing NOT PROVIDED", () => {
+  const x = createHarness(), date = "2026-11-01T12:00:00.000Z";
+  const migrated = x.context.normalizeBusinessData({schemaVersion:1,inventory:{},stockIns:[],sales:[
+    {id:"paid-old",createdAt:date,total:125,items:[],paymentStatus:"paid"},
+    {id:"unpaid-old",createdAt:date,total:125,items:[],paymentStatus:"unpaid"},
+    {id:"unknown-old",createdAt:date,total:125,items:[],paymentStatus:"unknown"}
+  ]});
+  assert.deepEqual(JSON.parse(JSON.stringify(migrated.sales[0].paymentEntries)),[{date,amount:125}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(migrated.sales[1].paymentEntries)),[{date,amount:0}]);
+  assert.equal(migrated.sales[0].paymentStatus,"paid");
+  assert.equal(migrated.sales[1].paymentStatus,"unpaid");
+  assert.equal(migrated.sales[2].paymentStatus,"unknown");
+});
+
+test("Partial payment entries calculate paid amount, balance and payment status", () => {
+  const x = createHarness(), sale = {total:500,paymentStatus:"partial",paymentEntries:[
+    {date:"2026-12-01T12:00:00.000Z",amount:125},
+    {date:"2026-12-03T12:00:00.000Z",amount:75}
+  ]};
+  assert.equal(x.context.salePaidAmount(sale),200);
+  assert.equal(x.context.saleBalance(sale),300);
+  assert.equal(x.context.salePaymentStatus(sale),"partial");
+});
+
+test("Returned-sale overpayment remains valid and is marked for adjustment, not silently hidden", () => {
+  const x = createHarness(), sale = {total:150,paymentStatus:"paid",paymentEntries:[
+    {date:"2026-12-01T12:00:00.000Z",amount:200}
+  ]};
+  assert.equal(x.context.saleBalance(sale),-50);
+  assert.equal(x.context.salePaymentStatus(sale),"adjustment");
+  const data = {schemaVersion:1,inventory:{},stockIns:[],sales:[{id:"returned",createdAt:"2026-12-01T12:00:00.000Z",total:150,items:[],paymentEntries:sale.paymentEntries}]};
+  assert.equal(x.context.validBusinessData(data),true);
+  assert.match(html,/ADJUSTMENT NEEDED/);
+});
+
+test("Sale History exposes Track Amount and separate payment status styling", () => {
+  const x = createHarness();
+  const sale = {id:"partial-1",createdAt:new Date().toISOString(),saleDate:new Date().toISOString(),saleType:"actual",total:100,items:[],paymentEntries:[{date:new Date().toISOString(),amount:40}]};
+  x.context.businessData.sales=[sale];
+  x.context.renderSalesHistory();
+  const out=x.$("salesHistoryList").innerHTML;
+  assert.match(out,/Track Amount/);
+  assert.match(out,/PARTIALLY PAID/);
+  assert.match(out,/data-payment-status="partial"/);
+  assert.match(out,/data-sale-action="track"/);
+});
+
 test("Sale UI uses product-style available-stock rows and an unpaid-sales counter", () => {
   assert.match(html, /id="saleStockPickerToggle"/);
   assert.match(html, /id="saleStockResults"/);
@@ -1090,14 +1137,15 @@ test("Shared PDFs use the pale-green live-cart snapshot with transaction metadat
   assert.match(html, /#eef6ee/);
   assert.match(html, /#c6d9cc/);
   assert.match(html, /Cart Summary/);
-  assert.match(html, /Available:/);
   assert.match(html, /const width=1024,padding=32,cw=width-padding\*2/);
-  assert.match(html, /Available/);
   assert.match(html, /Quantity/);
   assert.match(html, /Total Value/);
   assert.match(html, /totalValue=unitDP\*q/);
   assert.match(html, /formatMoney\(totalValue\)/);
-  assert.match(html, /columns=isSale\?\{info:448,available:138,quantity:218,total:156\}/);
+  assert.match(html, /const columns=\{info:586,quantity:218,total:156\}/);
+  const pdfSource=html.slice(html.indexOf("function createCartImage("),html.indexOf("async function pdfAddCartSnapshot("));
+  assert.doesNotMatch(pdfSource, /availableStock|Available Stock|available:/i);
+  assert.match(pdfSource, /c\.fillText\(String\(q\),xQty\+columns\.quantity\/2,y\+h\/2\+10\)/);
   assert.match(html, /maxW=pageW-margin\*2,maxH=pageH-margin\*2/);
   assert.match(html, /pageContext\.drawImage\(crop,\(pageCanvas\.width-drawW\)\/2,0,drawW,drawH\)/);
   assert.match(html, /Customer: /);
