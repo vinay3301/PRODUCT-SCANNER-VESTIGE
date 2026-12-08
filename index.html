@@ -3089,6 +3089,9 @@ function setupSalesUI(){
   checkout.textContent="CHECK OUT SALE";checkout.parentElement.replaceWith(actions);actions.append(checkout,clearButton);
   const historyToggle=document.createElement("button");historyToggle.type="button";historyToggle.id="saleHistoryToggleBtn";historyToggle.className="secondary sale-history-toggle-btn";historyToggle.textContent="SHOW SALE HISTORY";historyToggle.style.cssText="width:100%;min-height:42px;margin-top:9px";
   $("cartSection").appendChild(historyToggle);$("cartSection").insertAdjacentElement("afterend",section);
+  const salesOverview=document.createElement("section");salesOverview.id="salesOverviewSection";salesOverview.className="business-panel hidden";
+  salesOverview.innerHTML='<h2>Sale Statistics</h2><div class="sales-overview"><div class="business-stat"><small>Total sale today</small><strong id="salesTodayValue">₹0.00</strong></div><div class="business-stat monthly-sales-stat"><label for="salesMonthSelect">Monthly Sale</label><select id="salesMonthSelect" class="business-input"></select><small>Sales value</small><strong id="salesMonthValue">₹0.00</strong><small>Money collected</small><strong id="salesCollectedValue">₹0.00</strong><small>Outstanding balance</small><strong id="salesOutstandingValue">₹0.00</strong></div></div>';
+  section.insertAdjacentElement("afterend",salesOverview);
   // Bind controls only after their dynamically-created section is attached to the document.
   $("shareSaleHistoryBtn").addEventListener("click",()=>openHistoryShareDialog("sale"));
   $("shareStockHistoryBtn").addEventListener("click",()=>openHistoryShareDialog("stock"));
@@ -3103,7 +3106,7 @@ function setupSalesUI(){
   const shortageNotice=document.createElement("div");shortageNotice.id="stockShortageNotice";shortageNotice.className="business-muted hidden";shortageNotice.style.cssText="margin-top:9px;padding:10px;border-radius:9px;background:var(--danger-bg);color:var(--danger-text);font-weight:650";
   $("postTransactionBtn").insertAdjacentElement("afterend",shortageNotice);
   const controls=document.createElement("div");controls.id="saleControls";controls.className="hidden";
-  controls.innerHTML='<div class="sales-overview"><div class="business-stat"><small>Total sale today</small><strong id="salesTodayValue">₹0.00</strong></div><div class="business-stat monthly-sales-stat"><label for="salesMonthSelect">Monthly Sale</label><select id="salesMonthSelect" class="business-input"></select><small>Sales value</small><strong id="salesMonthValue">₹0.00</strong><small>Money collected</small><strong id="salesCollectedValue">₹0.00</strong><small>Outstanding balance</small><strong id="salesOutstandingValue">₹0.00</strong></div></div><div class="sale-date-field hidden" id="saleDateField"><label for="saleDateInput">Record Sale date and time</label><input type="datetime-local" id="saleDateInput"></div><div class="sale-product-picker"><div class="stock-picker-panel"><button type="button" id="saleStockPickerToggle" aria-expanded="false" aria-controls="saleStockResults"><span class="stock-picker-label"><span class="stock-picker-icon" aria-hidden="true">⌕</span><span>Select from available stock</span></span><span class="stock-picker-chevron" aria-hidden="true">⌄</span></button><div id="saleStockResults" class="hidden" role="listbox" aria-label="Available stock products"></div></div></div>';
+  controls.innerHTML='<div class="sale-date-field hidden" id="saleDateField"><label for="saleDateInput">Record Sale date and time</label><input type="datetime-local" id="saleDateInput"></div><div class="sale-product-picker"><div class="stock-picker-panel"><button type="button" id="saleStockPickerToggle" aria-expanded="false" aria-controls="saleStockResults"><span class="stock-picker-label"><span class="stock-picker-icon" aria-hidden="true">⌕</span><span>Select from available stock</span></span><span class="stock-picker-chevron" aria-hidden="true">⌄</span></button><div id="saleStockResults" class="hidden" role="listbox" aria-label="Available stock products"></div></div></div>';
   $("cartName").insertAdjacentElement("afterend",controls);
   const oldCartActions=$("cartSection").querySelector(".cart-actions");if(oldCartActions)oldCartActions.remove();
   const savedSection=$("savedSection");if(savedSection)savedSection.remove();
@@ -3388,7 +3391,7 @@ async function setBusinessMode(mode){
     $("cartName").value=cartName;saveCartToStorage();
   }else{currentMode=requested;cartMode=requested;}
   $("stockingModeBtn").classList.toggle("active",currentMode==="stocking");$("sellingModeBtn").classList.toggle("active",currentMode==="selling");
-  $("inventoryPanel").classList.toggle("hidden",currentMode!=="stocking");$("saleControls").classList.toggle("hidden",currentMode!=="selling");
+  $("inventoryPanel").classList.toggle("hidden",currentMode!=="stocking");$("saleControls").classList.toggle("hidden",currentMode!=="selling");$("salesOverviewSection").classList.toggle("hidden",currentMode!=="selling");
   $("productListSection").classList.remove("hidden");
   $("salesHistorySection").classList.add("hidden");
   $("saleHistoryToggleBtn").classList.toggle("hidden",currentMode!=="selling");

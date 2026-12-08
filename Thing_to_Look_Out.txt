@@ -181,6 +181,11 @@ PROTECTED ARCHITECTURE
 - Use custom in-page confirmation dialogs, not native alert/confirm.
 - Preserve user-approved dealer-friendly typography, themes and accessible
   sync-status labels.
+- In Selling mode, keep the Sale Cart and its checkout/history controls first.
+  Place Sale Statistics immediately after the cart/history section and before
+  Backup. Keep sale type, Record date/time and stock picker with the cart.
+  This is a layout-only arrangement; do not change sale calculations, state,
+  handlers, visibility semantics, or backup processing.
 
 9. PDF EXPORTS
 - Exports are read-only; never mutate inventory, carts, sales or histories.

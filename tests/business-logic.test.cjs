@@ -895,6 +895,11 @@ test("Selling mode keeps product fields visible and opens Sale History from the 
   assert.match(html, /saleHistoryToggleBtn.*SHOW SALE HISTORY/);
   assert.match(html, /saleHistoryToggleBtn"\)\.classList\.toggle\("hidden",currentMode!=="selling"\)/);
   assert.match(html, /section\.id="salesHistorySection";section\.className="sale-history-section hidden"/);
+  assert.match(html, /salesOverview\.id="salesOverviewSection"/);
+  assert.match(html, /salesOverview\.className="business-panel hidden"/);
+  assert.match(html, /section\.insertAdjacentElement\("afterend",salesOverview\)/);
+  assert.match(html, /\$\("salesOverviewSection"\)\.classList\.toggle\("hidden",currentMode!=="selling"\)/);
+  assert.doesNotMatch(html, /controls\.innerHTML='<div class="sales-overview"/);
 });
 
 test("Stock List and Stock-In History start hidden and open exclusively", () => {

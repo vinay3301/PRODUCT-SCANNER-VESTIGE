@@ -94,8 +94,9 @@ The page contains these main areas:
 - **Work-mode switch:** Stock and Selling.
 - **Current Stock panel:** stock value summary, stock list, stock-in history, Share Stock, Share Stock-In History, and Clear Stock actions. Shown in Stock mode.
 - **Cart panel:** Stock-in Cart or Sale Cart depending on the active cart mode.
-- **Selling controls:** sale type, sales totals, optional Record Sale date/time, and available-stock product picker. Shown in Selling mode, while the manual search, scanner, and product details above remain visible.
+- **Selling controls:** sale type, optional Record Sale date/time, and available-stock product picker remain with the Sale Cart. The manual search, scanner, and product details above remain visible.
 - **Sale History:** initially hidden in Selling mode; opened with the button at the bottom of the Sale Cart. It appears below the cart and can be hidden again.
+- **Sale Statistics:** today's sale value and selected-month sales, collections, and outstanding balance appear below the Sale Cart and Sale History, immediately before Backup. They are shown only in Selling mode.
 - **Backup panel:** export and import business data.
 
 ---
