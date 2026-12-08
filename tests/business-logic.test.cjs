@@ -130,7 +130,9 @@ function addSale(x, type = "actual", quantity = 2, freeQuantity = 1, date = new 
   c.saleType = type;
   c.cart = [{ key: k1, product: assure, quantity, freeQuantity, quantityIncludesFree: true }];
   x.$("saleDateInput").value = date.slice(0, 16);
-  c.postSale();
+  // Seed historical-sale scenarios through the shared checkout persistence
+  // function; postSale's interactive amount dialog has its own dedicated tests.
+  c.completeSaleCheckout("paid", c.saleTotal(c.cart), c.cart, c.selectedSaleDate(), null);
   return c.businessData.sales[0];
 }
 
