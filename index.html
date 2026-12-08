@@ -3132,7 +3132,7 @@ function formatLocalDateTimeInput(value){
 function normalizeBusinessData(data){
   const copy=JSON.parse(JSON.stringify(data));
   copy.stockClears=Array.isArray(copy.stockClears)?copy.stockClears:[];
-  copy.sales=(copy.sales||[]).map(s=>{const n={...s,saleType:s.saleType==="record"?"record":"actual",saleDate:s.saleDate||s.createdAt,paymentStatus:["paid","unpaid"].includes(s.paymentStatus)?s.paymentStatus:"unknown"};delete n.payments;delete n.refunds;return n;});
+  copy.sales=(copy.sales||[]).map(s=>{const saleDate=s.saleDate||s.createdAt,total=Math.max(0,Number(s.total)||0);let entries=Array.isArray(s.paymentEntries)?s.paymentEntries.map(p=>({date:String(p.date||saleDate),amount:Math.max(0,Number(p.amount)||0)})):Array.isArray(s.payments)?s.payments.map(p=>({date:String(p.date||p.paymentDate||saleDate),amount:Math.max(0,Number(p.amount)||0)})):[];const oldStatus=s.paymentStatus;if(!entries.length)entries=[{date:saleDate,amount:oldStatus==="paid"?total:0}];const paid=entries.reduce((sum,p)=>sum+p.amount,0),balance=total-paid;const paymentStatus=balance<=0?"paid":paid>0?"partial":oldStatus==="unknown"?"unknown":"unpaid";const n={...s,saleType:s.saleType==="record"?"record":"actual",saleDate,paymentEntries:entries,paymentStatus};delete n.payments;delete n.refunds;return n;});
   return copy;
 }
 function validBusinessData(d){
@@ -3141,7 +3141,7 @@ function validBusinessData(d){
   const vl=i=>i&&typeof i.key==="string"&&vp(i.product),vq=q=>Number.isFinite(Number(q))&&Number(q)>=0;
   if(!Object.values(d.inventory).every(i=>i&&vp(i.product)&&vq(i.quantity)))return false;
   if(!d.stockIns.every(r=>r&&typeof r.id==="string"&&Array.isArray(r.items)&&r.items.every(i=>vl(i)&&Number(i.quantity)>0)))return false;
-  return d.sales.every(r=>r&&typeof r.id==="string"&&typeof r.createdAt==="string"&&Number.isFinite(Number(r.total))&&Number(r.total)>=0&&Array.isArray(r.items)&&r.items.every(i=>vl(i)&&vq(i.quantity)&&vq(i.freeQuantity??0))&&(!r.saleType||["actual","record"].includes(r.saleType))&&(!r.saleDate||typeof r.saleDate==="string"));
+  return d.sales.every(r=>r&&typeof r.id==="string"&&typeof r.createdAt==="string"&&Number.isFinite(Number(r.total))&&Number(r.total)>=0&&Array.isArray(r.items)&&r.items.every(i=>vl(i)&&vq(i.quantity)&&vq(i.freeQuantity??0))&&(!r.saleType||["actual","record"].includes(r.saleType))&&(!r.saleDate||typeof r.saleDate==="string")&&(!r.paymentEntries||Array.isArray(r.paymentEntries)&&r.paymentEntries.every(p=>p&&typeof p.date==="string"&&vq(p.amount))));
 }
 function loadBusinessData(){
   try{const raw=localStorage.getItem(BUSINESS_STORAGE_KEY);if(!raw){businessData=emptyBusinessData();return;}
@@ -3455,25 +3455,19 @@ function postSale(){
   if(oldSale&&Date.now()-new Date(oldSale.createdAt).getTime()>7*86400000){showAppAlert("Sales can only be edited within 7 days of the original sale.");return;}
   const saleDate=selectedSaleDate();if(!saleDate){showAppAlert("Choose a valid date and time for this Record Sale.");return;}
   for(const item of items)if((Number(item.freeQuantity)||0)>Number(item.quantity)){showAppAlert("Free quantity cannot exceed total quantity for "+item.product.name+".");return;}
-  if(!items.length){completeSaleCheckout(null,items,saleDate,oldSale);return;}
-  showSalePaymentDialog(paymentStatus=>completeSaleCheckout(paymentStatus,items,saleDate,oldSale));
+  if(!items.length){completeSaleCheckout(oldSale?.paymentStatus||"unpaid",0,items,saleDate,oldSale);return;}
+  if(oldSale){completeSaleCheckout(oldSale.paymentStatus,0,items,saleDate,oldSale);return;}
+  showSalePaymentDialog(choice=>completeSaleCheckout(choice.status,choice.amount,items,saleDate,oldSale),saleTotal(items));
 }
-function showSalePaymentDialog(onChoice){
-  let dialog=$("salePaymentDialog");
-  if(!dialog){
-    dialog=document.createElement("div");dialog.id="salePaymentDialog";dialog.className="sale-payment-dialog";
-    dialog.innerHTML='<div class="sale-payment-panel" role="dialog" aria-modal="true" aria-labelledby="salePaymentTitle"><h3 id="salePaymentTitle">Payment status</h3><p>Would you like to record payment for this sale?</p><div class="sale-payment-options"><button type="button" class="primary" data-payment-choice="paid">PAID</button><button type="button" class="secondary" data-payment-choice="unpaid">UNPAID</button><button type="button" class="secondary" data-payment-choice="unknown">NOT SPECIFIED</button></div></div>';
-    document.body.appendChild(dialog);
-    dialog.addEventListener("click",event=>{
-      if(event.target===dialog){dialog.hidden=true;return;}
-      const button=event.target.closest("[data-payment-choice]");if(!button)return;
-      dialog.hidden=true;const choice=button.dataset.paymentChoice;
-      if(dialog._onChoice)dialog._onChoice(choice);
-    });
-  }
-  dialog._onChoice=onChoice;dialog.hidden=false;
+function showSalePaymentDialog(onChoice,total){
+  let dialog=$("salePaymentDialog");if(!dialog){dialog=document.createElement("div");dialog.id="salePaymentDialog";dialog.className="sale-payment-dialog";dialog.innerHTML='<div class="sale-payment-panel" role="dialog" aria-modal="true"><h3>Payment received</h3><p>Enter the amount received at checkout.</p><label for="saleCheckoutAmount">Amount received</label><input id="saleCheckoutAmount" type="number" min="0" step="0.01" inputmode="decimal"><div class="sale-payment-options"><button type="button" class="primary" data-payment-choice="paid">SAVE AMOUNT</button><button type="button" class="secondary" data-payment-choice="unpaid">UNPAID</button><button type="button" class="secondary" data-payment-choice="unknown">NOT PROVIDED</button><button type="button" class="secondary" data-payment-choice="cancel">CANCEL</button></div></div>';document.body.appendChild(dialog);dialog.addEventListener("click",event=>{if(event.target===dialog){dialog.hidden=true;return;}const button=event.target.closest("[data-payment-choice]");if(!button)return;const choice=button.dataset.paymentChoice;if(choice==="cancel"){dialog.hidden=true;return;}if(choice==="paid"){const amount=Number(dialog.querySelector("#saleCheckoutAmount")?.value);if(!Number.isFinite(amount)||amount<0){showAppAlert("Enter a valid amount received.");return;}if(amount>Number(dialog.dataset.saleTotal||0)){showAppAlert("Amount received cannot exceed the sale value. Enter the correct amount.");return;}dialog.hidden=true;if(dialog._onChoice)dialog._onChoice({status:amount>=Number(dialog.dataset.saleTotal||0)?"paid":amount>0?"partial":"unpaid",amount});return;}dialog.hidden=true;if(dialog._onChoice)dialog._onChoice({status:choice,amount:0});});}
+  dialog._onChoice=onChoice;dialog.dataset.saleTotal=String(total);const input=dialog.querySelector("#saleCheckoutAmount");if(input)input.value=Number(total||0).toFixed(2);dialog.hidden=false;
 }
-function completeSaleCheckout(paymentStatus,items,saleDate,oldSale){
+function salePaymentEntries(sale){return Array.isArray(sale?.paymentEntries)?sale.paymentEntries:[];}
+function salePaidAmount(sale){return salePaymentEntries(sale).reduce((sum,p)=>sum+Math.max(0,Number(p.amount)||0),0);}
+function saleBalance(sale){return Number(sale?.total||0)-salePaidAmount(sale);}
+function salePaymentStatus(sale){const paid=salePaidAmount(sale),balance=saleBalance(sale);if(balance<=0)return "paid";if(paid>0)return "partial";return sale?.paymentStatus==="unknown"?"unknown":"unpaid";}
+function completeSaleCheckout(paymentStatus,initialAmount,items,saleDate,oldSale){
   const now=new Date().toISOString(),next=JSON.parse(JSON.stringify(businessData)),sale=editingSaleId?next.sales.find(s=>s.id===editingSaleId):null;
   const oldItems=sale?sale.items||[]:[],oldType=oldSale?.saleType||"actual";
   const newItems=items.map(item=>({...productSnapshot(item),quantity:Math.max(0,Number(item.quantity)-(Number(item.freeQuantity)||0)),freeQuantity:Number(item.freeQuantity)||0}));
@@ -3486,16 +3480,9 @@ function completeSaleCheckout(paymentStatus,items,saleDate,oldSale){
     if(adjusted<0){showAppAlert("Insufficient stock for "+(fresh?.product.name||old?.product.name)+". Available: "+(current+oldQty)+", required: "+newQty+".");return;}
     if(old||fresh||next.inventory[key])next.inventory[key]={product:fresh?.product||old?.product||next.inventory[key]?.product,quantity:adjusted,updatedAt:now};
   }
-  if(sale&&!newItems.length){
-    next.sales=next.sales.filter(entry=>entry.id!==sale.id);
-    if(!saveBusinessData(next))return;
-    editingSaleId=null;cart=[];cartName="";cartMode=currentMode;$("cartName").value="";saleType="actual";$("saleDateInput").value=formatLocalDateTimeInput(new Date());saveCartToStorage();renderCart();renderInventory();renderSalesHistory();renderSalesOverview();
-    setStatus("Sale fully returned. The sale record was deleted and any stock deducted by it was restored.");
-    return;
-  }
   const total=saleTotal(newItems);
-  if(!sale)next.sales.unshift({id:makeRecordId(),createdAt:now,saleDate,saleType,stockDeducted:true,paymentStatus,customerName:cartName.trim(),items:newItems,total,revisions:[]});
-  else{sale.revisions=Array.isArray(sale.revisions)?sale.revisions:[];sale.revisions.push({revisedAt:now,previousTotal:sale.total,previousItems:JSON.parse(JSON.stringify(sale.items)),previousSaleType:oldType,previousSaleDate:sale.saleDate||sale.createdAt});sale.items=newItems;sale.total=total;sale.saleType=saleType;sale.stockDeducted=true;sale.paymentStatus=paymentStatus;sale.saleDate=saleDate;sale.updatedAt=now;sale.customerName=cartName.trim()||sale.customerName||"";delete sale.payments;delete sale.refunds;}
+  if(!sale){const amount=Math.max(0,Math.min(total,Number(initialAmount)||0)),entries=[{date:saleDate,amount}],status=total-amount<=0?"paid":amount>0?"partial":paymentStatus==="unknown"?"unknown":"unpaid";next.sales.unshift({id:makeRecordId(),createdAt:now,saleDate,saleType,stockDeducted:true,paymentStatus:status,paymentEntries:entries,customerName:cartName.trim(),items:newItems,total,revisions:[]});}
+  else{sale.revisions=Array.isArray(sale.revisions)?sale.revisions:[];sale.revisions.push({revisedAt:now,previousTotal:sale.total,previousItems:JSON.parse(JSON.stringify(sale.items)),previousSaleType:oldType,previousSaleDate:sale.saleDate||sale.createdAt});sale.items=newItems;sale.total=total;sale.saleType=saleType;sale.stockDeducted=true;sale.saleDate=saleDate;sale.updatedAt=now;sale.customerName=cartName.trim()||sale.customerName||"";sale.paymentEntries=Array.isArray(sale.paymentEntries)?sale.paymentEntries:[{date:sale.saleDate||sale.createdAt,amount:oldSale?.paymentStatus==="paid"?Number(oldSale.total)||0:0}];sale.paymentStatus=salePaymentStatus(sale);}
   if(!saveBusinessData(next))return;
   const savedType=saleType;editingSaleId=null;cart=[];cartName="";cartMode=currentMode;$("cartName").value="";saleType="actual";$("saleDateInput").value=formatLocalDateTimeInput(new Date());saveCartToStorage();renderCart();renderInventory();renderSalesHistory();renderSalesOverview();
   setStatus(savedType==="actual"?"Actual Sale saved. Stock has been deducted.":"Record Sale saved. Stock has been deducted; Record-mode pricing was applied.");
