@@ -3128,7 +3128,7 @@ function validBusinessData(d){
   const vl=i=>i&&typeof i.key==="string"&&vp(i.product),vq=q=>Number.isFinite(Number(q))&&Number(q)>=0;
   if(!Object.values(d.inventory).every(i=>i&&vp(i.product)&&vq(i.quantity)))return false;
   if(!d.stockIns.every(r=>r&&typeof r.id==="string"&&Array.isArray(r.items)&&r.items.every(i=>vl(i)&&Number(i.quantity)>0)))return false;
-  return d.sales.every(r=>r&&typeof r.id==="string"&&typeof r.createdAt==="string"&&Number.isFinite(Number(r.total))&&Number(r.total)>=0&&Array.isArray(r.items)&&r.items.every(i=>vl(i)&&vq(i.quantity)&&vq(i.freeQuantity??0))&&(!r.saleType||["actual","record"].includes(r.saleType))&&(!r.saleDate||typeof r.saleDate==="string")&&(!r.paymentEntries||(Array.isArray(r.paymentEntries)&&r.paymentEntries.every(p=>p&&typeof p.date==="string"&&Number.isFinite(Number(p.amount))&&Number(p.amount)>=0))));
+  return d.sales.every(r=>r&&typeof r.id==="string"&&typeof r.createdAt==="string"&&Number.isFinite(Number(r.total))&&Number(r.total)>=0&&Array.isArray(r.items)&&r.items.every(i=>vl(i)&&vq(i.quantity)&&vq(i.freeQuantity??0))&&(!r.saleType||["actual","record"].includes(r.saleType))&&(!r.saleDate||typeof r.saleDate==="string")&&(!r.paymentEntries||(Array.isArray(r.paymentEntries)&&r.paymentEntries.every(p=>p&&typeof p.date==="string"&&Number.isFinite(Number(p.amount))&&Number(p.amount)>=0)&&r.paymentEntries.reduce((sum,p)=>sum+Number(p.amount),0)<=Number(r.total))));
 }
 function loadBusinessData(){
   try{const raw=localStorage.getItem(BUSINESS_STORAGE_KEY);if(!raw){businessData=emptyBusinessData();return;}
