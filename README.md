@@ -214,7 +214,9 @@ Stock-in History is in Stock mode; Sale History is in Selling mode. Both history
 | **History summary (＋ / −)** | Tap a stock-in or sale summary to expand its product details. Tap it again to collapse those details. Each record expands independently. |
 | **Share this Stock-in PDF / Share this Sale PDF** | Creates a PDF for that individual history record. Sale PDFs first require an explicit choice between ACTUAL MODE calculations (original catalogue DP) and RECORD MODE calculations (rounded Record DP, including the Assure Hair Shampoo 200ML ₹200 override); both product DP values and sale amount totals use the selected calculation. No calculation is preselected. Stock-in PDFs include the saved Stock Value Before and Stock Value After amounts. |
 | **Share Stock-In History / Share Sale History PDF** | Opens a date-range selector. For Sale History PDFs, you must also choose ACTUAL MODE or RECORD MODE calculations before creating the PDF; no calculation is preselected. |
-| **UNPAID SALES** | When unpaid records exist, the filter button can show only unpaid sales; tap it again to show all sales. |
+| **UNPAID SALES** | Opens outstanding sales in oldest-first order, with up to five rows visible at once. Select a sale to open its dated payment tracker. |
+| **Track Amount** | Opens Date, Amount given and Balance rows. The original checkout receipt is retained; later collections are recorded with their own dates. Saving rejects negative entries and totals above the current sale value. Returned sales with recorded payments above the revised value show ADJUSTMENT NEEDED until the amounts are corrected. |
+| **Monthly Sale summary** | Select a month with recorded sales to see sale value, money collected and outstanding balance. Sales remain assigned to their original sale month, regardless of later collection dates. |
 | **Edit / Return** | Available on eligible recent sale records (within seven days of their original creation). Loads the saved sale into the Sale Cart so it can be corrected and saved again. A product reduced to zero stays in the editing cart until checkout; its previously deducted quantity is then returned to stock. If every product is reduced to zero, the sale is deleted and its deducted stock is restored without a payment-status prompt. When at least one product remains, the normal payment-status choice is still required. |
 | **Delete** | Permanently deletes the selected sale record after an in-app confirmation. If the sale had deducted stock (including new Record Sales), its deducted quantities are returned to stock. Older Record Sale entries created before this update remain non-deducting when deleted. |
 
@@ -387,7 +389,7 @@ A duplicate click listener had been attached to the theme button. One click coul
 - A match score is a similarity measure, not a correctness guarantee.
 - Manual search stock labels reflect the currently loaded inventory for the active dealer account (or the local guest inventory).
 - Actual Sale and Record Sale have different inventory effects. Confirm the selected sale type before checkout.
-- **Payment-method logging (Cash / Online) is not exposed as a control in the current index.html workflow.** This README intentionally does not describe it as an available feature.
+- Checkout records the amount received when PAID is selected; a smaller amount is PARTIALLY PAID. UNPAID and NOT PROVIDED remain separate choices. Later collections are tracked as dated entries. Payment-method logging (Cash / Online) is not exposed as a control.
 - Guest-mode data is not synchronised. Registered dealer data synchronises through the authenticated Worker API and D1.
 
 ## Repository and deployment
