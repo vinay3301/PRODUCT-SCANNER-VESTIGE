@@ -177,7 +177,7 @@ Selling mode provides the customer sale workflow.
 | **Record Sale date and time** | Appears when Record is selected. Sets the date and time stored with that Record Sale. |
 | **Select product from available stock** | Dropdown containing products with a positive stock quantity. It is an alternative to scanning a product. |
 | **ADD** | Adds one unit of the selected dropdown product to the Sale Cart. The dropdown is cleared after adding. |
-| **CHECK OUT SALE** | Saves the sale record and deducts the paid and free quantities from inventory for both Actual and Record sales. Record mode retains its rounded DP pricing; Actual mode retains original DP pricing. The completed sale appears in Sale History and the cart is cleared. |
+| **CHECK OUT SALE** | Opens three payment-status buttons: **PAID**, **UNPAID**, and **NOT SPECIFIED**. Selecting UNPAID or NOT SPECIFIED saves without asking for an amount. Selecting PAID reveals a blank amount field and a confirmation button. After confirmation, the sale is saved and the paid and free quantities are deducted from inventory. Record mode retains rounded DP pricing; Actual mode retains original DP pricing. |
 | **CLEAR SALE CART** | After an in-app confirmation, clears the current sale cart and cancels an in-progress sale edit. It does not change stock or delete existing sale history. |
 | **SHOW SALE HISTORY / HIDE SALE HISTORY** | The button at the bottom of the Sale Cart opens or hides Sale History below the cart. The product search, scanner, and product details remain on the page; opening history does not replace or hide them. |
 
@@ -202,7 +202,7 @@ Example: if a customer receives 3 units and 1 is free, the cart quantity is 3, f
 | **＋ (increase cart quantity)** | Adds one unit to the selected cart line. In an Actual Sale, the available-stock limit is enforced. |
 | **− (decrease cart quantity)** | Removes one unit from the selected cart line. When the quantity reaches zero, the line is removed. |
 | **Free quantity** | In Selling mode, specifies how many units in that cart line are free. It must be a whole number from zero up to the total quantity. |
-| **Cart Summary** | Displays product types, total quantity, the mode-specific amount (Total DP for Stock-in or Sale amount for Selling), and total PV. |
+| **Cart Summary** | In Stock-in mode, displays total products, total quantity, Total DP and Total PV. In Selling mode, displays total products, total quantity, Total Cart Value (all units), Total Free Products Value as a negative amount, Total Sale Value after subtracting free-product value, and Total PV. |
 
 The cart is saved locally as it is edited. For registered dealers, the latest cart is also queued for D1 synchronisation; guest carts remain browser-local.
 
@@ -216,7 +216,7 @@ Stock-in History is in Stock mode; Sale History is in Selling mode. Both history
 | **Share this Stock-in PDF / Share this Sale PDF** | Creates a PDF for that individual history record. Sale PDFs first require an explicit choice between ACTUAL MODE calculations (original catalogue DP) and RECORD MODE calculations (rounded Record DP, including the Assure Hair Shampoo 200ML ₹200 override); both product DP values and sale amount totals use the selected calculation. No calculation is preselected. Stock-in PDFs include the saved Stock Value Before and Stock Value After amounts. |
 | **Share Stock-In History / Share Sale History PDF** | Opens a date-range selector. For Sale History PDFs, you must also choose ACTUAL MODE or RECORD MODE calculations before creating the PDF; no calculation is preselected. |
 | **UNPAID SALES** | Opens outstanding sales in oldest-first order, with up to five rows visible at once. Select a sale to open its dated payment tracker. |
-| **Track Amount** | Opens Date, Amount given and Balance rows. The original checkout receipt is retained; later collections are recorded with their own dates. Saving rejects negative entries and totals above the current sale value. Returned sales with recorded payments above the revised value show ADJUSTMENT NEEDED until the amounts are corrected. |
+| **Track Amount** | Opens an app-styled table with Date, Amount given and Balance columns. The original checkout receipt is retained; later collections are recorded with their own dates. Amount fields start blank for zero-value entries and accept whole numbers only. The redundant separate Outstanding Balance line is not shown; the Balance column provides the running balance. Saving rejects negative entries and totals above the current sale value. Returned sales with recorded payments above the revised value show ADJUSTMENT NEEDED until the amounts are corrected. |
 | **Monthly Sale summary** | Select a month with recorded sales to see sale value, money collected and outstanding balance. Sales remain assigned to their original sale month, regardless of later collection dates. |
 | **Edit / Return** | Available on eligible recent sale records (within seven days of their original creation). Loads the saved sale into the Sale Cart so it can be corrected and saved again. A product reduced to zero stays in the editing cart until checkout; its previously deducted quantity is then returned to stock. If every product is reduced to zero, the sale is deleted and its deducted stock is restored without a payment-status prompt. When at least one product remains, the normal payment-status choice is still required. |
 | **Delete** | Permanently deletes the selected sale record after an in-app confirmation. If the sale had deducted stock (including new Record Sales), its deducted quantities are returned to stock. Older Record Sale entries created before this update remain non-deducting when deleted. |
@@ -300,7 +300,7 @@ Warnings, notices, and confirmation prompts are displayed in the application's o
 
 All generated PDF reports use a descriptive **Vestige** filename that identifies the document type and reporting date. Individual Sale PDFs include the customer's name, and individual Stock-in PDFs include the stock-in reference text. Date-range history exports include both selected dates and include a customer/reference in the filename when all selected records share the same one; otherwise the filename indicates multiple customers/references.
 
-PDFs share a consistent, colourful, cart-inspired layout with a branded header, larger and more readable text, larger product-table rows and headings, alternating row backgrounds, highlighted totals, and page numbers. Current Stock, Stock-in History, and Sale History use layouts appropriate to their data. Sale reports also display payment status and sale type. PDF reports use a compact A5 portrait page size for mobile viewing and continue to use the device share sheet when supported, with a download fallback.
+PDFs share a consistent, colourful, cart-inspired layout with a branded header, larger and more readable text, larger product-table rows and headings, alternating row backgrounds, highlighted totals, and page numbers. Sale PDFs include the same Cart Summary fields as the live Sale Cart: Total Products, Total Quantity, Total Cart Value, negative Total Free Products Value, Total Sale Value, and Total PV. Current Stock, Stock-in History, and Sale History use layouts appropriate to their data. Sale reports also display payment status and sale type. PDF reports use a compact A5 portrait page size for mobile viewing and continue to use the device share sheet when supported, with a download fallback.
 
 Examples:
 - `Vestige_Current_Stock_YYYY-MM-DD.pdf`
@@ -390,7 +390,7 @@ A duplicate click listener had been attached to the theme button. One click coul
 - A match score is a similarity measure, not a correctness guarantee.
 - Manual search stock labels reflect the currently loaded inventory for the active dealer account (or the local guest inventory).
 - Actual Sale and Record Sale have different inventory effects. Confirm the selected sale type before checkout.
-- Checkout records the amount received when PAID is selected; a smaller amount is PARTIALLY PAID. UNPAID and NOT PROVIDED remain separate choices. Later collections are tracked as dated entries. Payment-method logging (Cash / Online) is not exposed as a control.
+- Checkout records the amount received when PAID is selected; a smaller amount is PARTIALLY PAID. UNPAID and NOT SPECIFIED remain separate choices. Later collections are tracked as dated entries. Payment-method logging (Cash / Online) is not exposed as a control.
 - Guest-mode data is not synchronised. Registered dealer data synchronises through the authenticated Worker API and D1.
 
 ## Repository and deployment
