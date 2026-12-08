@@ -181,6 +181,15 @@ PROTECTED ARCHITECTURE
   Stock-in History initially hidden in Stock mode and mutually exclusive.
 - Preserve compact summary lists, newest-first ordering, expandable details,
   alphabetical stock-in product order and scroll chaining.
+- Paid Sale History summaries show only customer/name, sale timestamp, sale type,
+  payment status and sale amount while collapsed. Keep product/payment details,
+  revisions and sale actions inside the expanded section. Other payment statuses
+  retain their existing collapsed summary. Payment-status borders use a thicker
+  visual stroke; this is presentation-only.
+- In the active Selling cart, mark rows with free quantity using a soft-orange
+  border. Show Total Free Products Value in red in the cart summary and shared
+  Sale PDF. The PDF product cards for free-quantity lines use the same soft-orange
+  distinction. Do not change free/paid quantity or sale-value calculations.
 - Preserve configured cart/history viewport limits and page scroll chaining.
   Do not reintroduce scroll trapping.
 - Use custom in-page confirmation dialogs, not native alert/confirm.
@@ -204,9 +213,9 @@ PROTECTED ARCHITECTURE
   before-after values for stock where recorded.
 - Actual/Record calculation selection must be explicit where required.
 - Sale PDF Cart Summary must match the live Sale Cart: Total Products, Total
-  Quantity, Total Cart Value, negative Total Free Products Value, Total Sale
-  Value and Total PV. Keep sale/free calculations read-only and consistent with
-  the selected Actual/Record calculation mode.
+  Quantity, Total Cart Value, negative Total Free Products Value (red), Total
+  Sale Value and Total PV. Keep sale/free calculations read-only and consistent
+  with the selected Actual/Record calculation mode.
 - Cards must not split across pages. Use actual captured card boundaries and
   paginate complete cards. Current layout: maximum seven cards/page, equal
   10pt margins and top alignment.
@@ -559,3 +568,21 @@ remaining listed PRs show merged_at metadata. Current README, Worker,
 service worker, both Wrangler configs, D1 migration, account API documentation
 and CI workflow were inspected. A CI dry-run does not prove production deploy
 or live D1 state; verify those independently.
+
+
+## Latest approved UI refinement — paid history and free-product emphasis
+
+- Paid Sale History entries now keep the collapsed row to customer/name, sale
+  timestamp, sale type, payment status and sale amount. Their existing product
+  details, amount-given/balance information, revisions and actions remain
+  available after expansion. Unpaid, partial, adjustment and unspecified entries
+  retain their previous collapsed presentation.
+- Sale-history payment-status borders are thicker for clearer visual status.
+- Cart rows containing free quantity have a soft-orange border. The free-value
+  line is red in the live cart summary and shared Sale PDF; free-product PDF cards
+  also use a soft-orange border.
+- These are frontend presentation changes only. They do not alter sale totals,
+  free/paid quantity calculations, inventory deduction, payment entries, storage,
+  cloud sync, Worker/API code or D1 schema.
+- Regression coverage checks compact paid summaries, expanded details/actions,
+  unchanged non-paid summaries, border styling and PDF free-value styling.
