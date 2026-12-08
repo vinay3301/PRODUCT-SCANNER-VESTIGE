@@ -79,9 +79,9 @@ function createHarness() {
   vm.runInNewContext(cartQuantitySource, context, { filename: "index.html#cart-quantity" });
   const originalShowSalePaymentDialog = context.showSalePaymentDialog;
   context.paymentDialogRequested = false;
-  context.showSalePaymentDialog = callback => {
+  context.showSalePaymentDialog = (callback, total) => {
     context.paymentDialogRequested = true;
-    originalShowSalePaymentDialog(callback);
+    originalShowSalePaymentDialog(callback, total);
   };
   const originalPostSale = context.postSale;
   context.postSale = () => {
@@ -1063,7 +1063,7 @@ test("Manual product search matches word prefixes only, prioritizes exact names,
   assert.doesNotMatch(html, /manualProductSelectBtn|confirmManualProductSelection/);
   assert.match(html, /limitListTo\(results, 5, "auto"\)/);
   assert.match(html, /overscroll-behavior:auto/);
-  assert.doesNotMatch(html, /overscroll-behavior:contain/);
+  assert.match(html, /\.outstanding-sales-rows\{[^}]*overscroll-behavior:contain/);
   assert.match(html, /let currentMode = "selling"/);
   assert.match(html, /setBusinessMode\(cart.length \? cartMode : "selling"\)/);
   assert.match(html, /id="sellingModeBtn" class="active"/);
@@ -1111,7 +1111,7 @@ test("Sale History viewport is sized to exactly the first three visible cards", 
   assert.match(html, /el\.style\.height=viewportHeight\+"px"/);
   assert.match(html, /el\.style\.gridAutoRows="max-content"/);
   assert.match(html, /limitListToThreeHistoryCards\(el\)/);
-  assert.match(html, /limitListToThreeHistoryCards\(el\);};/);
+  assert.match(html, /if\(showHistory\)\{[\\s\\S]*?limitListToThreeHistoryCards\(\$\("salesHistoryList"\)\)/);
 });
 
 test("Sale History is placed below the cart and its controls bind after insertion", () => {
