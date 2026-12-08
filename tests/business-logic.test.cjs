@@ -10,13 +10,6 @@ const start = html.indexOf("function emptyBusinessData()");
 const end = html.indexOf("// PRODUCT MATCHING", start);
 assert.ok(start >= 0 && end > start, "Could not locate business-logic section in index.html");
 let businessSource = html.slice(start, end);
-// Stub only the interactive payment prompt; keep the real checkout and stock logic under test.
-const paymentPromptStart = businessSource.indexOf("function showSalePaymentDialog(");
-const paymentPromptEnd = businessSource.indexOf("function salePaymentEntries", paymentPromptStart);
-assert.ok(paymentPromptStart >= 0 && paymentPromptEnd > paymentPromptStart, "Could not locate payment prompt for test stub");
-businessSource = businessSource.slice(0, paymentPromptStart) +
-  'function showSalePaymentDialog(onChoice,total){ const choice = typeof testPaymentChoice === "string" ? testPaymentChoice : "paid"; const amount = choice === "paid" ? (testPaymentAmount === undefined ? total : Number(testPaymentAmount)) : 0; onChoice({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount }); }' +
-  businessSource.slice(paymentPromptEnd);
 const totalsStart = html.indexOf("function calculateCartTotals(items)");
 const totalsEnd = html.indexOf("\n// RENDER SAVED CARTS", totalsStart);
 assert.ok(totalsStart >= 0 && totalsEnd > totalsStart, "Could not locate cart totals function");
@@ -79,6 +72,13 @@ function createHarness() {
     showAppConfirm: () => Promise.resolve(true), console
   };
   vm.runInNewContext(businessSource, context, { filename: "index.html#dealer-business-logic" });
+  // The UI prompt is outside the extracted business-logic source block.
+  // Stub it via the VM global context while retaining real checkout logic.
+  context.showSalePaymentDialog = (callback, total) => {
+    const choice = context.testPaymentChoice || "paid";
+    const amount = choice === "paid" ? (context.testPaymentAmount === undefined ? total : Number(context.testPaymentAmount)) : 0;
+    callback({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount });
+  };
   // Replace the interactive modal UI with deterministic test responses after script evaluation.
   context.showAppAlert = message => { alerts.push(String(message)); return Promise.resolve(true); };
   context.showAppConfirm = () => Promise.resolve(true);
