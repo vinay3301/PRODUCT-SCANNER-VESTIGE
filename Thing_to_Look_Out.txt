@@ -157,8 +157,13 @@ PROTECTED ARCHITECTURE
 - During edit, zero-quantity rows remain visible until checkout. If every item
   is reduced to zero, checkout removes the sale and restores prior deductions.
 - Preserve PAID, UNPAID, NOT SPECIFIED payment status choices where present.
-  The user explicitly approved a dated paymentEntries ledger for checkout
-  receipts and later collections, including partial payments and outstanding
+  At checkout, show these as buttons. Ask for a paid amount only after PAID is
+  selected; keep the input blank until entered. UNPAID and NOT SPECIFIED must
+  not request an amount. Track Amount remains a table with Date, Amount given
+  and Balance columns; amount inputs are blank for zero-value entries and
+  accept whole numbers only. Do not add a redundant separate Outstanding
+  Balance line. The user explicitly approved a dated paymentEntries ledger for
+  checkout receipts and later collections, including partial payments and outstanding
   balances. Keep this feature scoped to the approved Track Amount workflow;
   do not add payment methods, refunds, or a separate obsolete refund ledger.
   Legacy PAID sales migrate to one full-payment entry on the original sale date;
@@ -198,6 +203,10 @@ PROTECTED ARCHITECTURE
   availability, customer/payment details for sales and stock reference/date/
   before-after values for stock where recorded.
 - Actual/Record calculation selection must be explicit where required.
+- Sale PDF Cart Summary must match the live Sale Cart: Total Products, Total
+  Quantity, Total Cart Value, negative Total Free Products Value, Total Sale
+  Value and Total PV. Keep sale/free calculations read-only and consistent with
+  the selected Actual/Record calculation mode.
 - Cards must not split across pages. Use actual captured card boundaries and
   paginate complete cards. Current layout: maximum seven cards/page, equal
   10pt margins and top alignment.

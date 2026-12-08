@@ -872,7 +872,7 @@ test("Sale UI uses product-style available-stock rows and an unpaid-sales counte
   assert.match(html, /isn't available to add/);
   assert.match(html, /data-payment-choice="paid">PAID/);
   assert.match(html, /data-payment-choice="unpaid">UNPAID/);
-  assert.match(html, /data-payment-choice="unknown">NOT PROVIDED/);
+  assert.match(html, /data-payment-choice="unknown">NOT SPECIFIED/);
   assert.doesNotMatch(html, /data-payment-choice="cancel"|sale-payment-cancel/);
   assert.match(html, /sale-payment-panel/);
   assert.doesNotMatch(html, /confirm\("Has this sale been paid/);

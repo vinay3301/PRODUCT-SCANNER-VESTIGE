@@ -1160,8 +1160,18 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
         <strong id="totalQuantity">0</strong>
       </div>
 
+      <div class="summary-row sale-summary-only hidden">
+        <span>Total Cart Value</span>
+        <strong id="totalCartValue">₹0.00</strong>
+      </div>
+
+      <div class="summary-row sale-summary-only hidden">
+        <span>Total Free Products Value</span>
+        <strong id="totalFreeProductsValue">−₹0.00</strong>
+      </div>
+
       <div class="summary-row total">
-        <span>Total DP</span>
+        <span id="totalDPLabel">Total DP</span>
         <strong id="totalDP">₹0</strong>
       </div>
 
@@ -2367,16 +2377,13 @@ async function deleteSavedCart(id) {
 function calculateCartTotals(items) {
   const activeItems=items.filter(item=>Number(item.quantity)>0);
   const totalQuantity=activeItems.reduce((sum,item)=>sum+Number(item.quantity),0);
-  const paidQuantity=item=>Math.max(0,Number(item.quantity)-(cartMode==="selling"?Math.max(0,Number(item.freeQuantity)||0):0));
+  const freeQuantity=item=>cartMode==="selling"?Math.min(Number(item.quantity),Math.max(0,Number(item.freeQuantity)||0)):0;
+  const paidQuantity=item=>Math.max(0,Number(item.quantity)-freeQuantity(item));
+  const totalCartValue=activeItems.reduce((sum,item)=>sum+getCartDP(item)*Number(item.quantity),0);
+  const totalFreeProductsValue=activeItems.reduce((sum,item)=>sum+getCartDP(item)*freeQuantity(item),0);
   const totalDP=activeItems.reduce((sum,item)=>sum+getCartDP(item)*paidQuantity(item),0);
   const totalPV=activeItems.reduce((sum,item)=>sum+numericValue(item.product.pv)*paidQuantity(item),0);
-
-  return {
-    activeItems,
-    totalQuantity,
-    totalDP,
-    totalPV
-  };
+  return {activeItems,totalQuantity,totalCartValue,totalFreeProductsValue,totalDP,totalPV};
 }
 
 // ==========================================
@@ -2542,8 +2549,9 @@ function legacyRenderCart() {
   $("totalQuantity").textContent =
     totals.totalQuantity;
 
-  $("totalDP").textContent =
-    formatCartMoney(totals.totalDP);
+  $("totalCartValue").textContent = formatCartMoney(totals.totalCartValue);
+  $("totalFreeProductsValue").textContent = "−" + formatCartMoney(totals.totalFreeProductsValue);
+  $("totalDP").textContent = formatCartMoney(totals.totalDP);
 
   $("totalPV").textContent =
     totals.totalPV.toLocaleString("en-IN", {
@@ -2614,6 +2622,8 @@ function createCartImage(cartData, includeLayout = false) {
       const paid=item=>Math.max(0,Number(item.quantity||0)-(isSale?Number(item.freeQuantity||0):0));
       const active=items.filter(item=>Number(item.quantity)>0);
       const qty=active.reduce((sum,item)=>sum+Number(item.quantity||0),0);
+      const cartValue=active.reduce((sum,item)=>sum+dp(item)*Number(item.quantity||0),0);
+      const freeValue=active.reduce((sum,item)=>sum+dp(item)*Math.min(Number(item.quantity||0),Math.max(0,Number(item.freeQuantity||0))),0);
       const amount=active.reduce((sum,item)=>sum+dp(item)*paid(item),0);
       const pv=active.reduce((sum,item)=>sum+Number(item.product?.pv||0)*paid(item),0);
       const measure=document.createElement("canvas").getContext("2d");
@@ -2635,7 +2645,7 @@ function createCartImage(cartData, includeLayout = false) {
       const stockRef=metaValue("STOCK REFERENCE:");
       const stockDate=metaValue("STOCK-IN DATE:");
       const extraMeta=meta.filter(line=>/^(SALE TYPE:|CALCULATION:|STOCK VALUE BEFORE:|STOCK VALUE AFTER:)/i.test(String(line)));
-      const topH=isSale?104:140,summaryH=375,gap=12,summaryGap=28;
+      const topH=isSale?104:140,summaryH=isSale?450:375,gap=12,summaryGap=28;
       const rowsHeight=rows.reduce((sum,row)=>sum+row.h,0)+Math.max(0,rows.length-1)*gap;
       const height=padding+topH+rowsHeight+summaryGap+summaryH+70;
       const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
@@ -2700,9 +2710,17 @@ function createCartImage(cartData, includeLayout = false) {
       };
       summary("Total products",active.length,y+132,false);
       summary("Total quantity",qty,y+188,false);
-      c.beginPath();c.moveTo(padding+34,y+218);c.lineTo(width-padding-34,y+218);c.strokeStyle=divider;c.lineWidth=2;c.stroke();
-      summary(isSale?"Sale amount":"Total DP",formatCartMoney(amount),y+286,true);
-      summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+344,false);
+      if(isSale){
+        summary("Total Cart Value",formatCartMoney(cartValue),y+238,false);
+        summary("Total Free Products Value","−"+formatCartMoney(freeValue),y+288,false);
+        c.beginPath();c.moveTo(padding+34,y+312);c.lineTo(width-padding-34,y+312);c.strokeStyle=divider;c.lineWidth=2;c.stroke();
+        summary("Total Sale Value",formatCartMoney(amount),y+370,true);
+        summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+424,false);
+      }else{
+        c.beginPath();c.moveTo(padding+34,y+218);c.lineTo(width-padding-34,y+218);c.strokeStyle=divider;c.lineWidth=2;c.stroke();
+        summary("Total DP",formatCartMoney(amount),y+286,true);
+        summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+344,false);
+      }
       c.fillStyle="#839087";c.font="17px Arial";c.textAlign="center";c.fillText("Product Scanner",width/2,height-24);c.textAlign="left";
       canvas.toBlob(blob=>blob?resolve(includeLayout?{blob,cardBounds,summaryTop,height}:blob):reject(new Error("Could not generate cart image.")),"image/png");
     }catch(error){reject(error);}
@@ -3058,6 +3076,27 @@ function setupSalesUI(){
 .sale-payment-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .sale-payment-options button{min-height:39px;padding:8px 6px;font-size:12px}
 .sale-payment-options button:last-child{grid-column:1/-1}.sale-payment-panel{width:min(100%,440px);max-height:90svh;overflow:auto;padding:18px}.payment-table-wrap{max-height:48svh;overflow:auto;overscroll-behavior:contain}.payment-table{width:100%;border-collapse:collapse;font-size:12px}.payment-table th,.payment-table td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.payment-table th{position:sticky;top:0;background:var(--raised);z-index:1}.payment-table input{width:100%;min-width:0;padding:7px 4px;font-size:12px}.payment-table td:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}.payment-tracker-panel .sale-payment-options{margin-top:12px}.payment-tracker-panel .sale-payment-options button{grid-column:auto}.outstanding-sales-rows{display:grid;gap:7px;max-height:min(318px,55svh);overflow:auto;overscroll-behavior:contain}.outstanding-sales-row{display:block;width:100%;padding:10px;text-align:left;border:1px solid var(--line);border-radius:9px;background:var(--raised);color:var(--text)}.outstanding-sales-row small{display:block;margin-top:4px;color:var(--muted)}.monthly-sales-stat{display:grid;gap:3px}.monthly-sales-stat small{font-size:11px;color:var(--muted);font-weight:650}.monthly-sales-stat strong{font-size:16px!important}
+.payment-tracker-panel{width:min(100%,460px)}
+.payment-tracker-meta{margin:10px 0 14px!important;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--secondary-bg);color:var(--text)!important}
+.payment-tracker-sale-name{margin-bottom:6px;font-size:14px;font-weight:750}
+.payment-tracker-sale-details{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:var(--muted)}
+.payment-tracker-panel .payment-table-wrap{max-height:48svh;overflow:auto;border:1px solid var(--line);border-radius:11px;background:var(--raised)}
+.payment-tracker-panel .payment-table{width:100%;table-layout:fixed;font-size:12px}
+.payment-tracker-panel .payment-table th{padding:10px 7px;background:var(--secondary-bg);color:var(--text);font-size:11px;font-weight:700}
+.payment-tracker-panel .payment-table td{padding:8px 5px;vertical-align:middle}
+.payment-tracker-panel .payment-table th:nth-child(1){width:31%}
+.payment-tracker-panel .payment-table th:nth-child(2){width:36%}
+.payment-tracker-panel .payment-table th:nth-child(3){width:33%}
+.payment-tracker-panel .payment-table input{min-height:36px;padding:6px 5px;border:1px solid var(--line);border-radius:7px;background:var(--input-bg);color:var(--text);font-size:12px}
+.payment-tracker-panel .payment-table input[type=date]{font-size:10px}
+.payment-tracker-panel .payment-table td:last-child{font-size:12px;font-weight:650}
+.payment-tracker-panel .sale-payment-options{grid-template-columns:1fr 1fr}
+.sale-payment-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sale-payment-options button:last-child{grid-column:auto}
+.sale-payment-amount{margin-top:12px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--secondary-bg)}
+.sale-payment-amount label{display:block;margin-bottom:6px;font-size:12px;font-weight:650;color:var(--muted)}
+.sale-payment-amount input{width:100%;min-height:42px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);color:var(--text);font-size:16px}
+#confirmSalePaymentBtn{width:100%;margin-top:10px;min-height:42px}
 
 .stock-action-row{display:grid;grid-template-columns:2fr 2fr 1fr;gap:8px;margin-top:9px;align-items:stretch}
 .stock-action-row button{width:100%;min-width:0;min-height:42px;padding:8px 5px;font-size:12px;line-height:1.2}
@@ -3427,7 +3466,8 @@ function renderCart(){
   $("cartSection").querySelector("h2").textContent=isSaleCart?"SALE CART":"STOCK-IN CART";
   $("saleTypeToggle").classList.toggle("hidden",!isSaleCart);
   $("postTransactionBtn").textContent=!isSaleCart?(editingStockInId?"UPDATE STOCK-IN":"ADD STOCK-IN"):"CHECK OUT SALE";
-  const label=$("totalDP").previousElementSibling;if(label)label.textContent=isSaleCart?"Sale amount":"Total DP";
+  const label=$("totalDPLabel");if(label)label.textContent=isSaleCart?"Total Sale Value":"Total DP";
+  document.querySelectorAll(".sale-summary-only").forEach(row=>row.classList.toggle("hidden",!isSaleCart));
   $("actualSaleBtn").classList.toggle("active",saleType==="actual");$("recordSaleBtn").classList.toggle("active",saleType==="record");
   $("actualSaleBtn").setAttribute("aria-checked",String(saleType==="actual"));$("recordSaleBtn").setAttribute("aria-checked",String(saleType==="record"));
   $("saleDateField").classList.toggle("hidden",saleType!=="record");
@@ -3454,8 +3494,35 @@ function postSale(){
   showSalePaymentDialog(choice=>completeSaleCheckout(choice.status,choice.amount,items,saleDate,oldSale),paymentTotal);
 }
 function showSalePaymentDialog(onChoice,total){
-  let dialog=$("salePaymentDialog");if(!dialog){dialog=document.createElement("div");dialog.id="salePaymentDialog";dialog.className="sale-payment-dialog";dialog.innerHTML='<div class="sale-payment-panel" role="dialog" aria-modal="true"><h3>Payment received</h3><p>Enter the amount received at checkout.</p><label for="saleCheckoutAmount">Amount received</label><input id="saleCheckoutAmount" type="number" min="0" step="0.01" inputmode="decimal"><div class="sale-payment-options"><button type="button" class="primary" data-payment-choice="paid">PAID</button><button type="button" class="secondary" data-payment-choice="unpaid">UNPAID</button><button type="button" class="secondary" data-payment-choice="unknown">NOT PROVIDED</button></div></div>';document.body.appendChild(dialog);dialog.addEventListener("click",event=>{if(event.target===dialog){dialog.hidden=true;return;}const button=event.target.closest("[data-payment-choice]");if(!button)return;const choice=button.dataset.paymentChoice;if(choice==="cancel"){dialog.hidden=true;return;}if(choice==="paid"){const amount=Number(dialog.querySelector("#saleCheckoutAmount")?.value);if(!Number.isFinite(amount)||amount<0){showAppAlert("Enter a valid amount received.");return;}if(amount>Number(dialog.dataset.saleTotal||0)){showAppAlert("Amount received cannot exceed the sale value. Enter the correct amount.");return;}dialog.hidden=true;if(dialog._onChoice)dialog._onChoice({status:amount>=Number(dialog.dataset.saleTotal||0)?"paid":amount>0?"partial":"unpaid",amount});return;}dialog.hidden=true;if(dialog._onChoice)dialog._onChoice({status:choice,amount:0});});}
-  dialog._onChoice=onChoice;dialog.dataset.saleTotal=String(total);const input=dialog.querySelector("#saleCheckoutAmount");if(input)input.value=Number(total||0).toFixed(2);dialog.hidden=false;
+  let dialog=$("salePaymentDialog");
+  if(!dialog){
+    dialog=document.createElement("div");dialog.id="salePaymentDialog";dialog.className="sale-payment-dialog";
+    dialog.innerHTML='<div class="sale-payment-panel" role="dialog" aria-modal="true"><h3>Payment Status</h3><p>Select a status. Only PAID asks for the amount received.</p><div class="sale-payment-options"><button type="button" class="primary" data-payment-choice="paid">PAID</button><button type="button" class="secondary" data-payment-choice="unpaid">UNPAID</button><button type="button" class="secondary" data-payment-choice="unknown">NOT SPECIFIED</button></div><div id="salePaymentAmountField" class="sale-payment-amount hidden"><label for="saleCheckoutAmount">Amount received</label><input id="saleCheckoutAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Enter amount"></div><button type="button" class="primary hidden" id="confirmSalePaymentBtn">CONFIRM PAID</button></div>';
+    document.body.appendChild(dialog);
+    dialog.addEventListener("click",event=>{
+      if(event.target===dialog){dialog.hidden=true;return;}
+      const confirm=event.target.closest("#confirmSalePaymentBtn");
+      if(confirm){
+        const input=dialog.querySelector("#saleCheckoutAmount"),raw=String(input?.value??"").trim(),amount=Number(raw),saleTotal=Number(dialog.dataset.saleTotal||0);
+        if(!raw||!Number.isFinite(amount)||amount<0){showAppAlert("Enter a valid amount received.");return;}
+        if(amount>saleTotal){showAppAlert("Amount received cannot exceed the sale value. Enter the correct amount.");return;}
+        dialog.hidden=true;if(dialog._onChoice)dialog._onChoice({status:amount>=saleTotal?"paid":amount>0?"partial":"unpaid",amount});return;
+      }
+      const button=event.target.closest("[data-payment-choice]");if(!button)return;
+      const choice=button.dataset.paymentChoice;
+      if(choice==="paid"){
+        dialog.querySelector("#salePaymentAmountField")?.classList.remove("hidden");
+        const confirmButton=dialog.querySelector("#confirmSalePaymentBtn");if(confirmButton)confirmButton.classList.remove("hidden");
+        dialog.querySelector("#saleCheckoutAmount")?.focus();return;
+      }
+      dialog.hidden=true;if(dialog._onChoice)dialog._onChoice({status:choice,amount:0});
+    });
+  }
+  dialog._onChoice=onChoice;dialog.dataset.saleTotal=String(total);
+  const input=dialog.querySelector("#saleCheckoutAmount");if(input)input.value="";
+  dialog.querySelector("#salePaymentAmountField")?.classList.add("hidden");
+  const confirmButton=dialog.querySelector("#confirmSalePaymentBtn");if(confirmButton)confirmButton.classList.add("hidden");
+  dialog.hidden=false;
 }
 function salePaymentEntries(sale){return Array.isArray(sale?.paymentEntries)?sale.paymentEntries:[];}
 function salePaidAmount(sale){return salePaymentEntries(sale).reduce((sum,p)=>sum+Math.max(0,Number(p.amount)||0),0);}
@@ -3506,9 +3573,19 @@ function renderSalesHistory(){
 }
 function renderSelectedMonthlySales(){const month=$("salesMonthSelect")?.value||"",sales=(businessData.sales||[]).filter(s=>{const d=new Date(s.saleDate||s.createdAt);return !Number.isNaN(d.getTime())&&d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")===month;}),sold=sales.reduce((a,s)=>a+(Number(s.total)||0),0),collected=sales.reduce((a,s)=>a+salePaidAmount(s),0),outstanding=sales.reduce((a,s)=>a+saleBalance(s),0);$("salesMonthValue").textContent=formatCartMoney(sold);$("salesCollectedValue").textContent=formatCartMoney(collected);$("salesOutstandingValue").textContent=formatCartMoney(outstanding);}
 function openOutstandingSalesDialog(){let dialog=$("outstandingSalesDialog");if(!dialog){dialog=document.createElement("div");dialog.id="outstandingSalesDialog";dialog.className="sale-payment-dialog";dialog.innerHTML='<div class="sale-payment-panel outstanding-sales-panel" role="dialog" aria-modal="true"><h3>Outstanding Sales</h3><p>Oldest outstanding sales first. Select a sale to track its payments.</p><div id="outstandingSalesRows" class="outstanding-sales-rows"></div><button type="button" class="secondary" data-outstanding-close>CLOSE</button></div>';document.body.appendChild(dialog);dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.closest("[data-outstanding-close]")){dialog.hidden=true;return;}const button=event.target.closest("[data-outstanding-sale]");if(button){dialog.hidden=true;openSalePaymentTracker(button.dataset.outstandingSale);}});}const rows=(businessData.sales||[]).filter(s=>saleBalance(s)>0).sort((a,b)=>new Date(a.saleDate||a.createdAt)-new Date(b.saleDate||b.createdAt));dialog.querySelector("#outstandingSalesRows").innerHTML=rows.length?rows.map(s=>'<button type="button" class="outstanding-sales-row" data-outstanding-sale="'+escapeHtml(s.id)+'"><strong>'+escapeHtml(s.customerName||"Sale")+'</strong><small>'+escapeHtml(new Date(s.saleDate||s.createdAt).toLocaleDateString("en-IN"))+' · '+formatCartMoney(saleBalance(s))+' outstanding</small></button>').join(""):'<p class="business-muted">No outstanding sales.</p>';dialog.hidden=false;}
-function openSalePaymentTracker(id){const sale=businessData.sales.find(s=>s.id===id);if(!sale)return;let dialog=$("salePaymentTrackerDialog");if(!dialog){dialog=document.createElement("div");dialog.id="salePaymentTrackerDialog";dialog.className="sale-payment-dialog";dialog.innerHTML='<div class="sale-payment-panel payment-tracker-panel" role="dialog" aria-modal="true"><h3>Track Amount</h3><p id="paymentTrackerMeta"></p><div class="payment-table-wrap"><table class="payment-table"><thead><tr><th>Date</th><th>Amount given</th><th>Balance</th></tr></thead><tbody id="paymentTrackerRows"></tbody></table></div><p id="paymentTrackerBalance"></p><div class="sale-payment-options"><button type="button" class="primary" id="savePaymentTrackerBtn">SAVE CHANGES</button><button type="button" class="secondary" data-payment-tracker-close>CLOSE</button></div></div>';document.body.appendChild(dialog);dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.closest("[data-payment-tracker-close]"))dialog.hidden=true;});dialog.querySelector("#savePaymentTrackerBtn").addEventListener("click",()=>savePaymentTracker(dialog));}dialog.dataset.saleId=id;renderPaymentTrackerRows(dialog,sale);dialog.hidden=false;}
-function renderPaymentTrackerRows(dialog,sale){const entries=salePaymentEntries(sale),balance=saleBalance(sale),total=Number(sale.total)||0;const rows=entries.map((p,i)=>{const cumulative=entries.slice(0,i+1).reduce((a,x)=>a+(Number(x.amount)||0),0),date=historyLocalDate(new Date(p.date||sale.saleDate||sale.createdAt));return '<tr><td><input type="date" data-payment-date="'+i+'" value="'+escapeHtml(date)+'"></td><td><input type="number" min="0" step="0.01" inputmode="decimal" data-payment-amount="'+i+'" value="'+Number(p.amount||0).toFixed(2)+'"></td><td>'+formatCartMoney(total-cumulative)+'</td></tr>';}).join(""),empty=balance>0?'<tr class="payment-entry-new"><td><input type="date" data-payment-date="new" value="'+historyLocalDate(new Date())+'"></td><td><input type="number" min="0" step="0.01" inputmode="decimal" data-payment-amount="new" placeholder="0.00"></td><td>'+formatCartMoney(balance)+'</td></tr>':"";dialog.querySelector("#paymentTrackerRows").innerHTML=rows+empty;dialog.querySelector("#paymentTrackerMeta").textContent=(sale.customerName||"Sale")+" · Sale date: "+new Date(sale.saleDate||sale.createdAt).toLocaleDateString("en-IN")+" · Sale value: "+formatCartMoney(total);dialog.querySelector("#paymentTrackerBalance").textContent="Outstanding balance: "+formatCartMoney(balance);}
-function savePaymentTracker(dialog){const id=dialog.dataset.saleId,next=JSON.parse(JSON.stringify(businessData)),sale=next.sales.find(s=>s.id===id);if(!sale)return;const dates=[...dialog.querySelectorAll("[data-payment-date]")],inputs=[...dialog.querySelectorAll("[data-payment-amount]")],entries=[];for(const input of inputs){const key=input.dataset.paymentAmount,amount=Number(input.value||0),date=dates.find(d=>d.dataset.paymentDate===key)?.value;if(!Number.isFinite(amount)||amount<0){showAppAlert("Enter valid non-negative payment amounts.");return;}if(key==="new"&&amount===0)continue;if(!date){showAppAlert("Choose a date for each payment.");return;}entries.push({date:new Date(date+"T12:00:00").toISOString(),amount});}if(!entries.length){showAppAlert("Keep at least the original checkout payment row.");return;}const paid=entries.reduce((a,p)=>a+p.amount,0);if(paid>Number(sale.total||0)){showAppAlert("The total amount given exceeds the revised sale value. Adjust the entered amount; no changes were saved.");return;}sale.paymentEntries=entries;sale.paymentStatus=paid>=Number(sale.total||0)?"paid":paid>0?"partial":sale.paymentStatus==="unknown"?"unknown":"unpaid";sale.updatedAt=new Date().toISOString();if(saveBusinessData(next)){renderSalesHistory();renderSalesOverview();renderPaymentTrackerRows(dialog,businessData.sales.find(s=>s.id===id));setStatus("Payment history updated.");}}
+function openSalePaymentTracker(id){const sale=businessData.sales.find(s=>s.id===id);if(!sale)return;let dialog=$("salePaymentTrackerDialog");if(!dialog){dialog=document.createElement("div");dialog.id="salePaymentTrackerDialog";dialog.className="sale-payment-dialog";dialog.innerHTML='<div class="sale-payment-panel payment-tracker-panel" role="dialog" aria-modal="true"><h3>Track Amount</h3><div id="paymentTrackerMeta" class="payment-tracker-meta"></div><div class="payment-table-wrap"><table class="payment-table"><thead><tr><th>Date</th><th>Amount given</th><th>Balance</th></tr></thead><tbody id="paymentTrackerRows"></tbody></table></div><div class="sale-payment-options"><button type="button" class="primary" id="savePaymentTrackerBtn">SAVE CHANGES</button><button type="button" class="secondary" data-payment-tracker-close>CLOSE</button></div></div>';document.body.appendChild(dialog);dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.closest("[data-payment-tracker-close]"))dialog.hidden=true;});dialog.querySelector("#savePaymentTrackerBtn").addEventListener("click",()=>savePaymentTracker(dialog));}dialog.dataset.saleId=id;renderPaymentTrackerRows(dialog,sale);dialog.hidden=false;}
+function renderPaymentTrackerRows(dialog,sale){
+  const entries=salePaymentEntries(sale),balance=saleBalance(sale),total=Number(sale.total)||0;
+  const rows=entries.map((p,i)=>{
+    const cumulative=entries.slice(0,i+1).reduce((a,x)=>a+(Number(x.amount)||0),0),date=historyLocalDate(new Date(p.date||sale.saleDate||sale.createdAt)),amount=Number(p.amount)||0;
+    return '<tr><td><input type="date" data-payment-date="'+i+'" value="'+escapeHtml(date)+'"></td><td><input type="number" min="0" step="1" inputmode="numeric" data-payment-amount="'+i+'" value="'+(amount===0?"":String(amount))+'" placeholder="Amount"></td><td>'+formatCartMoney(total-cumulative)+'</td></tr>';
+  }).join("");
+  const empty=balance>0?'<tr class="payment-entry-new"><td><input type="date" data-payment-date="new" value="'+historyLocalDate(new Date())+'"></td><td><input type="number" min="0" step="1" inputmode="numeric" data-payment-amount="new" placeholder="Amount"></td><td>'+formatCartMoney(balance)+'</td></tr>':"";
+  dialog.querySelector("#paymentTrackerRows").innerHTML=rows+empty;
+  const saleDate=new Date(sale.saleDate||sale.createdAt).toLocaleDateString("en-IN");
+  dialog.querySelector("#paymentTrackerMeta").innerHTML='<div class="payment-tracker-sale-name">'+escapeHtml(sale.customerName||"Sale")+'</div><div class="payment-tracker-sale-details"><span>Sale date: '+escapeHtml(saleDate)+'</span><span>Sale value: '+formatCartMoney(total)+'</span></div>';
+}
+function savePaymentTracker(dialog){const id=dialog.dataset.saleId,next=JSON.parse(JSON.stringify(businessData)),sale=next.sales.find(s=>s.id===id);if(!sale)return;const dates=[...dialog.querySelectorAll("[data-payment-date]")],inputs=[...dialog.querySelectorAll("[data-payment-amount]")],entries=[];for(const input of inputs){const key=input.dataset.paymentAmount,amount=Number(input.value||0),date=dates.find(d=>d.dataset.paymentDate===key)?.value;if(!Number.isFinite(amount)||amount<0||!Number.isInteger(amount)){showAppAlert("Enter whole-number payment amounts only.");return;}if(key==="new"&&amount===0)continue;if(!date){showAppAlert("Choose a date for each payment.");return;}entries.push({date:new Date(date+"T12:00:00").toISOString(),amount});}if(!entries.length){showAppAlert("Keep at least the original checkout payment row.");return;}const paid=entries.reduce((a,p)=>a+p.amount,0);if(paid>Number(sale.total||0)){showAppAlert("The total amount given exceeds the revised sale value. Adjust the entered amount; no changes were saved.");return;}sale.paymentEntries=entries;sale.paymentStatus=paid>=Number(sale.total||0)?"paid":paid>0?"partial":sale.paymentStatus==="unknown"?"unknown":"unpaid";sale.updatedAt=new Date().toISOString();if(saveBusinessData(next)){renderSalesHistory();renderSalesOverview();renderPaymentTrackerRows(dialog,businessData.sales.find(s=>s.id===id));setStatus("Payment history updated.");}}
 async function beginSaleEdit(id){
   const sale=businessData.sales.find(s=>s.id===id);if(!sale)return;
   if(Date.now()-new Date(sale.createdAt).getTime()>7*86400000)return showAppAlert("This sale is older than 7 days and cannot be edited.");
