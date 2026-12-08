@@ -596,16 +596,37 @@ test("Daily and monthly totals include both sale types and use recorded sale dat
   assert.equal(x.$("salesTodayValue").textContent, "₹100.00");
 });
 
-test("Sale history shows type, payment status, total quantity, amount and PV", () => {
+test("Paid Sale History rows show only the five approved fields until expanded", () => {
   const x = createHarness();
   addSale(x, "record", 3, 1);
   x.context.renderSalesHistory();
   const htmlOut = x.$("salesHistoryList").innerHTML;
-  assert.match(htmlOut, /Record Sale/);
-  assert.match(htmlOut, /3 total quantity/);
-  assert.match(htmlOut, /Amount sold:/);
-  assert.match(htmlOut, /Total PV:/);
-  assert.match(htmlOut, /Payment: PAID/);
+  const collapsed = htmlOut.split('<div class="history-detail"')[0];
+  const expanded = htmlOut.slice(htmlOut.indexOf('<div class="history-detail"'));
+  assert.match(collapsed, /Sale/);
+  assert.match(collapsed, /Record Sale/);
+  assert.match(collapsed, /Payment: PAID/);
+  assert.match(collapsed, /Sale Amount:/);
+  assert.doesNotMatch(collapsed, /total quantity|Total PV|Amount given:|Balance:/);
+  assert.match(expanded, /3 total quantity/);
+  assert.match(expanded, /Total PV:/);
+  assert.match(expanded, /Amount given:/);
+  assert.match(expanded, /data-history-share="sale"/);
+  assert.match(expanded, /data-sale-action="track"/);
+  assert.match(htmlOut, /style="border:2\.5px solid/);
+});
+test("Non-paid Sale History rows retain their existing collapsed details and actions", () => {
+  const x = createHarness();
+  const sale = addSale(x, "actual", 3, 1);
+  sale.paymentEntries = [{date:sale.saleDate,amount:0}];
+  sale.paymentStatus = "unpaid";
+  x.context.renderSalesHistory();
+  const htmlOut = x.$("salesHistoryList").innerHTML;
+  const collapsed = htmlOut.split('<div class="history-detail"')[0];
+  assert.match(collapsed, /UNPAID/);
+  assert.match(collapsed, /total quantity/);
+  assert.match(collapsed, /Total PV:/);
+  assert.match(htmlOut, /data-sale-action="track"/);
 });
 
 test("Seven-day edit restriction is retained", () => {
@@ -861,6 +882,13 @@ test("Sale History exposes Track Amount and separate payment status styling", ()
   assert.match(out,/PARTIALLY PAID/);
   assert.match(out,/data-payment-status="partial"/);
   assert.match(out,/data-sale-action="track"/);
+});
+test("Free products have a soft-orange cart border and red summary value in the UI and PDF", () => {
+  assert.match(html, /has-free-quantity/);
+  assert.match(html, /\.cart-item\.has-free-quantity\s*\{\s*border:2px solid #e9ad70/);
+  assert.match(html, /free-products-value-row span,.free-products-value-row strong\{color:var\(--danger-text\)!important\}/);
+  assert.match(html, /c\.strokeStyle=isSale&&free>0\?"#e9ad70":border;c\.lineWidth=isSale&&free>0\?4:2/);
+  assert.match(html, /summary\("Total Free Products Value","−"\+formatCartMoney\(freeValue\),y\+288,false,"#c62828"\)/);
 });
 
 test("Sale UI uses product-style available-stock rows and an unpaid-sales counter", () => {
