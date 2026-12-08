@@ -96,7 +96,7 @@ The page contains these main areas:
 - **Cart panel:** Stock-in Cart or Sale Cart depending on the active cart mode.
 - **Selling controls:** sale type, optional Record Sale date/time, and available-stock product picker remain with the Sale Cart. The manual search, scanner, and product details above remain visible.
 - **Sale History:** initially hidden in Selling mode; opened with the button at the bottom of the Sale Cart. It appears below the cart and can be hidden again.
-- **Sale Statistics:** today's sale value and selected-month sales, collections, and outstanding balance appear below the Sale Cart and Sale History, immediately before Backup. They are shown only in Selling mode.
+- **Sale Statistics:** shown only in Selling mode below the Sale Cart and Sale History, immediately before Backup. The left column contains the month selector above Today's Sale; the right column contains Sale Value, Money Collected, and Balance Remaining.
 - **Backup panel:** export and import business data.
 
 ---
