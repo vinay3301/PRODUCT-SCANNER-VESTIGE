@@ -9,7 +9,14 @@ const teluguNames = fs.readFileSync(path.join(__dirname, "..", "telugu-product-n
 const start = html.indexOf("function emptyBusinessData()");
 const end = html.indexOf("// PRODUCT MATCHING", start);
 assert.ok(start >= 0 && end > start, "Could not locate business-logic section in index.html");
-const businessSource = html.slice(start, end);
+let businessSource = html.slice(start, end);
+// Stub the interactive payment dialog within the VM source itself.
+const promptStart = businessSource.indexOf("function showSalePaymentDialog(");
+const promptEnd = businessSource.indexOf("function salePaymentEntries", promptStart);
+assert.ok(promptStart >= 0 && promptEnd > promptStart, "Could not locate payment dialog and payment helpers");
+businessSource = businessSource.slice(0, promptStart) +
+  'function showSalePaymentDialog(onChoice,total){ const choice = typeof testPaymentChoice === "string" ? testPaymentChoice : "paid"; const amount = choice === "paid" ? (testPaymentAmount === undefined ? total : Number(testPaymentAmount)) : 0; onChoice({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount }); }\n' +
+  businessSource.slice(promptEnd);
 const totalsStart = html.indexOf("function calculateCartTotals(items)");
 const totalsEnd = html.indexOf("\n// RENDER SAVED CARTS", totalsStart);
 assert.ok(totalsStart >= 0 && totalsEnd > totalsStart, "Could not locate cart totals function");
@@ -42,13 +49,14 @@ function createHarness() {
     return elements.get(id);
   }
   const fakeDocument = {
-    createElement: tag => ({ tagName: tag, id: "", hidden: false, dataset: {}, addEventListener: (name, fn) => { fakeDocument.listeners.set("created:" + name, fn); } }),
+    createElement: tag => { const checkoutInput = { value: "" }; return { tagName: tag, id: "", hidden: false, dataset: {}, querySelector: selector => selector === "#saleCheckoutAmount" ? checkoutInput : { value: "", textContent: "" }, addEventListener: (name, fn) => { fakeDocument.listeners.set("created:" + name, fn); } }; },
     body: { appendChild: el => elements.set(el.id, el) },
     listeners: new Map()
   };
   const context = {
     // The isolated harness runs as Guest and stubs cloud scheduling; cloud sync is tested separately.
     authIdentity: { type: "guest" },
+    testPaymentChoice: undefined, testPaymentAmount: undefined,
     scheduleDealerCloudSync: () => {},
     document: fakeDocument,
     businessData: { schemaVersion: 1, inventory: {}, stockIns: [], sales: [] },
@@ -77,21 +85,7 @@ function createHarness() {
   vm.runInNewContext(totalsSource, context, { filename: "index.html#cart-totals" });
   vm.runInNewContext(normalizeSource, context, { filename: "index.html#cart-normalization" });
   vm.runInNewContext(cartQuantitySource, context, { filename: "index.html#cart-quantity" });
-  const originalShowSalePaymentDialog = context.showSalePaymentDialog;
-  context.paymentDialogRequested = false;
-  context.showSalePaymentDialog = callback => {
-    context.paymentDialogRequested = true;
-    originalShowSalePaymentDialog(callback);
-  };
-  const originalPostSale = context.postSale;
-  context.postSale = () => {
-    context.paymentDialogRequested = false;
-    originalPostSale();
-    if (!context.deferPaymentChoice && context.paymentDialogRequested) {
-      const listener = fakeDocument.listeners.get("created:click");
-      if (listener) listener({ target: { closest: () => ({ dataset: { paymentChoice: context.testPaymentChoice || "paid" } }) } });
-    }
-  };
+
   // Keep UI rendering inert in this isolated business-logic harness.
   context.renderCart = () => {};
   context.saveCartToStorage = () => {};
@@ -785,26 +779,31 @@ test("Sale checkout records paid or unpaid status", () => {
   const paid = createHarness();
   seedStock(paid, k1, assure, 5);
   paid.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
-  paid.context.deferPaymentChoice = true;
   paid.context.confirm = () => true;
   paid.context.postSale();
-  paid.context.document.listeners.get("created:click")({ target: { closest: () => ({ dataset: { paymentChoice: "paid" } }) } });
   assert.equal(paid.context.businessData.sales[0].paymentStatus, "paid");
+
+  const partial = createHarness();
+  seedStock(partial, k1, assure, 5);
+  partial.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
+  partial.context.testPaymentAmount = 30;
+  partial.context.postSale();
+  assert.equal(partial.context.businessData.sales[0].paymentStatus, "partial");
+  assert.equal(partial.context.businessData.sales[0].paymentEntries[0].amount, 30);
+  assert.equal(partial.context.saleBalance(partial.context.businessData.sales[0]), 43);
 
   const unpaid = createHarness();
   seedStock(unpaid, k1, assure, 5);
   unpaid.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
-  unpaid.context.deferPaymentChoice = true;
+  unpaid.context.testPaymentChoice = "unpaid";
   unpaid.context.postSale();
-  unpaid.context.document.listeners.get("created:click")({ target: { closest: () => ({ dataset: { paymentChoice: "unpaid" } }) } });
   assert.equal(unpaid.context.businessData.sales[0].paymentStatus, "unpaid");
 
   const unspecified = createHarness();
   seedStock(unspecified, k1, assure, 5);
   unspecified.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
-  unspecified.context.deferPaymentChoice = true;
+  unspecified.context.testPaymentChoice = "unknown";
   unspecified.context.postSale();
-  unspecified.context.document.listeners.get("created:click")({ target: { closest: () => ({ dataset: { paymentChoice: "unknown" } }) } });
   assert.equal(unspecified.context.businessData.sales[0].paymentStatus, "unknown");
 });
 
@@ -817,6 +816,53 @@ test("Legacy sales keep payment status unknown rather than being marked paid or 
   assert.equal(migrated.sales[0].paymentStatus, "unknown");
 });
 
+test("Legacy paid and unpaid sales migrate to dated payment entries without losing NOT PROVIDED", () => {
+  const x = createHarness(), date = "2026-11-01T12:00:00.000Z";
+  const migrated = x.context.normalizeBusinessData({schemaVersion:1,inventory:{},stockIns:[],sales:[
+    {id:"paid-old",createdAt:date,total:125,items:[],paymentStatus:"paid"},
+    {id:"unpaid-old",createdAt:date,total:125,items:[],paymentStatus:"unpaid"},
+    {id:"unknown-old",createdAt:date,total:125,items:[],paymentStatus:"unknown"}
+  ]});
+  assert.deepEqual(JSON.parse(JSON.stringify(migrated.sales[0].paymentEntries)),[{date,amount:125}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(migrated.sales[1].paymentEntries)),[{date,amount:0}]);
+  assert.equal(migrated.sales[0].paymentStatus,"paid");
+  assert.equal(migrated.sales[1].paymentStatus,"unpaid");
+  assert.equal(migrated.sales[2].paymentStatus,"unknown");
+});
+
+test("Partial payment entries calculate paid amount, balance and payment status", () => {
+  const x = createHarness(), sale = {total:500,paymentStatus:"partial",paymentEntries:[
+    {date:"2026-12-01T12:00:00.000Z",amount:125},
+    {date:"2026-12-03T12:00:00.000Z",amount:75}
+  ]};
+  assert.equal(x.context.salePaidAmount(sale),200);
+  assert.equal(x.context.saleBalance(sale),300);
+  assert.equal(x.context.salePaymentStatus(sale),"partial");
+});
+
+test("Returned-sale overpayment remains valid and is marked for adjustment, not silently hidden", () => {
+  const x = createHarness(), sale = {total:150,paymentStatus:"paid",paymentEntries:[
+    {date:"2026-12-01T12:00:00.000Z",amount:200}
+  ]};
+  assert.equal(x.context.saleBalance(sale),-50);
+  assert.equal(x.context.salePaymentStatus(sale),"adjustment");
+  const data = {schemaVersion:1,inventory:{},stockIns:[],sales:[{id:"returned",createdAt:"2026-12-01T12:00:00.000Z",total:150,items:[],paymentEntries:sale.paymentEntries}]};
+  assert.equal(x.context.validBusinessData(data),true);
+  assert.match(html,/ADJUSTMENT NEEDED/);
+});
+
+test("Sale History exposes Track Amount and separate payment status styling", () => {
+  const x = createHarness();
+  const sale = {id:"partial-1",createdAt:new Date().toISOString(),saleDate:new Date().toISOString(),saleType:"actual",total:100,items:[],paymentEntries:[{date:new Date().toISOString(),amount:40}]};
+  x.context.businessData.sales=[sale];
+  x.context.renderSalesHistory();
+  const out=x.$("salesHistoryList").innerHTML;
+  assert.match(out,/Track Amount/);
+  assert.match(out,/PARTIALLY PAID/);
+  assert.match(out,/data-payment-status="partial"/);
+  assert.match(out,/data-sale-action="track"/);
+});
+
 test("Sale UI uses product-style available-stock rows and an unpaid-sales counter", () => {
   assert.match(html, /id="saleStockPickerToggle"/);
   assert.match(html, /id="saleStockResults"/);
@@ -826,7 +872,7 @@ test("Sale UI uses product-style available-stock rows and an unpaid-sales counte
   assert.match(html, /isn't available to add/);
   assert.match(html, /data-payment-choice="paid">PAID/);
   assert.match(html, /data-payment-choice="unpaid">UNPAID/);
-  assert.match(html, /data-payment-choice="unknown">NOT SPECIFIED/);
+  assert.match(html, /data-payment-choice="unknown">NOT PROVIDED/);
   assert.doesNotMatch(html, /data-payment-choice="cancel"|sale-payment-cancel/);
   assert.match(html, /sale-payment-panel/);
   assert.doesNotMatch(html, /confirm\("Has this sale been paid/);
@@ -1005,7 +1051,7 @@ test("Manual product search matches word prefixes only, prioritizes exact names,
   assert.doesNotMatch(html, /manualProductSelectBtn|confirmManualProductSelection/);
   assert.match(html, /limitListTo\(results, 5, "auto"\)/);
   assert.match(html, /overscroll-behavior:auto/);
-  assert.doesNotMatch(html, /overscroll-behavior:contain/);
+  assert.match(html, /\.outstanding-sales-rows\{[^}]*overscroll-behavior:contain/);
   assert.match(html, /let currentMode = "selling"/);
   assert.match(html, /setBusinessMode\(cart.length \? cartMode : "selling"\)/);
   assert.match(html, /id="sellingModeBtn" class="active"/);
@@ -1053,7 +1099,7 @@ test("Sale History viewport is sized to exactly the first three visible cards", 
   assert.match(html, /el\.style\.height=viewportHeight\+"px"/);
   assert.match(html, /el\.style\.gridAutoRows="max-content"/);
   assert.match(html, /limitListToThreeHistoryCards\(el\)/);
-  assert.match(html, /limitListToThreeHistoryCards\(el\);};/);
+  assert.match(html, /function showSellingView\(view\)[\s\S]*?limitListToThreeHistoryCards\(\$\("salesHistoryList"\)\)/);
 });
 
 test("Sale History is placed below the cart and its controls bind after insertion", () => {
@@ -1090,14 +1136,15 @@ test("Shared PDFs use the pale-green live-cart snapshot with transaction metadat
   assert.match(html, /#eef6ee/);
   assert.match(html, /#c6d9cc/);
   assert.match(html, /Cart Summary/);
-  assert.match(html, /Available:/);
   assert.match(html, /const width=1024,padding=32,cw=width-padding\*2/);
-  assert.match(html, /Available/);
   assert.match(html, /Quantity/);
   assert.match(html, /Total Value/);
   assert.match(html, /totalValue=unitDP\*q/);
   assert.match(html, /formatMoney\(totalValue\)/);
-  assert.match(html, /columns=isSale\?\{info:448,available:138,quantity:218,total:156\}/);
+  assert.match(html, /const columns=\{info:586,quantity:218,total:156\}/);
+  const pdfSource=html.slice(html.indexOf("function createCartImage("),html.indexOf("async function pdfAddCartSnapshot("));
+  assert.doesNotMatch(pdfSource, /availableStock|Available Stock|available:/i);
+  assert.match(pdfSource, /c\.fillText\(String\(q\),xQty\+columns\.quantity\/2,y\+h\/2\+10\)/);
   assert.match(html, /maxW=pageW-margin\*2,maxH=pageH-margin\*2/);
   assert.match(html, /pageContext\.drawImage\(crop,\(pageCanvas\.width-drawW\)\/2,0,drawW,drawH\)/);
   assert.match(html, /Customer: /);

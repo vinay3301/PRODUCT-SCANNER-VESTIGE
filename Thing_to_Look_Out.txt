@@ -157,7 +157,16 @@ PROTECTED ARCHITECTURE
 - During edit, zero-quantity rows remain visible until checkout. If every item
   is reduced to zero, checkout removes the sale and restores prior deductions.
 - Preserve PAID, UNPAID, NOT SPECIFIED payment status choices where present.
-  Do not reintroduce removed payment amount tracking or obsolete refund ledger.
+  The user explicitly approved a dated paymentEntries ledger for checkout
+  receipts and later collections, including partial payments and outstanding
+  balances. Keep this feature scoped to the approved Track Amount workflow;
+  do not add payment methods, refunds, or a separate obsolete refund ledger.
+  Legacy PAID sales migrate to one full-payment entry on the original sale date;
+  legacy UNPAID and NOT SPECIFIED remain distinct with zero paid. Preserve every
+  dated entry through backup export/import and opaque dealer cloud-data sync.
+  A return can temporarily make the paid total exceed the revised sale value;
+  preserve the entries and flag ADJUSTMENT NEEDED until the user edits amounts.
+  Never silently clamp, delete, or rewrite recorded payments.
 - Preserve daily/monthly totals, PV/DP, stock-clear, history, and backup
   migration semantics.
 
