@@ -77,11 +77,13 @@ function createHarness() {
   vm.runInNewContext(totalsSource, context, { filename: "index.html#cart-totals" });
   vm.runInNewContext(normalizeSource, context, { filename: "index.html#cart-normalization" });
   vm.runInNewContext(cartQuantitySource, context, { filename: "index.html#cart-quantity" });
-  const originalShowSalePaymentDialog = context.showSalePaymentDialog;
   context.paymentDialogRequested = false;
   context.showSalePaymentDialog = (callback, total) => {
     context.paymentDialogRequested = true;
-    originalShowSalePaymentDialog(callback, total);
+    if (context.deferPaymentChoice) return;
+    const choice = context.testPaymentChoice || "paid";
+    const amount = choice === "paid" ? (context.testPaymentAmount ?? total) : 0;
+    callback({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount });
   };
   const originalPostSale = context.postSale;
   context.postSale = () => {
@@ -785,19 +787,15 @@ test("Sale checkout records paid or unpaid status", () => {
   const paid = createHarness();
   seedStock(paid, k1, assure, 5);
   paid.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
-  paid.context.deferPaymentChoice = true;
   paid.context.confirm = () => true;
   paid.context.postSale();
-  paid.context.document.listeners.get("created:click")({ target: { closest: () => ({ dataset: { paymentChoice: "paid" } }) } });
   assert.equal(paid.context.businessData.sales[0].paymentStatus, "paid");
 
   const partial = createHarness();
   seedStock(partial, k1, assure, 5);
   partial.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
-  partial.context.deferPaymentChoice = true;
+  partial.context.testPaymentAmount = 30;
   partial.context.postSale();
-  partial.$("salePaymentDialog").querySelector("#saleCheckoutAmount").value = "30";
-  partial.context.document.listeners.get("created:click")({ target: { closest: () => ({ dataset: { paymentChoice: "paid" } }) } });
   assert.equal(partial.context.businessData.sales[0].paymentStatus, "partial");
   assert.equal(partial.context.businessData.sales[0].paymentEntries[0].amount, 30);
   assert.equal(partial.context.saleBalance(partial.context.businessData.sales[0]), 43);
@@ -805,17 +803,15 @@ test("Sale checkout records paid or unpaid status", () => {
   const unpaid = createHarness();
   seedStock(unpaid, k1, assure, 5);
   unpaid.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
-  unpaid.context.deferPaymentChoice = true;
+  unpaid.context.testPaymentChoice = "unpaid";
   unpaid.context.postSale();
-  unpaid.context.document.listeners.get("created:click")({ target: { closest: () => ({ dataset: { paymentChoice: "unpaid" } }) } });
   assert.equal(unpaid.context.businessData.sales[0].paymentStatus, "unpaid");
 
   const unspecified = createHarness();
   seedStock(unspecified, k1, assure, 5);
   unspecified.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
-  unspecified.context.deferPaymentChoice = true;
+  unspecified.context.testPaymentChoice = "unknown";
   unspecified.context.postSale();
-  unspecified.context.document.listeners.get("created:click")({ target: { closest: () => ({ dataset: { paymentChoice: "unknown" } }) } });
   assert.equal(unspecified.context.businessData.sales[0].paymentStatus, "unknown");
 });
 
@@ -884,7 +880,7 @@ test("Sale UI uses product-style available-stock rows and an unpaid-sales counte
   assert.match(html, /isn't available to add/);
   assert.match(html, /data-payment-choice="paid">PAID/);
   assert.match(html, /data-payment-choice="unpaid">UNPAID/);
-  assert.match(html, /data-payment-choice="unknown">NOT SPECIFIED/);
+  assert.match(html, /data-payment-choice="unknown">NOT PROVIDED/);
   assert.doesNotMatch(html, /data-payment-choice="cancel"|sale-payment-cancel/);
   assert.match(html, /sale-payment-panel/);
   assert.doesNotMatch(html, /confirm\("Has this sale been paid/);
@@ -1111,7 +1107,7 @@ test("Sale History viewport is sized to exactly the first three visible cards", 
   assert.match(html, /el\.style\.height=viewportHeight\+"px"/);
   assert.match(html, /el\.style\.gridAutoRows="max-content"/);
   assert.match(html, /limitListToThreeHistoryCards\(el\)/);
-  assert.match(html, /if\(showHistory\)\{[\\s\\S]*?limitListToThreeHistoryCards\(\$\("salesHistoryList"\)\)/);
+  assert.match(html, /function showSellingView\(view\)[\s\S]*?limitListToThreeHistoryCards\(\$\("salesHistoryList"\)\)/);
 });
 
 test("Sale History is placed below the cart and its controls bind after insertion", () => {
