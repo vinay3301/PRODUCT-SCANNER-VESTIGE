@@ -9,7 +9,12 @@ const teluguNames = fs.readFileSync(path.join(__dirname, "..", "telugu-product-n
 const start = html.indexOf("function emptyBusinessData()");
 const end = html.indexOf("// PRODUCT MATCHING", start);
 assert.ok(start >= 0 && end > start, "Could not locate business-logic section in index.html");
-const businessSource = html.slice(start, end);
+let businessSource = html.slice(start, end);
+// Stub only the interactive payment prompt; keep the real checkout and stock logic under test.
+businessSource = businessSource.replace(
+  /function showSalePaymentDialog\\(onChoice,total\\)\\{[\\s\\S]*?\\n\\}\\nfunction salePaymentEntries/,
+  'function showSalePaymentDialog(onChoice,total){ const choice = typeof testPaymentChoice === "string" ? testPaymentChoice : "paid"; const amount = choice === "paid" ? (testPaymentAmount === undefined ? total : Number(testPaymentAmount)) : 0; onChoice({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount }); }\nfunction salePaymentEntries'
+);
 const totalsStart = html.indexOf("function calculateCartTotals(items)");
 const totalsEnd = html.indexOf("\n// RENDER SAVED CARTS", totalsStart);
 assert.ok(totalsStart >= 0 && totalsEnd > totalsStart, "Could not locate cart totals function");
@@ -49,6 +54,7 @@ function createHarness() {
   const context = {
     // The isolated harness runs as Guest and stubs cloud scheduling; cloud sync is tested separately.
     authIdentity: { type: "guest" },
+    testPaymentChoice: undefined, testPaymentAmount: undefined,
     scheduleDealerCloudSync: () => {},
     document: fakeDocument,
     businessData: { schemaVersion: 1, inventory: {}, stockIns: [], sales: [] },
@@ -77,20 +83,7 @@ function createHarness() {
   vm.runInNewContext(totalsSource, context, { filename: "index.html#cart-totals" });
   vm.runInNewContext(normalizeSource, context, { filename: "index.html#cart-normalization" });
   vm.runInNewContext(cartQuantitySource, context, { filename: "index.html#cart-quantity" });
-  context.paymentDialogRequested = false;
-  // Replace the UI-only payment prompt with a deterministic callback while
-  // retaining the real postSale and completeSaleCheckout stock logic.
-  vm.runInNewContext(`showSalePaymentDialog = (callback, total) => {
-    paymentDialogRequested = true;
-    const choice = testPaymentChoice || "paid";
-    const amount = choice === "paid" ? (testPaymentAmount ?? total) : 0;
-    callback({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount });
-  };`, context);
-  const originalPostSale = context.postSale;
-  context.postSale = () => {
-    context.paymentDialogRequested = false;
-    originalPostSale();
-  };
+
   // Keep UI rendering inert in this isolated business-logic harness.
   context.renderCart = () => {};
   context.saveCartToStorage = () => {};
