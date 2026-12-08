@@ -507,6 +507,9 @@ button:disabled {
   opacity:.38;
   border-color:var(--inactive-border);
 }
+.cart-item.has-free-quantity {
+  border:2px solid #e9ad70;
+}
 
 .cart-item-info {
   flex:1;
@@ -1165,7 +1168,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
         <strong id="totalCartValue">₹0.00</strong>
       </div>
 
-      <div class="summary-row sale-summary-only hidden">
+      <div class="summary-row sale-summary-only hidden free-products-value-row">
         <span>Total Free Products Value</span>
         <strong id="totalFreeProductsValue">−₹0.00</strong>
       </div>
@@ -2485,7 +2488,8 @@ function legacyRenderCart() {
     const row = document.createElement("div");
 
     row.className = "cart-item" +
-      (isActive ? "" : " inactive");
+      (isActive ? "" : " inactive") +
+      (cartMode==="selling"&&freeQuantity>0 ? " has-free-quantity" : "");
 
     row.innerHTML = `
       <div class="cart-item-info">
@@ -2672,7 +2676,7 @@ function createCartImage(cartData, includeLayout = false) {
         const free=Math.min(q,Math.max(0,Number(item.freeQuantity||0)));
         const paidQ=Math.max(0,q-free),unitDP=dp(item),totalValue=unitDP*q;
         c.fillStyle=bg;roundedRect(c,padding,y,cw,h,22);c.fill();
-        c.strokeStyle=border;c.lineWidth=2;c.stroke();
+        c.strokeStyle=isSale&&free>0?"#e9ad70":border;c.lineWidth=isSale&&free>0?4:2;c.stroke();
         c.strokeStyle=divider;c.lineWidth=1.5;
         [xQty,xTotal].filter(x=>x>padding&&x<padding+cw).forEach(x=>{c.beginPath();c.moveTo(x,y+18);c.lineTo(x,y+h-18);c.stroke();});
         const nameY=y+55;
@@ -2704,15 +2708,15 @@ function createCartImage(cartData, includeLayout = false) {
       c.fillStyle=bg;roundedRect(c,padding,y,cw,summaryH,22);c.fill();
       c.strokeStyle=border;c.lineWidth=2;c.stroke();
       c.fillStyle=ink;c.font="bold 35px Arial";c.fillText("Cart Summary",padding+34,y+62);
-      const summary=(label,value,yy,big)=>{
+      const summary=(label,value,yy,big,valueColor=null)=>{
         c.fillStyle=ink;c.font=big?"30px Arial":"29px Arial";c.textAlign="left";c.fillText(label,padding+34,yy);
-        c.fillStyle=big?green:ink;c.font=big?"bold 48px Arial":"bold 31px Arial";c.textAlign="right";c.fillText(String(value),width-padding-34,yy);c.textAlign="left";
+        c.fillStyle=valueColor||(big?green:ink);c.font=big?"bold 48px Arial":"bold 31px Arial";c.textAlign="right";c.fillText(String(value),width-padding-34,yy);c.textAlign="left";
       };
       summary("Total products",active.length,y+132,false);
       summary("Total quantity",qty,y+188,false);
       if(isSale){
         summary("Total Cart Value",formatCartMoney(cartValue),y+238,false);
-        summary("Total Free Products Value","−"+formatCartMoney(freeValue),y+288,false);
+        summary("Total Free Products Value","−"+formatCartMoney(freeValue),y+288,false,"#c62828");
         c.beginPath();c.moveTo(padding+34,y+312);c.lineTo(width-padding-34,y+312);c.strokeStyle=divider;c.lineWidth=2;c.stroke();
         summary("Total Sale Value",formatCartMoney(amount),y+370,true);
         summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+424,false);
@@ -3110,7 +3114,7 @@ function setupSalesUI(){
 .app-dialog-actions button{min-width:104px;min-height:42px;padding:9px 13px}
 .app-dialog-cancel{background:var(--secondary-bg);color:var(--text)}
 .app-dialog-confirm{background:var(--green);color:var(--primary-text)}
-.history-share-dialog{position:fixed;inset:0;z-index:10000;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px}.history-share-dialog[hidden]{display:none}.history-share-panel{width:min(100%,420px);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px}.history-share-panel h3{margin:0 0 8px;font-size:18px}.history-share-panel p{margin:0 0 14px;color:var(--muted);font-size:13px}.history-share-panel label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}.history-share-panel input{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:var(--text);font:inherit}.history-calculation-options{display:grid;gap:8px;margin-top:8px}.history-calculation-options label{display:flex;align-items:center;gap:9px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--input-bg);margin:0}.history-calculation-options input{width:18px;height:18px;accent-color:var(--green)}.history-share-dialog-actions{display:flex;gap:8px;margin-top:16px}.history-share-dialog-actions button{flex:1;min-height:42px;font-size:13px}.sale-history-list .history-card{padding:8px 10px}.sale-history-list .history-card strong{font-size:15px}.sale-history-list .history-card small{font-size:13px}.sale-history-list .history-detail{font-size:15px;line-height:1.6;margin-top:6px}.sale-history-list .business-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sale-history-list .business-actions button{flex:1 1 100px;min-height:32px;padding:5px 8px}.sale-checkout-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.sale-checkout-actions button{width:100%;min-height:42px;padding:8px 6px;font-size:12px}.clear-sale-cart-btn{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}.danger-action{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}@media(max-width:420px){.business-stat strong,.sales-overview .business-stat strong{font-size:18px}.sale-heading-right{gap:5px}.sale-type-toggle button{padding:7px 8px;font-size:12px}.sale-heading-right .cart-count{padding:4px 7px;font-size:10px}}`;
+.history-share-dialog{position:fixed;inset:0;z-index:10000;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px}.history-share-dialog[hidden]{display:none}.history-share-panel{width:min(100%,420px);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px}.history-share-panel h3{margin:0 0 8px;font-size:18px}.history-share-panel p{margin:0 0 14px;color:var(--muted);font-size:13px}.history-share-panel label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}.history-share-panel input{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:var(--text);font:inherit}.history-calculation-options{display:grid;gap:8px;margin-top:8px}.history-calculation-options label{display:flex;align-items:center;gap:9px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--input-bg);margin:0}.history-calculation-options input{width:18px;height:18px;accent-color:var(--green)}.history-share-dialog-actions{display:flex;gap:8px;margin-top:16px}.history-share-dialog-actions button{flex:1;min-height:42px;font-size:13px}.sale-history-list .history-card{padding:8px 10px}.sale-history-list .history-card strong{font-size:15px}.sale-history-list .history-card small{font-size:13px}.sale-history-list .history-detail{font-size:15px;line-height:1.6;margin-top:6px}.sale-history-list .history-card[data-payment-status="paid"] .history-detail .business-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sale-history-list .history-card[data-payment-status="paid"] .history-detail .business-actions button{flex:1 1 100px;min-height:32px;padding:5px 8px}.free-products-value-row span,.free-products-value-row strong{color:var(--danger-text)!important}.sale-history-list .business-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sale-history-list .business-actions button{flex:1 1 100px;min-height:32px;padding:5px 8px}.sale-checkout-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.sale-checkout-actions button{width:100%;min-height:42px;padding:8px 6px;font-size:12px}.clear-sale-cart-btn{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}.danger-action{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}@media(max-width:420px){.business-stat strong,.sales-overview .business-stat strong{font-size:18px}.sale-heading-right{gap:5px}.sale-type-toggle button{padding:7px 8px;font-size:12px}.sale-heading-right .cart-count{padding:4px 7px;font-size:10px}}`;
   document.head.appendChild(style);
   const shareDialog=document.createElement("div");shareDialog.id="historyShareDialog";shareDialog.className="history-share-dialog";shareDialog.hidden=true;
   shareDialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="historyShareTitle"><h3 id="historyShareTitle">Share history PDF</h3><p id="historyShareDescription">Choose a date range to include.</p><div id="historyShareDateFields"><label for="historyShareFrom">From date</label><input type="date" id="historyShareFrom"><label for="historyShareTo">To date</label><input type="date" id="historyShareTo"></div><div id="historySaleCalculationFields" hidden><label>Sale calculation mode</label><div class="history-calculation-options"><label><input type="radio" name="historySaleCalculation" value="actual"> ACTUAL MODE calculations</label><label><input type="radio" name="historySaleCalculation" value="record"> RECORD MODE calculations</label></div></div><div class="history-share-dialog-actions"><button type="button" class="secondary" id="cancelHistoryShareBtn">Cancel</button><button type="button" class="primary" id="confirmHistoryShareBtn">Create PDF</button></div></div>';
@@ -3567,7 +3571,12 @@ function renderSalesHistory(){
     const status=salePaymentStatus(r),balance=saleBalance(r),label=status==="paid"?"PAID":status==="partial"?"PARTIALLY PAID":status==="adjustment"?"ADJUSTMENT NEEDED":status==="unpaid"?"UNPAID":"NOT PROVIDED";
     const lines=items.map(i=>'<div class="history-product-row">'+escapeHtml(i.product.name)+" · paid "+Number(i.quantity||0)+" · free "+Number(i.freeQuantity||0)+'</div>').join("");
     const revisions=(r.revisions||[]).map(v=>"Sale edited "+escapeHtml(new Date(v.revisedAt).toLocaleString("en-IN"))+" · previous total "+formatCartMoney(v.previousTotal)).join("<br>"),stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN"),detailsId="sale-history-details-"+index,border=status==="paid"?"#9bc9a8":status==="partial"||status==="adjustment"?"#d6b36a":"#e0a5a0";
-    return '<article class="history-card" data-payment-status="'+status+'" style="border:1.5px solid '+border+'"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'"><span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+' · '+type+' · Payment: '+label+'</small><small>'+items.length+' product types · '+qty+' total quantity · Amount sold: '+formatCartMoney(r.total)+' · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small><small>Amount given: '+formatCartMoney(salePaidAmount(r))+' · Balance: '+formatCartMoney(balance)+'</small>'+(revisions?'<small>'+revisions+'</small>':'')+'</span><span class="history-chevron" aria-hidden="true">＋</span></button><div class="history-detail" id="'+detailsId+'" hidden>'+lines+'</div><button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button><div class="business-actions">'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button type="button" data-sale-action="track" data-sale-id="'+escapeHtml(r.id)+'">Track Amount</button><button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div></article>';
+    const extraDetails='<small>'+items.length+' product types · '+qty+' total quantity · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small><small>Amount given: '+formatCartMoney(salePaidAmount(r))+' · Balance: '+formatCartMoney(balance)+'</small>'+(revisions?'<small>'+revisions+'</small>':'');
+    const actions='<div class="business-actions"><button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button>'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button type="button" data-sale-action="track" data-sale-id="'+escapeHtml(r.id)+'">Track Amount</button><button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div>';
+    const paidCompact=status==="paid";
+    const summary=paidCompact?'<span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+'</small><small>'+type+' · Payment: '+label+'</small><small>Sale Amount: '+formatCartMoney(r.total)+'</small></span>':'<span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+' · '+type+' · Payment: '+label+'</small><small>'+items.length+' product types · '+qty+' total quantity · Amount sold: '+formatCartMoney(r.total)+' · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small><small>Amount given: '+formatCartMoney(salePaidAmount(r))+' · Balance: '+formatCartMoney(balance)+'</small>'+(revisions?'<small>'+revisions+'</small>':'')+'</span>';
+    const expandedContent=paidCompact?extraDetails+lines+actions:lines;
+    return '<article class="history-card" data-payment-status="'+status+'" style="border:2.5px solid '+border+'"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'">'+summary+'<span class="history-chevron" aria-hidden="true">＋</span></button><div class="history-detail" id="'+detailsId+'" hidden>'+expandedContent+'</div>'+(paidCompact?'': '<button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button><div class="business-actions">'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button type="button" data-sale-action="track" data-sale-id="'+escapeHtml(r.id)+'">Track Amount</button><button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div>')+'</article>';
   }).join(""):'<div class="business-muted">No sales recorded yet.</div>';
   limitListToThreeHistoryCards(el);
 }
