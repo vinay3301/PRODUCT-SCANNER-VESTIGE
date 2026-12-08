@@ -77,13 +77,15 @@ function createHarness() {
   vm.runInNewContext(totalsSource, context, { filename: "index.html#cart-totals" });
   vm.runInNewContext(normalizeSource, context, { filename: "index.html#cart-normalization" });
   vm.runInNewContext(cartQuantitySource, context, { filename: "index.html#cart-quantity" });
+  const originalShowSalePaymentDialog = context.showSalePaymentDialog;
   context.paymentDialogRequested = false;
   context.showSalePaymentDialog = (callback, total) => {
     context.paymentDialogRequested = true;
-    if (context.deferPaymentChoice) return;
-    const choice = context.testPaymentChoice || "paid";
-    const amount = choice === "paid" ? (context.testPaymentAmount ?? total) : 0;
-    callback({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount });
+    originalShowSalePaymentDialog(callback, total);
+    if (!context.deferPaymentChoice) {
+      const input = $("salePaymentDialog").querySelector("#saleCheckoutAmount");
+      if (input) input.value = String(context.testPaymentAmount ?? total);
+    }
   };
   const originalPostSale = context.postSale;
   context.postSale = () => {
