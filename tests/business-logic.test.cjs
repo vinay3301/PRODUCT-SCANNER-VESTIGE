@@ -77,24 +77,19 @@ function createHarness() {
   vm.runInNewContext(totalsSource, context, { filename: "index.html#cart-totals" });
   vm.runInNewContext(normalizeSource, context, { filename: "index.html#cart-normalization" });
   vm.runInNewContext(cartQuantitySource, context, { filename: "index.html#cart-quantity" });
-  const originalShowSalePaymentDialog = context.showSalePaymentDialog;
   context.paymentDialogRequested = false;
-  context.showSalePaymentDialog = (callback, total) => {
-    context.paymentDialogRequested = true;
-    originalShowSalePaymentDialog(callback, total);
-    if (!context.deferPaymentChoice) {
-      const input = $("salePaymentDialog").querySelector("#saleCheckoutAmount");
-      if (input) input.value = String(context.testPaymentAmount ?? total);
-    }
-  };
+  // Replace the UI-only payment prompt with a deterministic callback while
+  // retaining the real postSale and completeSaleCheckout stock logic.
+  vm.runInNewContext(`showSalePaymentDialog = (callback, total) => {
+    paymentDialogRequested = true;
+    const choice = testPaymentChoice || "paid";
+    const amount = choice === "paid" ? (testPaymentAmount ?? total) : 0;
+    callback({ status: choice === "paid" ? (amount >= total ? "paid" : amount > 0 ? "partial" : "unpaid") : choice, amount });
+  };`, context);
   const originalPostSale = context.postSale;
   context.postSale = () => {
     context.paymentDialogRequested = false;
     originalPostSale();
-    if (!context.deferPaymentChoice && context.paymentDialogRequested) {
-      const listener = fakeDocument.listeners.get("created:click");
-      if (listener) listener({ target: { closest: () => ({ dataset: { paymentChoice: context.testPaymentChoice || "paid" } }) } });
-    }
   };
   // Keep UI rendering inert in this isolated business-logic harness.
   context.renderCart = () => {};
@@ -130,9 +125,7 @@ function addSale(x, type = "actual", quantity = 2, freeQuantity = 1, date = new 
   c.saleType = type;
   c.cart = [{ key: k1, product: assure, quantity, freeQuantity, quantityIncludesFree: true }];
   x.$("saleDateInput").value = date.slice(0, 16);
-  // Seed historical-sale scenarios through the shared checkout persistence
-  // function; postSale's interactive amount dialog has its own dedicated tests.
-  c.completeSaleCheckout("paid", c.saleTotal(c.cart), c.cart, c.selectedSaleDate(), null);
+  c.postSale();
   return c.businessData.sales[0];
 }
 
