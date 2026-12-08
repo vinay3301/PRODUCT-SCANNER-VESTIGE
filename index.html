@@ -2926,6 +2926,7 @@ $("toggleStockHistoryBtn").addEventListener("click",()=>{const list=$("stockList
 $("stockHistoryList").addEventListener("click",handleHistoryToggle);
 $("stockHistoryList").addEventListener("click",event=>{const b=event.target.closest("button[data-stock-action=\"edit\"]");if(b)beginStockInEdit(b.dataset.stockId);});
 $("salesHistoryList").addEventListener("click",handleHistoryToggle);
+$("salesHistoryList").addEventListener("click",handleSalesHistoryClick);
 
 $("exportBackupBtn").addEventListener("click",exportBusinessBackup);
 $("importBackupBtn").addEventListener("click",()=>$("backupFile").click());
@@ -3056,7 +3057,7 @@ function setupSalesUI(){
 .sale-payment-panel p{margin:0 0 13px;color:var(--muted);font-size:12px;line-height:1.4}
 .sale-payment-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .sale-payment-options button{min-height:39px;padding:8px 6px;font-size:12px}
-.sale-payment-options button:last-child{grid-column:1/-1}.sale-payment-panel{width:min(100%,440px);max-height:90svh;overflow:auto;padding:18px}.payment-table-wrap{max-height:48svh;overflow:auto;overscroll-behavior:contain}.payment-table{width:100%;border-collapse:collapse;font-size:12px}.payment-table th,.payment-table td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.payment-table th{position:sticky;top:0;background:var(--raised);z-index:1}.payment-table input{width:100%;min-width:0;padding:7px 4px;font-size:12px}.payment-table td:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}.payment-tracker-panel .sale-payment-options{margin-top:12px}.payment-tracker-panel .sale-payment-options button{grid-column:auto}.outstanding-sales-rows{display:grid;gap:7px;max-height:55svh;overflow:auto;overscroll-behavior:contain}.outstanding-sales-row{display:block;width:100%;padding:10px;text-align:left;border:1px solid var(--line);border-radius:9px;background:var(--raised);color:var(--text)}.outstanding-sales-row small{display:block;margin-top:4px;color:var(--muted)}.monthly-sales-stat{display:grid;gap:3px}.monthly-sales-stat label,.monthly-sales-stat small{font-size:11px;color:var(--muted);font-weight:650}.monthly-sales-stat select{width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);color:var(--text)}.monthly-sales-stat strong{font-size:16px!important}
+.sale-payment-options button:last-child{grid-column:1/-1}.sale-payment-panel{width:min(100%,440px);max-height:90svh;overflow:auto;padding:18px}.payment-table-wrap{max-height:48svh;overflow:auto;overscroll-behavior:contain}.payment-table{width:100%;border-collapse:collapse;font-size:12px}.payment-table th,.payment-table td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.payment-table th{position:sticky;top:0;background:var(--raised);z-index:1}.payment-table input{width:100%;min-width:0;padding:7px 4px;font-size:12px}.payment-table td:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}.payment-tracker-panel .sale-payment-options{margin-top:12px}.payment-tracker-panel .sale-payment-options button{grid-column:auto}.outstanding-sales-rows{display:grid;gap:7px;max-height:min(350px,55svh);overflow:auto;overscroll-behavior:contain}.outstanding-sales-row{display:block;width:100%;padding:10px;text-align:left;border:1px solid var(--line);border-radius:9px;background:var(--raised);color:var(--text)}.outstanding-sales-row small{display:block;margin-top:4px;color:var(--muted)}.monthly-sales-stat{display:grid;gap:3px}.monthly-sales-stat label,.monthly-sales-stat small{font-size:11px;color:var(--muted);font-weight:650}.monthly-sales-stat select{width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);color:var(--text)}.monthly-sales-stat strong{font-size:16px!important}
 
 .stock-action-row{display:grid;grid-template-columns:2fr 2fr 1fr;gap:8px;margin-top:9px;align-items:stretch}
 .stock-action-row button{width:100%;min-width:0;min-height:42px;padding:8px 5px;font-size:12px;line-height:1.2}
@@ -3551,7 +3552,7 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual")
     }));
     const metaLines=isSale?[
       "CUSTOMER: "+(record.customerName||"Not specified"),
-      "PAYMENT STATUS: "+(record.paymentStatus==="paid"?"PAID":record.paymentStatus==="unpaid"?"UNPAID":"NOT SPECIFIED"),
+      "PAYMENT STATUS: "+(salePaymentStatus(record)==="paid"?"PAID":salePaymentStatus(record)==="partial"?"PARTIALLY PAID":salePaymentStatus(record)==="unpaid"?"UNPAID":"NOT PROVIDED"),
       "SALE TYPE: "+((record.saleType||"actual")==="record"?"RECORD SALE":"ACTUAL SALE"),
       "SALE DATE: "+stamp,
       "CALCULATION: "+saleCalculationMode.toUpperCase()+" MODE"
