@@ -589,3 +589,19 @@ or live D1 state; verify those independently.
   cloud sync, Worker/API code or D1 schema.
 - Regression coverage checks compact paid summaries, expanded details/actions,
   unchanged non-paid summaries, border styling and PDF free-value styling.
+
+
+## Additional approved PDF payment-tracking presentation refinement
+
+- In shared Sale PDFs, the optional Payment Tracking section now appears immediately
+  after the complete Cart Summary, rather than in the sale-metadata area above
+  the product cards.
+- The entire Payment Tracking block uses one uniform, soft pastel-blue background
+  (#EAF3FA) with a subtle matching border and readable dark text. Date, Amount
+  given and Balance retain their existing three-column table structure.
+- Payment Tracking typography is aligned with Cart Summary typography. The panel
+  height is calculated from the existing number of payment entries so it remains
+  fully visible in the PDF, including when pagination is needed.
+- The YES/NO inclusion choice, ledger entries, dates, amounts, balance calculations,
+  sale totals, and all non-PDF workflows remain unchanged. Frontend PDF presentation
+  and its regression tests only; no Worker/API/D1/Wrangler/deployment changes.

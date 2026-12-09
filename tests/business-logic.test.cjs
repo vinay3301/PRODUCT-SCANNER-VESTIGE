@@ -1286,7 +1286,14 @@ test("Sale history PDF asks whether to include payment tracking and renders its 
   assert.ok(html.includes("Payment Tracking"));
   assert.ok(html.includes("Amount given"));
   assert.ok(html.includes("Balance"));
-  assert.ok(html.includes("trackingRows*34"));
+  assert.ok(html.includes("trackingRows*40"));
+  const pdfSource = html.slice(html.indexOf("function createCartImage("), html.indexOf("async function pdfAddCartSnapshot("));
+  assert.ok(pdfSource.indexOf('c.fillText("Cart Summary"') < pdfSource.indexOf('c.fillText("Payment Tracking"'));
+  assert.ok(pdfSource.includes('const trackingPanelHeight=paymentTracking?116+trackingRows*40:0'));
+  assert.ok(pdfSource.includes('trackingBg="#EAF3FA"'));
+  assert.ok(pdfSource.includes('c.font="bold 29px Arial"'));
+  assert.ok(pdfSource.includes('c.font="29px Arial"'));
+  assert.ok(!pdfSource.includes("const tableTop=y+177"));
 });
 
 test("Sale PDF payment status and date are laid out on separate lines", () => {
