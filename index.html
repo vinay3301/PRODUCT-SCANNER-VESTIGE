@@ -2669,7 +2669,7 @@ function createCartImage(cartData, includeLayout = false) {
       const extraMeta=meta.filter(line=>/^(SALE TYPE:|CALCULATION:|STOCK VALUE BEFORE:|STOCK VALUE AFTER:)/i.test(String(line)));
       const paymentTracking=isSale&&Array.isArray(cartData.paymentTracking)?cartData.paymentTracking:null;
       const trackingRows=paymentTracking?paymentTracking.length:0;
-      const topH=isSale?150+(paymentTracking?95+trackingRows*34:0):140,summaryH=isSale?450:375,gap=12,summaryGap=28;
+      const topH=isSale?175+(paymentTracking?90+trackingRows*34:0):140,summaryH=isSale?450:375,gap=12,summaryGap=28;
       const rowsHeight=rows.reduce((sum,row)=>sum+row.h,0)+Math.max(0,rows.length-1)*gap;
       const height=padding+topH+rowsHeight+summaryGap+summaryH+70;
       const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
