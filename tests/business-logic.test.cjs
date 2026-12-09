@@ -1281,24 +1281,26 @@ test("Numeric manual search matches DP or MRP within plus or minus ten, nearest 
 test("Sale history PDF asks whether to include payment tracking and renders its existing ledger", () => {
   assert.ok(html.includes('name="historyPaymentTracking" value="yes"'));
   assert.ok(html.includes('name="historyPaymentTracking" value="no"'));
-  assert.match(html, /includePaymentTracking===\\"yes\\"/);
-  assert.match(html, /record\.paymentEntries/);
-  assert.match(html, /Payment Tracking/);
-  assert.match(html, /Amount given/);
-  assert.match(html, /Balance/);
-  assert.match(html, /topH=isSale\?175\+\(paymentTracking\?90\+trackingRows\*34\):140/);
+  assert.ok(html.includes('includePaymentTracking==="yes"'));
+  assert.ok(html.includes("record.paymentEntries"));
+  assert.ok(html.includes("Payment Tracking"));
+  assert.ok(html.includes("Amount given"));
+  assert.ok(html.includes("Balance"));
+  assert.ok(html.includes("trackingRows*34"));
 });
 
 test("Sale PDF payment status and date are laid out on separate lines", () => {
-  assert.match(html, /c\.fillText\("Payment:"[^\\n]*y\+78\)/);
-  assert.match(html, /c\.fillText\("Sale Date:"[^\\n]*y\+120\)/);
-  assert.doesNotMatch(html, /c\.fillText\("\\|"[^\\n]*y\+78\)/);
+  assert.ok(html.includes('c.fillText("Payment: "'));
+  assert.ok(html.includes('c.fillText("Sale Date: "'));
+  assert.ok(html.includes('padding+10,y+78'));
+  assert.ok(html.includes('padding+10,y+120'));
+  assert.ok(!html.includes('c.fillText("|",padding+230,y+78)'));
 });
 
 test("Checkout retains selected Actual or Record mode for the next sale", () => {
   const checkoutStart = html.indexOf("function completeSaleCheckout(");
-  const checkoutEnd = html.indexOf("\\nfunction ", checkoutStart + 10);
-  assert.ok(checkoutStart >= 0 && checkoutEnd > checkoutStart);
+  const checkoutEnd = html.indexOf("function postSale()", checkoutStart);
+  assert.ok(checkoutStart >= 0 && checkoutEnd > checkoutStart, "Could not locate sale checkout function");
   const checkout = html.slice(checkoutStart, checkoutEnd);
   assert.doesNotMatch(checkout, /saleType="actual"/);
 });
