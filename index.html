@@ -1793,6 +1793,24 @@ function findManualProductMatches(query) {
   const normalizedQuery = normalizeText(query);
   if (!normalizedQuery || !products.length) return [];
 
+  const numericQuery = normalizedQuery.match(/^₹?\s*([\d,]+(?:\.\d+)?)$/);
+  if (numericQuery) {
+    const target = Number(numericQuery[1].replace(/,/g, ""));
+    if (!Number.isFinite(target)) return [];
+    return products
+      .map(product => {
+        const dp = Number(product.DP);
+        const mrp = Number(product.MRP);
+        const dpDistance = Number.isFinite(dp) ? Math.abs(dp - target) : Infinity;
+        const mrpDistance = Number.isFinite(mrp) ? Math.abs(mrp - target) : Infinity;
+        return { product, distance: Math.min(dpDistance, mrpDistance) };
+      })
+      .filter(match => match.distance <= 10)
+      .sort((a, b) => a.distance - b.distance ||
+        String(a.product.name).localeCompare(String(b.product.name), "en", { sensitivity:"base", numeric:true }))
+      .map(match => match.product);
+  }
+
   const terms = normalizedQuery.split(" ").filter(Boolean);
   return products
     .filter(product => {
@@ -2649,7 +2667,9 @@ function createCartImage(cartData, includeLayout = false) {
       const stockRef=metaValue("STOCK REFERENCE:");
       const stockDate=metaValue("STOCK-IN DATE:");
       const extraMeta=meta.filter(line=>/^(SALE TYPE:|CALCULATION:|STOCK VALUE BEFORE:|STOCK VALUE AFTER:)/i.test(String(line)));
-      const topH=isSale?104:140,summaryH=isSale?450:375,gap=12,summaryGap=28;
+      const paymentTracking=isSale&&Array.isArray(cartData.paymentTracking)?cartData.paymentTracking:null;
+      const trackingRows=paymentTracking?paymentTracking.length:0;
+      const topH=isSale?150+(paymentTracking?95+trackingRows*34:0):140,summaryH=isSale?450:375,gap=12,summaryGap=28;
       const rowsHeight=rows.reduce((sum,row)=>sum+row.h,0)+Math.max(0,rows.length-1)*gap;
       const height=padding+topH+rowsHeight+summaryGap+summaryH+70;
       const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
@@ -2661,9 +2681,25 @@ function createCartImage(cartData, includeLayout = false) {
       if(isSale){
         c.font="bold 35px Arial";
         c.fillText(customer.replace(/^CUSTOMER:\s*/i,"")?("Customer: "+customer.replace(/^CUSTOMER:\s*/i,"")):"Customer: Not specified",padding+10,y+36);
-        c.font="30px Arial";c.fillText("Payment: "+(payment.replace(/^PAYMENT STATUS:\s*/i,"")||"NOT SPECIFIED"),padding+10,y+78);
-        c.fillStyle="#aab8ae";c.fillText("|",padding+230,y+78);
-        c.fillStyle=ink;c.fillText("Sale Date: "+saleDate.replace(/^SALE DATE:\s*/i,""),padding+255,y+78);
+        c.font="27px Arial";
+        c.fillText("Payment: "+(payment.replace(/^PAYMENT STATUS:\s*/i,"")||"NOT SPECIFIED"),padding+10,y+78);
+        c.fillText("Sale Date: "+saleDate.replace(/^SALE DATE:\s*/i,""),padding+10,y+120);
+        if(extraMeta.length){c.font="19px Arial";c.fillStyle=muted;c.fillText(extraMeta.map(v=>String(v)).join("  |  "),padding+10,y+151);}
+        if(paymentTracking){
+          const tableTop=y+177,tableWidth=cw-20,tableX=padding+10,rowH=34;
+          c.fillStyle=soft;roundedRect(c,tableX,tableTop,tableWidth,trackingRows*rowH+72,10);c.fill();
+          c.fillStyle=ink;c.font="bold 19px Arial";c.fillText("Payment Tracking",tableX+14,tableTop+24);
+          const headerY=tableTop+53;
+          c.font="bold 16px Arial";c.fillText("Date",tableX+14,headerY);
+          c.textAlign="right";c.fillText("Amount given",tableX+tableWidth*0.66,headerY);c.fillText("Balance",tableX+tableWidth-14,headerY);c.textAlign="left";
+          c.strokeStyle=divider;c.lineWidth=1;c.beginPath();c.moveTo(tableX+12,headerY+8);c.lineTo(tableX+tableWidth-12,headerY+8);c.stroke();
+          c.font="16px Arial";
+          paymentTracking.forEach((entry,index)=>{
+            const rowY=headerY+rowH*(index+1);
+            c.fillText(String(entry.date),tableX+14,rowY);
+            c.textAlign="right";c.fillText(formatMoney(entry.amount),tableX+tableWidth*0.66,rowY);c.fillText(formatMoney(entry.balance),tableX+tableWidth-14,rowY);c.textAlign="left";
+          });
+        }
       }else{
         c.font="bold 35px Arial";c.fillText("Stock Reference: "+stockRef.replace(/^STOCK REFERENCE:\s*/i,""),padding+10,y+38);
         c.font="28px Arial";c.fillStyle=muted;c.fillText("Stock-in Date: "+stockDate.replace(/^STOCK-IN DATE:\s*/i,""),padding+10,y+80);
@@ -3117,10 +3153,10 @@ function setupSalesUI(){
 .history-share-dialog{position:fixed;inset:0;z-index:10000;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px}.history-share-dialog[hidden]{display:none}.history-share-panel{width:min(100%,420px);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px}.history-share-panel h3{margin:0 0 8px;font-size:18px}.history-share-panel p{margin:0 0 14px;color:var(--muted);font-size:13px}.history-share-panel label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}.history-share-panel input{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:var(--text);font:inherit}.history-calculation-options{display:grid;gap:8px;margin-top:8px}.history-calculation-options label{display:flex;align-items:center;gap:9px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--input-bg);margin:0}.history-calculation-options input{width:18px;height:18px;accent-color:var(--green)}.history-share-dialog-actions{display:flex;gap:8px;margin-top:16px}.history-share-dialog-actions button{flex:1;min-height:42px;font-size:13px}.sale-history-list .history-card{padding:8px 10px}.sale-history-list .history-card strong{font-size:15px}.sale-history-list .history-card small{font-size:13px}.sale-history-list .history-detail{font-size:15px;line-height:1.6;margin-top:6px}.sale-history-list .history-card[data-payment-status="paid"] .history-detail .business-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sale-history-list .history-card[data-payment-status="paid"] .history-detail .business-actions button{flex:1 1 100px;min-height:32px;padding:5px 8px}.free-products-value-row span,.free-products-value-row strong{color:var(--danger-text)!important}.sale-history-list .business-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sale-history-list .business-actions button{flex:1 1 100px;min-height:32px;padding:5px 8px}.sale-checkout-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.sale-checkout-actions button{width:100%;min-height:42px;padding:8px 6px;font-size:12px}.clear-sale-cart-btn{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}.danger-action{background:var(--danger-bg)!important;color:var(--danger-text)!important;border:1px solid var(--danger-border)!important}@media(max-width:420px){.business-stat strong,.sales-overview .business-stat strong{font-size:18px}.sale-heading-right{gap:5px}.sale-type-toggle button{padding:7px 8px;font-size:12px}.sale-heading-right .cart-count{padding:4px 7px;font-size:10px}}`;
   document.head.appendChild(style);
   const shareDialog=document.createElement("div");shareDialog.id="historyShareDialog";shareDialog.className="history-share-dialog";shareDialog.hidden=true;
-  shareDialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="historyShareTitle"><h3 id="historyShareTitle">Share history PDF</h3><p id="historyShareDescription">Choose a date range to include.</p><div id="historyShareDateFields"><label for="historyShareFrom">From date</label><input type="date" id="historyShareFrom"><label for="historyShareTo">To date</label><input type="date" id="historyShareTo"></div><div id="historySaleCalculationFields" hidden><label>Sale calculation mode</label><div class="history-calculation-options"><label><input type="radio" name="historySaleCalculation" value="actual"> ACTUAL MODE calculations</label><label><input type="radio" name="historySaleCalculation" value="record"> RECORD MODE calculations</label></div></div><div class="history-share-dialog-actions"><button type="button" class="secondary" id="cancelHistoryShareBtn">Cancel</button><button type="button" class="primary" id="confirmHistoryShareBtn">Create PDF</button></div></div>';
+  shareDialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="historyShareTitle"><h3 id="historyShareTitle">Share history PDF</h3><p id="historyShareDescription">Choose a date range to include.</p><div id="historyShareDateFields"><label for="historyShareFrom">From date</label><input type="date" id="historyShareFrom"><label for="historyShareTo">To date</label><input type="date" id="historyShareTo"></div><div id="historySaleCalculationFields" hidden><label>Sale calculation mode</label><div class="history-calculation-options"><label><input type="radio" name="historySaleCalculation" value="actual"> ACTUAL MODE calculations</label><label><input type="radio" name="historySaleCalculation" value="record"> RECORD MODE calculations</label></div></div><div id="historyPaymentTrackingFields" hidden><label>Include payment tracking information?</label><div class="history-calculation-options"><label><input type="radio" name="historyPaymentTracking" value="yes"> YES</label><label><input type="radio" name="historyPaymentTracking" value="no"> NO</label></div></div><div class="history-share-dialog-actions"><button type="button" class="secondary" id="cancelHistoryShareBtn">Cancel</button><button type="button" class="primary" id="confirmHistoryShareBtn">Create PDF</button></div></div>';
   document.body.appendChild(shareDialog);
   $("cancelHistoryShareBtn").addEventListener("click",closeHistoryShareDialog);
-  $("confirmHistoryShareBtn").addEventListener("click",()=>{const type=shareDialog.dataset.historyType,id=shareDialog.dataset.historyId||null,from=$("historyShareFrom").value,to=$("historyShareTo").value,calculationMode=document.querySelector('input[name="historySaleCalculation"]:checked')?.value;if(type==="sale"&&!calculationMode){showAppAlert("Please choose ACTUAL MODE or RECORD MODE calculations.");return;}if(!id&&(!from||!to||from>to)){showAppAlert("Please select a valid date range.");return;}closeHistoryShareDialog();shareHistoryPdf(type,id,id?null:{from,to},calculationMode);});
+  $("confirmHistoryShareBtn").addEventListener("click",()=>{const type=shareDialog.dataset.historyType,id=shareDialog.dataset.historyId||null,from=$("historyShareFrom").value,to=$("historyShareTo").value,calculationMode=document.querySelector('input[name="historySaleCalculation"]:checked')?.value,includePaymentTracking=document.querySelector('input[name="historyPaymentTracking"]:checked')?.value;if(type==="sale"&&!calculationMode){showAppAlert("Please choose ACTUAL MODE or RECORD MODE calculations.");return;}if(type==="sale"&&!includePaymentTracking){showAppAlert("Please choose YES or NO for payment tracking information.");return;}if(!id&&(!from||!to||from>to)){showAppAlert("Please select a valid date range.");return;}closeHistoryShareDialog();shareHistoryPdf(type,id,id?null:{from,to},calculationMode,includePaymentTracking==="yes");});
   const mrp=$("stockMrpValue");if(mrp)mrp.closest(".business-stat").remove();
   const history=$("salesHistoryList") || document.createElement("div");
   history.id="salesHistoryList";history.classList.remove("hidden");
@@ -3546,11 +3582,11 @@ function completeSaleCheckout(paymentStatus,initialAmount,items,saleDate,oldSale
     if(old||fresh||next.inventory[key])next.inventory[key]={product:fresh?.product||old?.product||next.inventory[key]?.product,quantity:adjusted,updatedAt:now};
   }
   const total=saleTotal(newItems);
-  if(sale&&!newItems.length){next.sales=next.sales.filter(s=>s.id!==sale.id);if(!saveBusinessData(next))return;editingSaleId=null;cart=[];cartName="";cartMode=currentMode;$("cartName").value="";saleType="actual";$("saleDateInput").value=formatLocalDateTimeInput(new Date());saveCartToStorage();renderCart();renderInventory();renderSalesHistory();renderSalesOverview();setStatus("Sale fully returned. The sale record was removed and deducted stock was restored.");return;}
+  if(sale&&!newItems.length){next.sales=next.sales.filter(s=>s.id!==sale.id);if(!saveBusinessData(next))return;editingSaleId=null;cart=[];cartName="";cartMode=currentMode;$("cartName").value="";$("saleDateInput").value=formatLocalDateTimeInput(new Date());saveCartToStorage();renderCart();renderInventory();renderSalesHistory();renderSalesOverview();setStatus("Sale fully returned. The sale record was removed and deducted stock was restored.");return;}
   if(!sale){const amount=Number(initialAmount)||0;if(!Number.isFinite(amount)||amount<0||amount>total){showAppAlert("The amount received must be between zero and the sale value. No sale was saved.");return;}const entries=[{date:saleDate,amount}],status=total-amount<=0?"paid":amount>0?"partial":paymentStatus==="unknown"?"unknown":"unpaid";next.sales.unshift({id:makeRecordId(),createdAt:now,saleDate,saleType,stockDeducted:true,paymentStatus:status,paymentEntries:entries,customerName:cartName.trim(),items:newItems,total,revisions:[]});}
   else{sale.revisions=Array.isArray(sale.revisions)?sale.revisions:[];sale.revisions.push({revisedAt:now,previousTotal:sale.total,previousItems:JSON.parse(JSON.stringify(sale.items)),previousSaleType:oldType,previousSaleDate:sale.saleDate||sale.createdAt});sale.items=newItems;sale.total=total;sale.saleType=saleType;sale.stockDeducted=true;sale.saleDate=saleDate;sale.updatedAt=now;sale.customerName=cartName.trim()||sale.customerName||"";sale.paymentEntries=Array.isArray(sale.paymentEntries)?sale.paymentEntries:[{date:sale.saleDate||sale.createdAt,amount:oldSale?.paymentStatus==="paid"?Number(oldSale.total)||0:0}];sale.paymentStatus=salePaymentStatus(sale);}
   if(!saveBusinessData(next))return;
-  const savedType=saleType;editingSaleId=null;cart=[];cartName="";cartMode=currentMode;$("cartName").value="";saleType="actual";$("saleDateInput").value=formatLocalDateTimeInput(new Date());saveCartToStorage();renderCart();renderInventory();renderSalesHistory();renderSalesOverview();
+  const savedType=saleType;editingSaleId=null;cart=[];cartName="";cartMode=currentMode;$("cartName").value="";$("saleDateInput").value=formatLocalDateTimeInput(new Date());saveCartToStorage();renderCart();renderInventory();renderSalesHistory();renderSalesOverview();
   setStatus(savedType==="actual"?"Actual Sale saved. Stock has been deducted.":"Record Sale saved. Stock has been deducted; Record-mode pricing was applied.");
 }
 async function deleteSale(id){
@@ -3618,9 +3654,9 @@ function openHistoryShareDialog(type,id=null){
   const dialog=$("historyShareDialog"),min=new Date(Math.min(...dates.map(d=>d.getTime()))),max=new Date(Math.max(...dates.map(d=>d.getTime())));
   $("historyShareTitle").textContent="Share "+(type==="sale"?"Sale":"Stock-in")+" History PDF";
   $("historyShareDescription").textContent=id?"Choose how product DP and sale totals should be calculated for this sale PDF.":"Select a date range. Only matching records will be included.";
-  $("historyShareDateFields").hidden=Boolean(id);$("historySaleCalculationFields").hidden=type!=="sale";$("historyShareFrom").value=historyLocalDate(min);$("historyShareTo").value=historyLocalDate(max);document.querySelectorAll('input[name="historySaleCalculation"]').forEach(option=>option.checked=false);dialog.dataset.historyType=type;dialog.dataset.historyId=id||"";dialog.hidden=false;
+  $("historyShareDateFields").hidden=Boolean(id);$("historySaleCalculationFields").hidden=type!=="sale";$("historyPaymentTrackingFields").hidden=type!=="sale";$("historyShareFrom").value=historyLocalDate(min);$("historyShareTo").value=historyLocalDate(max);document.querySelectorAll('input[name="historySaleCalculation"],input[name="historyPaymentTracking"]').forEach(option=>option.checked=false);dialog.dataset.historyType=type;dialog.dataset.historyId=id||"";dialog.hidden=false;
 }
-async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual"){
+async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual",includePaymentTracking=false){
   const isSale=type==="sale",source=isSale?(businessData.sales||[]):(businessData.stockIns||[]);
   let records=id?source.filter(r=>r.id===id):source.slice();
   if(range)records=records.filter(r=>{const d=historyRecordDate(r,type);return d&&historyLocalDate(d)>=range.from&&historyLocalDate(d)<=range.to;});
@@ -3652,7 +3688,17 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual")
       "STOCK VALUE BEFORE: "+(hasStockValueSnapshot(record.stockValueBefore)?historyPdfMoney(record.stockValueBefore):"Not recorded"),
       "STOCK VALUE AFTER: "+(hasStockValueSnapshot(record.stockValueAfter)?historyPdfMoney(record.stockValueAfter):"Not recorded")
     ];
-    await pdfAddCartSnapshot(doc,{name:isSale?"SALE CART":"STOCK-IN CART",dateText:stamp,cart:items,cartMode:isSale?"selling":"stocking",metaLines});
+    const paymentTracking=isSale&&includePaymentTracking?(()=>{
+      const entries=Array.isArray(record.paymentEntries)?record.paymentEntries:[];
+      let paid=0;
+      return entries.map(entry=>{
+        const amount=Number(entry.amount)||0;
+        paid+=amount;
+        const entryDate=new Date(entry.date||record.saleDate||record.createdAt);
+        return {date:Number.isNaN(entryDate.getTime())?"Date unavailable":entryDate.toLocaleDateString("en-IN"),amount,balance:(Number(record.total)||0)-paid};
+      });
+    })():null;
+    await pdfAddCartSnapshot(doc,{name:isSale?"SALE CART":"STOCK-IN CART",dateText:stamp,cart:items,cartMode:isSale?"selling":"stocking",metaLines,paymentTracking});
   }
   const dateRange=range?range.from+"_TO_"+range.to:"ALL_"+pdfDateStamp();
   let filename;
