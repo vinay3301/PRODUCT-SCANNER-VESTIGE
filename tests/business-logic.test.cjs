@@ -1260,6 +1260,49 @@ test("Manual search Telugu toggle is isolated, persistent, and display-only", ()
   assert.ok(html.includes('return names[key] || product?.name || "Product"'));
 });
 
+
+test("Numeric manual search matches DP or MRP within plus or minus ten, nearest first", () => {
+  const start = html.indexOf("function findManualProductMatches(query)");
+  const end = html.indexOf("\\nfunction getManualProductStockStatus", start);
+  assert.ok(start >= 0 && end > start, "Could not locate manual product search function");
+  const source = html.slice(start, end);
+  const sandbox = { normalizeText: value => String(value || "").toLowerCase(), products: [
+    { name: "DP exact", DP: 200, MRP: 250 },
+    { name: "MRP near", DP: 150, MRP: 205 },
+    { name: "DP lower edge", DP: 190, MRP: 260 },
+    { name: "Outside range", DP: 211, MRP: 300 }
+  ] };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  assert.deepEqual(Array.from(sandbox.findManualProductMatches("200"), p => p.name), ["DP exact", "MRP near", "DP lower edge"]);
+  assert.deepEqual(Array.from(sandbox.findManualProductMatches("₹200"), p => p.name), ["DP exact", "MRP near", "DP lower edge"]);
+});
+
+test("Sale history PDF asks whether to include payment tracking and renders its existing ledger", () => {
+  assert.ok(html.includes('name="historyPaymentTracking" value="yes"'));
+  assert.ok(html.includes('name="historyPaymentTracking" value="no"'));
+  assert.match(html, /includePaymentTracking===\\"yes\\"/);
+  assert.match(html, /record\.paymentEntries/);
+  assert.match(html, /Payment Tracking/);
+  assert.match(html, /Amount given/);
+  assert.match(html, /Balance/);
+  assert.match(html, /topH=isSale\?175\+\(paymentTracking\?90\+trackingRows\*34\):140/);
+});
+
+test("Sale PDF payment status and date are laid out on separate lines", () => {
+  assert.match(html, /c\.fillText\("Payment:"[^\\n]*y\+78\)/);
+  assert.match(html, /c\.fillText\("Sale Date:"[^\\n]*y\+120\)/);
+  assert.doesNotMatch(html, /c\.fillText\("\\|"[^\\n]*y\+78\)/);
+});
+
+test("Checkout retains selected Actual or Record mode for the next sale", () => {
+  const checkoutStart = html.indexOf("function completeSaleCheckout(");
+  const checkoutEnd = html.indexOf("\\nfunction ", checkoutStart + 10);
+  assert.ok(checkoutStart >= 0 && checkoutEnd > checkoutStart);
+  const checkout = html.slice(checkoutStart, checkoutEnd);
+  assert.doesNotMatch(checkout, /saleType="actual"/);
+});
+
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {
