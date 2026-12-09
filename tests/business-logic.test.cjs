@@ -998,7 +998,7 @@ test("Manual search stock status reflects dealer inventory quantities", () => {
   assert.match(html, /stock\.textContent = stockStatus/);
 
   const start = html.indexOf("function getManualProductStockStatus(product)");
-  const end = html.indexOf("\nfunction renderManualProductSearch()", start);
+  const end = html.indexOf("\nfunction getManualProductStockStatus(product)", start);
   assert.ok(start >= 0 && end > start, "Could not locate manual search stock-status helper");
   const context = {
     businessData: {
@@ -1299,7 +1299,7 @@ test("Sale PDF payment status and date are laid out on separate lines", () => {
 
 test("Checkout retains selected Actual or Record mode for the next sale", () => {
   const checkoutStart = html.indexOf("function completeSaleCheckout(");
-  const checkoutEnd = html.indexOf("function postSale()", checkoutStart);
+  const checkoutEnd = html.indexOf("async function deleteSale(", checkoutStart);
   assert.ok(checkoutStart >= 0 && checkoutEnd > checkoutStart, "Could not locate sale checkout function");
   const checkout = html.slice(checkoutStart, checkoutEnd);
   assert.doesNotMatch(checkout, /saleType="actual"/);
