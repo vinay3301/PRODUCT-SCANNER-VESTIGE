@@ -998,7 +998,7 @@ test("Manual search stock status reflects dealer inventory quantities", () => {
   assert.match(html, /stock\.textContent = stockStatus/);
 
   const start = html.indexOf("function getManualProductStockStatus(product)");
-  const end = html.indexOf("\nfunction getManualProductDisplayName(product)", start);
+  const end = html.indexOf("\nfunction ", start + 1);
   assert.ok(start >= 0 && end > start, "Could not locate manual search stock-status helper");
   const context = {
     businessData: {
@@ -1263,7 +1263,7 @@ test("Manual search Telugu toggle is isolated, persistent, and display-only", ()
 
 test("Numeric manual search matches DP or MRP within plus or minus ten, nearest first", () => {
   const start = html.indexOf("function findManualProductMatches(query)");
-  const end = html.indexOf("\nfunction getManualProductStockStatus", start);
+  const end = html.indexOf("\nfunction ", start + 1);
   assert.ok(start >= 0 && end > start, "Could not locate manual product search function");
   const source = html.slice(start, end);
   const sandbox = { normalizeText: value => String(value || "").toLowerCase(), products: [
