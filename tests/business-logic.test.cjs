@@ -1286,12 +1286,14 @@ test("Sale history PDF asks whether to include payment tracking and renders its 
   assert.ok(html.includes("Payment Tracking"));
   assert.ok(html.includes("Amount given"));
   assert.ok(html.includes("Balance"));
-  assert.ok(html.includes("trackingRows*40"));
+  assert.ok(html.includes("trackingRows*48"));
   const pdfSource = html.slice(html.indexOf("function createCartImage("), html.indexOf("async function pdfAddCartSnapshot("));
   assert.ok(pdfSource.indexOf('c.fillText("Cart Summary"') < pdfSource.indexOf('c.fillText("Payment Tracking"'));
-  assert.ok(pdfSource.includes('const trackingPanelHeight=paymentTracking?116+trackingRows*40:0'));
-  assert.ok(pdfSource.includes('trackingBg="#EAF3FA"'));
+  assert.ok(pdfSource.includes('const trackingPanelHeight=paymentTracking?112+trackingRows*48:0'));
+  assert.ok(pdfSource.includes('summaryH=(isSale?450:375)+trackingPanelHeight'));
+  assert.ok(pdfSource.includes('index===paymentTracking.length-1?"#c62828":green'));
   assert.ok(pdfSource.includes('c.font="bold 29px Arial"'));
+  assert.ok(pdfSource.includes("sectionTop=y+summaryH-trackingPanelHeight"));
   assert.ok(pdfSource.includes('c.font="29px Arial"'));
   assert.ok(!pdfSource.includes("const tableTop=y+177"));
 });

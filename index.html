@@ -2669,10 +2669,10 @@ function createCartImage(cartData, includeLayout = false) {
       const extraMeta=meta.filter(line=>/^(SALE TYPE:|CALCULATION:|STOCK VALUE BEFORE:|STOCK VALUE AFTER:)/i.test(String(line)));
       const paymentTracking=isSale&&Array.isArray(cartData.paymentTracking)?cartData.paymentTracking:null;
       const trackingRows=paymentTracking?paymentTracking.length:0;
-      const trackingPanelHeight=paymentTracking?116+trackingRows*40:0;
-      const topH=isSale?175:140,summaryH=isSale?450:375,gap=12,summaryGap=28;
+      const trackingPanelHeight=paymentTracking?112+trackingRows*48:0;
+      const topH=isSale?175:140,summaryH=(isSale?450:375)+trackingPanelHeight,gap=12,summaryGap=28;
       const rowsHeight=rows.reduce((sum,row)=>sum+row.h,0)+Math.max(0,rows.length-1)*gap;
-      const height=padding+topH+rowsHeight+summaryGap+summaryH+trackingPanelHeight+70;
+      const height=padding+topH+rowsHeight+summaryGap+summaryH+70;
       const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
       const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,width,height);
       const bg="#eef6ee",border="#c6d9cc",muted="#59645e",ink="#101b15",green="#08783e",soft="#e1eee3",divider="#d5e3d8";
@@ -2747,23 +2747,22 @@ function createCartImage(cartData, includeLayout = false) {
         summary("Total DP",formatCartMoney(amount),y+286,true);
         summary("Total PV",pv.toLocaleString("en-IN",{maximumFractionDigits:2}),y+344,false);
       }
-      y+=summaryH+24;
       if(paymentTracking){
-        const tableX=padding,tableWidth=cw,rowH=40,panelHeight=trackingPanelHeight;
-        const trackingBg="#EAF3FA",trackingBorder="#C9DCEB",trackingInk="#243F56",trackingDivider="#D3E2ED";
-        c.fillStyle=trackingBg;roundedRect(c,tableX,y,tableWidth,panelHeight,22);c.fill();
-        c.strokeStyle=trackingBorder;c.lineWidth=2;c.stroke();
-        c.fillStyle=trackingInk;c.font="bold 35px Arial";c.fillText("Payment Tracking",tableX+34,y+48);
-        const headerY=y+91;
-        c.font="bold 29px Arial";c.fillText("Date",tableX+34,headerY);
-        c.textAlign="right";c.fillText("Amount given",tableX+tableWidth*0.66,headerY);c.fillText("Balance",tableX+tableWidth-34,headerY);c.textAlign="left";
-        c.strokeStyle=trackingDivider;c.lineWidth=2;c.beginPath();c.moveTo(tableX+34,headerY+12);c.lineTo(tableX+tableWidth-34,headerY+12);c.stroke();
+        const tableX=padding+34,tableWidth=cw-68,rowH=48,sectionTop=y+summaryH-trackingPanelHeight;
+        c.fillStyle=ink;c.font="bold 35px Arial";c.fillText("Payment Tracking",tableX,sectionTop+43);
+        const headerY=sectionTop+88;
+        c.fillStyle=ink;c.font="bold 29px Arial";c.fillText("Date",tableX,headerY);
+        c.fillStyle=green;c.textAlign="right";c.fillText("Amount given",tableX+tableWidth*0.66,headerY);
+        c.fillStyle=ink;c.fillText("Balance",tableX+tableWidth,headerY);c.textAlign="left";
+        c.strokeStyle=divider;c.lineWidth=2;c.beginPath();c.moveTo(tableX,headerY+12);c.lineTo(tableX+tableWidth,headerY+12);c.stroke();
         paymentTracking.forEach((entry,index)=>{
-          const rowY=y+136+rowH*index;
-          c.fillStyle=trackingInk;c.font="29px Arial";c.fillText(String(entry.date),tableX+34,rowY);
-          c.font="bold 31px Arial";c.textAlign="right";c.fillText(formatMoney(entry.amount),tableX+tableWidth*0.66,rowY);c.fillText(formatMoney(entry.balance),tableX+tableWidth-34,rowY);c.textAlign="left";
+          const rowY=headerY+rowH*(index+1);
+          c.fillStyle=ink;c.font="29px Arial";c.fillText(String(entry.date),tableX,rowY);
+          c.fillStyle=green;c.font="bold 31px Arial";c.textAlign="right";c.fillText(formatMoney(entry.amount),tableX+tableWidth*0.66,rowY);
+          c.fillStyle=index===paymentTracking.length-1?"#c62828":green;c.fillText(formatMoney(entry.balance),tableX+tableWidth,rowY);c.textAlign="left";
         });
       }
+      y+=summaryH+24;
       c.fillStyle="#839087";c.font="17px Arial";c.textAlign="center";c.fillText("Product Scanner",width/2,height-24);c.textAlign="left";
       canvas.toBlob(blob=>blob?resolve(includeLayout?{blob,cardBounds,summaryTop,height}:blob):reject(new Error("Could not generate cart image.")),"image/png");
     }catch(error){reject(error);}
