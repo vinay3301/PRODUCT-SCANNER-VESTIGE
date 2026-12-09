@@ -605,3 +605,11 @@ or live D1 state; verify those independently.
 - The YES/NO inclusion choice, ledger entries, dates, amounts, balance calculations,
   sale totals, and all non-PDF workflows remain unchanged. Frontend PDF presentation
   and its regression tests only; no Worker/API/D1/Wrangler/deployment changes.
+
+
+## PDF summary and payment tracking layout correction
+
+- Cart Summary remains directly after the final product card, with the existing PDF pagination retaining complete product cards and summary placement.
+- Payment Tracking is integrated inside the same Cart Summary card, using its pale-green background, border, typography scale, spacing and table structure.
+- Amount given values are green. Previous balance entries are green; only the latest (last) balance entry is red. Dates remain normal dark text.
+- The same renderer applies to new and historical sale-sharing PDFs. Existing payment entries, balance calculations, YES/NO inclusion, sale totals, stock and storage logic remain unchanged. Frontend PDF rendering/tests/docs only.
