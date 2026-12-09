@@ -998,7 +998,7 @@ test("Manual search stock status reflects dealer inventory quantities", () => {
   assert.match(html, /stock\.textContent = stockStatus/);
 
   const start = html.indexOf("function getManualProductStockStatus(product)");
-  const end = html.indexOf("\nfunction renderManualProductSearch()", start);
+  const end = html.indexOf("\nfunction ", start + 1);
   assert.ok(start >= 0 && end > start, "Could not locate manual search stock-status helper");
   const context = {
     businessData: {
@@ -1258,6 +1258,51 @@ test("Manual search Telugu toggle is isolated, persistent, and display-only", ()
   assert.ok(teluguNames.includes('"vestige kido shake": "వెస్టిజ్ కిడో షేక్"'));
   assert.equal((teluguNames.match(/^  "/gm) || []).length, 192);
   assert.ok(html.includes('return names[key] || product?.name || "Product"'));
+});
+
+
+test("Numeric manual search matches DP or MRP within plus or minus ten, nearest first", () => {
+  const start = html.indexOf("function findManualProductMatches(query)");
+  const end = html.indexOf("\nfunction ", start + 1);
+  assert.ok(start >= 0 && end > start, "Could not locate manual product search function");
+  const source = html.slice(start, end);
+  const sandbox = { normalizeText: value => String(value || "").toLowerCase(), products: [
+    { name: "DP exact", DP: 200, MRP: 250 },
+    { name: "MRP near", DP: 150, MRP: 205 },
+    { name: "DP lower edge", DP: 190, MRP: 260 },
+    { name: "Outside range", DP: 211, MRP: 300 }
+  ] };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  assert.deepEqual(Array.from(sandbox.findManualProductMatches("200"), p => p.name), ["DP exact", "MRP near", "DP lower edge"]);
+  assert.deepEqual(Array.from(sandbox.findManualProductMatches("₹200"), p => p.name), ["DP exact", "MRP near", "DP lower edge"]);
+});
+
+test("Sale history PDF asks whether to include payment tracking and renders its existing ledger", () => {
+  assert.ok(html.includes('name="historyPaymentTracking" value="yes"'));
+  assert.ok(html.includes('name="historyPaymentTracking" value="no"'));
+  assert.ok(html.includes('includePaymentTracking==="yes"'));
+  assert.ok(html.includes("record.paymentEntries"));
+  assert.ok(html.includes("Payment Tracking"));
+  assert.ok(html.includes("Amount given"));
+  assert.ok(html.includes("Balance"));
+  assert.ok(html.includes("trackingRows*34"));
+});
+
+test("Sale PDF payment status and date are laid out on separate lines", () => {
+  assert.ok(html.includes('c.fillText("Payment: "'));
+  assert.ok(html.includes('c.fillText("Sale Date: "'));
+  assert.ok(html.includes('padding+10,y+78'));
+  assert.ok(html.includes('padding+10,y+120'));
+  assert.ok(!html.includes('c.fillText("|",padding+230,y+78)'));
+});
+
+test("Checkout retains selected Actual or Record mode for the next sale", () => {
+  const checkoutStart = html.indexOf("function completeSaleCheckout(");
+  const checkoutEnd = html.indexOf("async function deleteSale(", checkoutStart);
+  assert.ok(checkoutStart >= 0 && checkoutEnd > checkoutStart, "Could not locate sale checkout function");
+  const checkout = html.slice(checkoutStart, checkoutEnd);
+  assert.doesNotMatch(checkout, /saleType="actual"/);
 });
 
 (async () => {

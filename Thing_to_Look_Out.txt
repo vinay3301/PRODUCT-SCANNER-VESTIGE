@@ -48,7 +48,10 @@ PROTECTED ARCHITECTURE
   Tesseract.js v5 OCR and Browser Camera API/getUserMedia lifecycle.
 - Manual search is above camera and searches the already-loaded catalogue;
   no API request per keystroke. Each typed term must begin a product-name word.
-  Exact full-name match first; remaining matches alphabetical.
+  Exact full-name match first; remaining matches alphabetical. Numeric-only
+  queries match products whose catalogue DP or MRP is within ±₹10 of the
+  entered amount, sorted by nearest price first; name-search behaviour is
+  otherwise unchanged.
 - Selecting a result immediately displays product details. Search result rows
   show product name and local dealer stock status.
 - Telugu toggle changes display names only; matching remains English. Keep the
