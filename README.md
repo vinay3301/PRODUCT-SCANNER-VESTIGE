@@ -344,9 +344,18 @@ A registered dealer sees a small scalloped badge immediately after the dealer na
 | Red badge with a white exclamation mark | **Sync failed or offline** | The cloud could not currently be reached or the last synchronisation failed. Changes are kept in the browser's local data while the app attempts to recover connectivity. |
 | Purple badge with a white exclamation mark | **Sync conflict** | The cloud version and the pending local version do not agree. Automatic syncing is paused to avoid silently overwriting newer data. |
 
-The full status explanation is available from the badge's hover tooltip or keyboard focus. On touch devices, press/hold the badge if the browser exposes its title tooltip; the colour and symbol are intended to provide the immediate at-a-glance status. The badge is shown for registered dealer sessions, not Guest mode.
+Tap the badge to open **Cloud Sync Details**. The same panel opens with Enter or Space when the badge has keyboard focus. It shows the stage where the latest recorded failure occurred, the available error message and HTTP status, the browser online/offline state, and a reminder that local data remains on this device. The badge is shown for registered dealer sessions, not Guest mode. The panel is diagnostic only: it does not retry a request, upload data, change local records, or clear a conflict.
 
 The browser's online/offline events update the badge. When connectivity returns, the app attempts to resume queued synchronisation. A green badge is the confirmation to look for after reconnecting; merely seeing the browser come back online does not prove that the cloud write has completed.
+
+
+### Cloud Sync Details panel
+
+- Tap the dealer's coloured sync badge to inspect the latest recorded sync error; keyboard users can focus the badge and press Enter or Space.
+- The panel reports whether the issue occurred during initial cloud loading, preparing a local pending snapshot, uploading dealer changes, or a cloud-version conflict. It includes an HTTP status and error type when available, plus the browser's current online/offline report.
+- Error text is length-limited and common credential/URL patterns are redacted. PINs, bearer tokens, secrets, and business records are not intentionally displayed.
+- A successful cloud load or upload clears the previous diagnostic. The panel does not retry requests or modify local/cloud data. Existing local-first saving, recovery snapshots, version-conflict protection, and manual backup guidance remain unchanged.
+- If the panel says no detailed error has been recorded, the current badge status has no retained request failure to show yet. Keep the page open, reproduce the issue if safe, then tap the badge again.
 
 ### Cloud data recovery behaviour
 
