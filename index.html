@@ -1247,6 +1247,7 @@ function recordCloudSyncDiagnostic(stage,error){
   const safe=raw.replace(/Bearer\s+[^\s]+/gi,"Bearer [hidden]").replace(/(?:pin|password)\s*[:=]?\s*\d{4,}/gi,"[credential hidden]").replace(/https?:\/\/[^\s]+/gi,"[URL hidden]").slice(0,700);
   cloudSyncDiagnostic={stage:String(stage||"Cloud synchronisation"),message:safe||"No error message was provided.",status:Number.isFinite(Number(error?.status))?Number(error.status):null,name:String(error?.name||"Error").slice(0,80),recordedAt:new Date().toISOString()};
 }
+function clearCloudSyncDiagnostic(){cloudSyncDiagnostic={stage:"",message:"",status:null,name:"",recordedAt:""};}
 function openCloudSyncDiagnostic(){
   const details=cloudSyncDiagnostic.message?cloudSyncDiagnostic:{stage:"Current sync status",message:"No detailed sync error has been recorded in this session.",status:null,name:"",recordedAt:""};
   const lines=["Stage: "+details.stage,"Details: "+details.message];
@@ -1454,7 +1455,7 @@ async function prepareDealerCloudData(){
       cloudSyncStartupMessage="No cloud records were found yet. If your stock or sales history is already saved in another browser, sign in there first before making changes here.";
     }
   }
-  cloudSyncConflict=false;cloudSyncEnabled=true;cloudSyncBootstrapping=true;
+  clearCloudSyncDiagnostic();cloudSyncConflict=false;cloudSyncEnabled=true;cloudSyncBootstrapping=true;
 }
 function collectDealerCloudData(){
   return {businessData:normalizeBusinessData(businessData),
@@ -1485,7 +1486,7 @@ async function flushDealerCloudSync(){
       cloudDataVersion=saved.version;
       if(localStorage.getItem(dealerCloudPendingKey())===serialized)localStorage.removeItem(dealerCloudPendingKey());
     }
-    setCloudStatus("All changes synced to your account.","success");
+    clearCloudSyncDiagnostic();setCloudStatus("All changes synced to your account.","success");
   }catch(error){
     recordCloudSyncDiagnostic(error.status===409?"Cloud version conflict":"Uploading dealer changes",error);
     if(error.status===409){cloudSyncConflict=true;setCloudStatus("Sync conflict: cloud data changed in another browser. Your local changes are preserved on this device. Do not clear browser data; export a backup before switching devices.","error");}
