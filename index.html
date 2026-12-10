@@ -1537,7 +1537,7 @@ async function initializeAppForIdentity(){
   else if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setCloudStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.","error");
   else if(authIdentity.type==="dealer"&&cloudSyncEnabled)setCloudStatus("Connected to your account. Changes sync automatically.","success");
   if(authIdentity.type==="dealer"){
-    window.addEventListener("offline",()=>setCloudStatus("You are offline. Changes remain saved on this device and will sync when the connection returns.","error"));
+    window.addEventListener("offline",()=>{recordCloudSyncDiagnostic("Network connection",new Error("The browser reports that this device is offline."));setCloudStatus("You are offline. Changes remain saved on this device and will sync when the connection returns.","error");});
     window.addEventListener("online",()=>{
       if(cloudSyncConflict){setCloudStatus("Sync conflict: cloud data changed in another browser. Resolve the conflict before continuing.","error");return;}
       if(cloudSyncEnabled){setCloudStatus("Connection restored. Syncing your changes…","info");if(cloudSyncPending)scheduleDealerCloudSync();else{cloudSyncPending=true;scheduleDealerCloudSync();}}
