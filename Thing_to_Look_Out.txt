@@ -613,3 +613,27 @@ or live D1 state; verify those independently.
 - Payment Tracking is integrated inside the same Cart Summary card, using its pale-green background, border, typography scale, spacing and table structure.
 - Amount given values are green. Previous balance entries are green; only the latest (last) balance entry is red. Dates remain normal dark text.
 - The same renderer applies to new and historical sale-sharing PDFs. Existing payment entries, balance calculations, YES/NO inclusion, sale totals, stock and storage logic remain unchanged. Frontend PDF rendering/tests/docs only.
+
+## Cloud sync diagnostic badge popup (approved frontend-only change)
+
+- Registered-dealer sync badge is tappable; Enter/Space also opens the same accessible
+  "Cloud Sync Details" dialog. Guest mode remains unchanged and does not show the badge.
+- Diagnostics retain the latest failure stage (initial cloud loading, local pending
+  snapshot preparation, upload, offline state, or version conflict), error message,
+  HTTP status when available, error type and timestamp in memory only.
+- The dialog reports browser online/offline state and reminds the dealer to preserve
+  local browser data. It does not retry, upload, delete, overwrite, or otherwise mutate
+  local or cloud records.
+- Common bearer-token, PIN/password and URL patterns are redacted from displayed
+  error text; the text is length-limited. Never add tokens, PINs, secrets, or business
+  records to diagnostic output.
+- A successful initial cloud load or successful upload clears the previous error.
+  Existing local-first writes, pending snapshots, recovery copies, D1 version checks,
+  conflict pause, authentication/session behavior and Worker/API/D1 configuration
+  are unchanged.
+- Files changed for this feature: index.html, tests/dealer-login-ui.test.cjs,
+  README.md, and this guide. No Worker, migration, Wrangler config, service worker,
+  live Cloudflare setting, or dealer data was changed.
+- Regression coverage asserts badge interaction, keyboard activation, error capture,
+  redaction, online-state reporting and diagnostic clearing. Full CI and dry-run
+  verification must pass before this change is considered ready.

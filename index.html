@@ -279,7 +279,7 @@ button:disabled {
   margin:8px 3px 12px;
   overflow-wrap:anywhere;
 }
-.dealer-identity{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}.cloud-sync-indicator{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:0;flex:0 0 18px;cursor:help;outline-offset:2px}
+.dealer-identity{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}.cloud-sync-indicator{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:0;flex:0 0 18px;cursor:pointer;outline-offset:2px}
 .cloud-sync-indicator svg{display:block;width:100%;height:100%;overflow:visible}
 .cloud-sync-indicator .cloud-sync-outer{fill:var(--cloud-sync-color,#16a34a)}
 .cloud-sync-indicator .cloud-sync-symbol{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
@@ -1241,6 +1241,22 @@ let authIdentity = {type:"guest",id:"guest",name:"Guest"};
 let appInitialized = false;
 let cloudDataVersion = 0, cloudSyncEnabled = false, cloudSyncBootstrapping = false, cloudSyncTimer = null;
 let cloudSyncInFlight = false, cloudSyncPending = false, cloudSyncConflict = false, cloudSyncStartupMessage = "";
+let cloudSyncDiagnostic = {stage:"",message:"",status:null,name:"",recordedAt:""};
+function recordCloudSyncDiagnostic(stage,error){
+  const raw=error&&error.message?String(error.message):String(error||"Cloud sync failed.");
+  const safe=raw.replace(/Bearer\s+[^\s]+/gi,"Bearer [hidden]").replace(/(?:pin|password)\s*[:=]?\s*\d{4,}/gi,"[credential hidden]").replace(/https?:\/\/[^\s]+/gi,"[URL hidden]").slice(0,700);
+  cloudSyncDiagnostic={stage:String(stage||"Cloud synchronisation"),message:safe||"No error message was provided.",status:error?.status!==undefined&&error?.status!==null&&Number.isFinite(Number(error.status))?Number(error.status):null,name:String(error?.name||"Error").slice(0,80),recordedAt:new Date().toISOString()};
+}
+function clearCloudSyncDiagnostic(){cloudSyncDiagnostic={stage:"",message:"",status:null,name:"",recordedAt:""};}
+function openCloudSyncDiagnostic(){
+  const details=cloudSyncDiagnostic.message?cloudSyncDiagnostic:{stage:"Current sync status",message:"No detailed sync error has been recorded in this session.",status:null,name:"",recordedAt:""};
+  const lines=["Stage: "+details.stage,"Details: "+details.message];
+  if(details.status!==null)lines.push("HTTP status: "+details.status);
+  if(details.name)lines.push("Error type: "+details.name);
+  lines.push("Connection: "+(navigator.onLine?"Browser reports online":"Browser reports offline"));
+  lines.push("Local data is retained on this device. Do not clear browser data while investigating.");
+  void showAppAlert(lines.join("\n"),"Cloud Sync Details");
+}
 
 // ==========================================
 // ELEMENTS
@@ -1439,7 +1455,7 @@ async function prepareDealerCloudData(){
       cloudSyncStartupMessage="No cloud records were found yet. If your stock or sales history is already saved in another browser, sign in there first before making changes here.";
     }
   }
-  cloudSyncConflict=false;cloudSyncEnabled=true;cloudSyncBootstrapping=true;
+  clearCloudSyncDiagnostic();cloudSyncConflict=false;cloudSyncEnabled=true;cloudSyncBootstrapping=true;
 }
 function collectDealerCloudData(){
   return {businessData:normalizeBusinessData(businessData),
@@ -1449,7 +1465,7 @@ function collectDealerCloudData(){
 function scheduleDealerCloudSync(){
   if(authIdentity.type!=="dealer"||!cloudSyncEnabled||cloudSyncBootstrapping||cloudSyncConflict)return;
   try{localStorage.setItem(dealerCloudPendingKey(),JSON.stringify({expectedVersion:cloudDataVersion,data:collectDealerCloudData()}));}
-  catch(error){setCloudStatus("Could not prepare cloud sync. Your latest changes remain on this device; export a backup before closing this browser.","error");console.error(error);return;}
+  catch(error){recordCloudSyncDiagnostic("Preparing local changes for cloud sync",error);setCloudStatus("Could not prepare cloud sync. Your latest changes remain on this device; export a backup before closing this browser.","error");console.error(error);return;}
   cloudSyncPending=true;
   setCloudStatus("Changes saved on this device. Syncing to your account…","info");
   if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
@@ -1470,8 +1486,9 @@ async function flushDealerCloudSync(){
       cloudDataVersion=saved.version;
       if(localStorage.getItem(dealerCloudPendingKey())===serialized)localStorage.removeItem(dealerCloudPendingKey());
     }
-    setCloudStatus("All changes synced to your account.","success");
+    clearCloudSyncDiagnostic();setCloudStatus("All changes synced to your account.","success");
   }catch(error){
+    recordCloudSyncDiagnostic(error.status===409?"Cloud version conflict":"Uploading dealer changes",error);
     if(error.status===409){cloudSyncConflict=true;setCloudStatus("Sync conflict: cloud data changed in another browser. Your local changes are preserved on this device. Do not clear browser data; export a backup before switching devices.","error");}
     else setCloudStatus("Cloud sync failed. Your latest changes remain saved on this device; check your connection and try again.","error");
     console.error("Dealer cloud sync failed:",error);
@@ -1485,7 +1502,7 @@ async function initializeAppForIdentity(){
   if(appInitialized)return;
   if(authIdentity.type==="dealer"){
     try{await prepareDealerCloudData();}
-    catch(error){cloudSyncEnabled=false;cloudSyncBootstrapping=false;cloudSyncStartupMessage=error.message||"Cloud sync is unavailable. Your local data has been preserved on this device.";console.error("Dealer cloud data could not be prepared:",error);}
+    catch(error){recordCloudSyncDiagnostic("Initial cloud data loading after login",error);cloudSyncEnabled=false;cloudSyncBootstrapping=false;cloudSyncStartupMessage=error.message||"Cloud sync is unavailable. Your local data has been preserved on this device.";console.error("Dealer cloud data could not be prepared:",error);}
   }
   appInitialized=true;
   document.body.classList.add("app-active");
@@ -1493,6 +1510,12 @@ async function initializeAppForIdentity(){
   $("headerUserRow").hidden=authIdentity.type!=="dealer";
   $("dealerGreeting").textContent=authIdentity.type==="dealer"?"Hello!, "+authIdentity.name:"";
   $("logoutBtn").hidden=authIdentity.type!=="dealer";
+  const syncBadge=$("cloudSyncIndicator");
+  if(syncBadge&&authIdentity.type==="dealer"){
+    syncBadge.setAttribute("role","button");syncBadge.setAttribute("aria-haspopup","dialog");syncBadge.setAttribute("aria-label","Open cloud sync details");
+    syncBadge.addEventListener("click",openCloudSyncDiagnostic);
+    syncBadge.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openCloudSyncDiagnostic();}});
+  }
   initializeManualSearchLanguage();
   $("searchLanguageToggleBtn").addEventListener("click",toggleManualSearchLanguage);
   $("manualProductSearch").addEventListener("input",renderManualProductSearch);
@@ -1514,7 +1537,7 @@ async function initializeAppForIdentity(){
   else if(authIdentity.type==="dealer"&&!cloudSyncEnabled)setCloudStatus("Cloud sync is unavailable. Your changes are saved on this device only until you reconnect.","error");
   else if(authIdentity.type==="dealer"&&cloudSyncEnabled)setCloudStatus("Connected to your account. Changes sync automatically.","success");
   if(authIdentity.type==="dealer"){
-    window.addEventListener("offline",()=>setCloudStatus("You are offline. Changes remain saved on this device and will sync when the connection returns.","error"));
+    window.addEventListener("offline",()=>{recordCloudSyncDiagnostic("Network connection",new Error("The browser reports that this device is offline."));setCloudStatus("You are offline. Changes remain saved on this device and will sync when the connection returns.","error");});
     window.addEventListener("online",()=>{
       if(cloudSyncConflict){setCloudStatus("Sync conflict: cloud data changed in another browser. Resolve the conflict before continuing.","error");return;}
       if(cloudSyncEnabled){setCloudStatus("Connection restored. Syncing your changes…","info");if(cloudSyncPending)scheduleDealerCloudSync();else{cloudSyncPending=true;scheduleDealerCloudSync();}}
@@ -1638,6 +1661,7 @@ function setCloudStatus(message,state="info") {
   element.dataset.state=displayState;
   element.setAttribute("aria-label",labels[displayState]);
   element.title=labels[displayState]+(text?": "+text:"");
+  element.setAttribute("aria-label","Open cloud sync details. "+labels[displayState]);
   const symbol=$("cloudSyncSymbol");
   if(symbol)symbol.setAttribute("d",symbols[displayState]);
   element.hidden=authIdentity.type!=="dealer"||!message;
@@ -3012,7 +3036,7 @@ function showAppDialog(message,{confirm=false,title}={}){
   $("appDialogTitle").textContent=title||(confirm?"Please confirm":"Notice");$("appDialogMessage").textContent=String(message??"");$("appDialogCancel").hidden=!confirm;$("appDialogOk").textContent=confirm?"Confirm":"OK";dialog.hidden=false;
   return new Promise(resolve=>{let settled=false;const finish=value=>{if(settled)return;settled=true;dialog.hidden=true;dialog.onclick=null;dialog.onkeydown=null;resolve(value);};$("appDialogOk").onclick=()=>finish(true);$("appDialogCancel").onclick=()=>finish(false);dialog.onclick=event=>{if(event.target===dialog)finish(false);};dialog.onkeydown=event=>{if(event.key==="Escape"){event.preventDefault();finish(false);}};const target=confirm?$("appDialogCancel"):$("appDialogOk");if(target&&typeof target.focus==="function")target.focus();});
 }
-function showAppAlert(message){return showAppDialog(message,{confirm:false});}
+function showAppAlert(message,title){return showAppDialog(message,{confirm:false,title:title||"Notice"});}
 function showAppConfirm(message){return showAppDialog(message,{confirm:true});}
 function validCartItem(i){return !!i&&i.product&&typeof i.product.name==="string"&&Number.isFinite(Number(i.quantity))&&Number(i.quantity)>=0&&Number.isFinite(Number(i.freeQuantity??0))&&Number(i.freeQuantity??0)>=0;}
 function validCartPayload(c){return !!c&&typeof c==="object"&&Array.isArray(c.cart)&&c.cart.every(validCartItem);}
