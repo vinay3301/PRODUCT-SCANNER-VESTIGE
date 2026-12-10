@@ -75,7 +75,7 @@ assert.match(html, /Cloud version conflict/);
 assert.match(html, /Cloud Sync Details/);
 assert.match(html, /syncBadge\.addEventListener\("click",openCloudSyncDiagnostic\)/);
 assert.match(html, /event\.key==="Enter"\|\|event\.key===" "/);
-assert.match(html, /Connection: \+\(navigator\.onLine/);
+assert.match(html, /lines\.push\("Connection: "\+\(navigator\.onLine/);
 assert.match(html, /Bearer \[hidden\]/);
 assert.match(html, /clearCloudSyncDiagnostic\(\);cloudSyncConflict=false/);
 assert.match(html, /clearCloudSyncDiagnostic\(\);setCloudStatus\("All changes synced/);
