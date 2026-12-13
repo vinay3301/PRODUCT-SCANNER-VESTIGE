@@ -136,6 +136,101 @@ test("Sales startup markup includes the history container required by initializa
   assert.match(html, /document\.head\.appendChild\(style\)/);
 });
 
+function customerSale(id, name, date, total, payments = []) {
+  return { id, createdAt: date, saleDate: date, saleType: "actual", stockDeducted: true, customerName: name,
+    paymentStatus: "unpaid", paymentEntries: payments.map(a => ({ date, amount: a })),
+    items: [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }], total, revisions: [] };
+}
+
+test("Customers group sales by name ignoring case and extra spaces, keeping initials distinct", () => {
+  const x = createHarness();
+  x.context.businessData.sales = [
+    customerSale("a", "Ravi K", "2026-12-01T10:00:00.000Z", 100),
+    customerSale("b", "  ravi   k ", "2026-12-05T10:00:00.000Z", 200),
+    customerSale("c", "Ravi S", "2026-12-06T10:00:00.000Z", 300),
+    customerSale("d", "", "2026-12-07T10:00:00.000Z", 50)
+  ];
+  const list = x.context.buildCustomerIndex();
+  assert.equal(list.length, 3);
+  const ravik = list.find(c => c.name === "Ravi K");
+  assert.ok(ravik, "display name keeps the first-entered spelling");
+  assert.equal(ravik.sales.length, 2);
+  assert.equal(ravik.sales[0].id, "b", "sales are newest first inside a customer");
+  assert.equal(ravik.due, 300);
+  assert.ok(list.some(c => c.name === "Walk-in / No name" && c.due === 50));
+});
+
+test("Customer totals use each sale's own payment ledger and never merge sale dates", () => {
+  const x = createHarness();
+  x.context.businessData.sales = [
+    customerSale("old", "Ravi K", "2026-12-01T10:00:00.000Z", 1000, [400]),
+    customerSale("new", "Ravi K", "2026-12-09T10:00:00.000Z", 500, [])
+  ];
+  const c = x.context.buildCustomerIndex()[0];
+  assert.equal(c.sold, 1500);
+  assert.equal(c.paid, 400);
+  assert.equal(c.due, 1100);
+  assert.equal(JSON.stringify(c.sales.map(s => s.id)), JSON.stringify(["new", "old"]));
+});
+
+test("Customer payment is applied to the latest unpaid sale first and written as dated entries", () => {
+  const x = createHarness();
+  x.context.businessData.sales = [
+    customerSale("s1", "Ravi K", "2026-12-01T10:00:00.000Z", 1000),
+    customerSale("s2", "Ravi K", "2026-12-05T10:00:00.000Z", 500),
+    customerSale("s3", "Ravi K", "2026-12-09T10:00:00.000Z", 300)
+  ];
+  const key = x.context.customerKeyOf(x.context.businessData.sales[0]);
+  assert.equal(x.context.applyCustomerPayment(key, 600, "2026-12-10"), true);
+  const byId = id => x.context.businessData.sales.find(s => s.id === id);
+  assert.equal(x.context.saleBalance(byId("s3")), 0, "latest sale settled first");
+  assert.equal(x.context.saleBalance(byId("s2")), 200, "remaining 300 goes to the next latest");
+  assert.equal(x.context.saleBalance(byId("s1")), 1000, "oldest untouched");
+  assert.equal(byId("s3").paymentStatus, "paid");
+  assert.equal(byId("s2").paymentStatus, "partial");
+  assert.equal(byId("s3").paymentEntries.length, 1);
+  assert.equal(byId("s3").paymentEntries[0].amount, 300);
+  assert.ok(x.storage.has(x.context.BUSINESS_STORAGE_KEY), "saved through the normal business-data path");
+});
+
+test("Customer payment above the outstanding balance is rejected without changing any sale", () => {
+  const x = createHarness();
+  x.context.businessData.sales = [customerSale("s1", "Ravi K", "2026-12-01T10:00:00.000Z", 100), customerSale("s2", "Ravi K", "2026-12-02T10:00:00.000Z", 100)];
+  const before = JSON.stringify(x.context.businessData.sales);
+  const key = x.context.customerKeyOf(x.context.businessData.sales[0]);
+  assert.equal(x.context.applyCustomerPayment(key, 201, "2026-12-10"), false);
+  assert.equal(JSON.stringify(x.context.businessData.sales), before);
+  assert.equal(x.context.applyCustomerPayment(key, 0, "2026-12-10"), false);
+  assert.equal(x.context.applyCustomerPayment(key, 10.5, "2026-12-10"), false);
+});
+
+test("Customer payment skips sales flagged ADJUSTMENT NEEDED and never clamps recorded payments", () => {
+  const x = createHarness();
+  x.context.businessData.sales = [
+    customerSale("adj", "Ravi K", "2026-12-09T10:00:00.000Z", 100, [150]),
+    customerSale("open", "Ravi K", "2026-12-01T10:00:00.000Z", 100)
+  ];
+  const key = x.context.customerKeyOf(x.context.businessData.sales[0]);
+  assert.equal(x.context.applyCustomerPayment(key, 100, "2026-12-10"), true);
+  const adj = x.context.businessData.sales.find(s => s.id === "adj");
+  assert.equal(adj.paymentEntries.length, 1);
+  assert.equal(adj.paymentEntries[0].amount, 150);
+  assert.equal(x.context.saleBalance(x.context.businessData.sales.find(s => s.id === "open")), 0);
+});
+
+test("Customers panel adds no stored data and keeps the existing Sale History panel", () => {
+  const x = createHarness();
+  x.context.businessData.sales = [customerSale("s1", "Ravi K", "2026-12-01T10:00:00.000Z", 100)];
+  x.context.buildCustomerIndex();
+  assert.equal(JSON.stringify(Object.keys(x.context.businessData).sort()), JSON.stringify(["inventory", "sales", "schemaVersion", "stockIns"]));
+  assert.ok(!("customers" in x.context.businessData));
+  assert.match(html, /id="salesHistorySection"/);
+  assert.match(html, /SHOW SALE HISTORY/);
+  assert.match(html, /id="customersSection"/);
+  assert.match(html, /SHOW CUSTOMERS/);
+  assert.match(html, /list","customerNameOptions"/);
+});
+
 test("Legacy cart free quantities migrate once into total quantity", () => {
   const x = createHarness();
   const migrated = x.context.normalizeCartItem({ key: k1, product: assure, quantity: 2, freeQuantity: 1 });

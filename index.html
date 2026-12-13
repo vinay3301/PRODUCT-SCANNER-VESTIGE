@@ -3182,7 +3182,7 @@ function setupSalesUI(){
   shareDialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="historyShareTitle"><h3 id="historyShareTitle">Share history PDF</h3><p id="historyShareDescription">Choose a date range to include.</p><div id="historyShareDateFields"><label for="historyShareFrom">From date</label><input type="date" id="historyShareFrom"><label for="historyShareTo">To date</label><input type="date" id="historyShareTo"></div><div id="historySaleCalculationFields" hidden><label>Sale calculation mode</label><div class="history-calculation-options"><label><input type="radio" name="historySaleCalculation" value="actual"> ACTUAL MODE calculations</label><label><input type="radio" name="historySaleCalculation" value="record"> RECORD MODE calculations</label></div></div><div id="historyPaymentTrackingFields" hidden><label>Include payment tracking information?</label><div class="history-calculation-options"><label><input type="radio" name="historyPaymentTracking" value="yes"> YES</label><label><input type="radio" name="historyPaymentTracking" value="no"> NO</label></div></div><div class="history-share-dialog-actions"><button type="button" class="secondary" id="cancelHistoryShareBtn">Cancel</button><button type="button" class="primary" id="confirmHistoryShareBtn">Create PDF</button></div></div>';
   document.body.appendChild(shareDialog);
   $("cancelHistoryShareBtn").addEventListener("click",closeHistoryShareDialog);
-  $("confirmHistoryShareBtn").addEventListener("click",()=>{const type=shareDialog.dataset.historyType,id=shareDialog.dataset.historyId||null,from=$("historyShareFrom").value,to=$("historyShareTo").value,calculationMode=document.querySelector('input[name="historySaleCalculation"]:checked')?.value,includePaymentTracking=document.querySelector('input[name="historyPaymentTracking"]:checked')?.value;if(type==="sale"&&!calculationMode){showAppAlert("Please choose ACTUAL MODE or RECORD MODE calculations.");return;}if(type==="sale"&&!includePaymentTracking){showAppAlert("Please choose YES or NO for payment tracking information.");return;}if(!id&&(!from||!to||from>to)){showAppAlert("Please select a valid date range.");return;}closeHistoryShareDialog();shareHistoryPdf(type,id,id?null:{from,to},calculationMode,includePaymentTracking==="yes");});
+  $("confirmHistoryShareBtn").addEventListener("click",()=>{const type=shareDialog.dataset.historyType,id=shareDialog.dataset.historyId||null,customerKey=shareDialog.dataset.historyCustomer||null,from=$("historyShareFrom").value,to=$("historyShareTo").value,calculationMode=document.querySelector('input[name="historySaleCalculation"]:checked')?.value,includePaymentTracking=document.querySelector('input[name="historyPaymentTracking"]:checked')?.value;if(type==="sale"&&!calculationMode){showAppAlert("Please choose ACTUAL MODE or RECORD MODE calculations.");return;}if(type==="sale"&&!includePaymentTracking){showAppAlert("Please choose YES or NO for payment tracking information.");return;}if(!id&&!customerKey&&(!from||!to||from>to)){showAppAlert("Please select a valid date range.");return;}closeHistoryShareDialog();shareHistoryPdf(type,id,id||customerKey?null:{from,to},calculationMode,includePaymentTracking==="yes",customerKey);});
   const mrp=$("stockMrpValue");if(mrp)mrp.closest(".business-stat").remove();
   const history=$("salesHistoryList") || document.createElement("div");
   history.id="salesHistoryList";history.classList.remove("hidden");
@@ -3218,6 +3218,7 @@ function setupSalesUI(){
   ["saveCartBtn","viewSavedBtn","exportCartBtn","clearCartBtn"].forEach(id=>{const el=$(id);if(el)el.remove();});
   const oldPanel=$("salesPanel");if(oldPanel)oldPanel.remove();
   $("saleDateInput").value=formatLocalDateTimeInput(new Date());
+  setupCustomersUI();
 }
 function formatLocalDateTimeInput(value){
   const d=new Date(value);if(Number.isNaN(d.getTime()))return "";
@@ -3501,10 +3502,12 @@ async function setBusinessMode(mode){
   $("salesHistorySection").classList.add("hidden");
   $("saleHistoryToggleBtn").classList.toggle("hidden",currentMode!=="selling");
   $("saleHistoryToggleBtn").textContent="SHOW SALE HISTORY";
+  if($("customersSection")){$("customersSection").classList.add("hidden");$("customersToggleBtn").classList.toggle("hidden",currentMode!=="selling");$("customersToggleBtn").textContent="SHOW CUSTOMERS";}
   $("stockList").classList.add("hidden");$("stockHistoryList").classList.add("hidden");
   const isSaleCart=cartMode==="selling";
   $("cartName").previousElementSibling.textContent=isSaleCart?"Customer name (optional)":"Stock-in reference (optional)";
   $("cartName").placeholder=isSaleCart?"Enter customer name":"Optional stock-in note";
+  if(isSaleCart)$("cartName").setAttribute("list","customerNameOptions");else if($("cartName").removeAttribute)$("cartName").removeAttribute("list");
   $("cartSection").querySelector("h2").textContent=isSaleCart?"SALE CART":"STOCK-IN CART";
   $("saleTypeToggle").classList.toggle("hidden",!isSaleCart);
   await setSaleType(saleType);
@@ -3641,6 +3644,7 @@ function renderSalesHistory(){
     return '<article class="history-card" data-payment-status="'+status+'" style="border:2.5px solid '+border+'"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'">'+summary+'<span class="history-chevron" aria-hidden="true">＋</span></button><div class="history-detail" id="'+detailsId+'" hidden>'+expandedContent+'</div>'+(paidCompact?'': '<button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button><div class="business-actions">'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button type="button" data-sale-action="track" data-sale-id="'+escapeHtml(r.id)+'">Track Amount</button><button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div>')+'</article>';
   }).join(""):'<div class="business-muted">No sales recorded yet.</div>';
   limitListToThreeHistoryCards(el);
+  refreshCustomers();
 }
 function renderSelectedMonthlySales(){const month=$("salesMonthSelect")?.value||"",sales=(businessData.sales||[]).filter(s=>{const d=new Date(s.saleDate||s.createdAt);return !Number.isNaN(d.getTime())&&d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")===month;}),sold=sales.reduce((a,s)=>a+(Number(s.total)||0),0),collected=sales.reduce((a,s)=>a+salePaidAmount(s),0),outstanding=sales.reduce((a,s)=>a+saleBalance(s),0);$("salesMonthValue").textContent=formatCartMoney(sold);$("salesCollectedValue").textContent=formatCartMoney(collected);$("salesOutstandingValue").textContent=formatCartMoney(outstanding);}
 function openOutstandingSalesDialog(){let dialog=$("outstandingSalesDialog");if(!dialog){dialog=document.createElement("div");dialog.id="outstandingSalesDialog";dialog.className="sale-payment-dialog";dialog.innerHTML='<div class="sale-payment-panel outstanding-sales-panel" role="dialog" aria-modal="true"><h3>Outstanding Sales</h3><p>Oldest outstanding sales first. Select a sale to track its payments.</p><div id="outstandingSalesRows" class="outstanding-sales-rows"></div><button type="button" class="secondary" data-outstanding-close>CLOSE</button></div>';document.body.appendChild(dialog);dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.closest("[data-outstanding-close]")){dialog.hidden=true;return;}const button=event.target.closest("[data-outstanding-sale]");if(button){dialog.hidden=true;openSalePaymentTracker(button.dataset.outstandingSale);}});}const rows=(businessData.sales||[]).filter(s=>saleBalance(s)>0).sort((a,b)=>new Date(a.saleDate||a.createdAt)-new Date(b.saleDate||b.createdAt));dialog.querySelector("#outstandingSalesRows").innerHTML=rows.length?rows.map(s=>'<button type="button" class="outstanding-sales-row" data-outstanding-sale="'+escapeHtml(s.id)+'"><strong>'+escapeHtml(s.customerName||"Sale")+'</strong><small>'+escapeHtml(new Date(s.saleDate||s.createdAt).toLocaleDateString("en-IN"))+' · '+formatCartMoney(saleBalance(s))+' outstanding</small></button>').join(""):'<p class="business-muted">No outstanding sales.</p>';dialog.hidden=false;}
@@ -3673,22 +3677,23 @@ function historyRecordDate(record,type){const value=type==="sale"?(record.saleDa
 function historyLocalDate(date){const d=new Date(date),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
 function historyPdfMoney(value){return "Rs. "+numericValue(value).toFixed(2);}
 function pdfFilenamePart(value,fallback){const clean=String(value||"").normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu,"_").replace(/^_+|_+$/g,"").slice(0,42);return clean||fallback;}
-function openHistoryShareDialog(type,id=null){
+function openHistoryShareDialog(type,id=null,customerKey=null){
   const records=type==="sale"?(businessData.sales||[]):(businessData.stockIns||[]);
   const dates=records.map(r=>historyRecordDate(r,type)).filter(Boolean);
   if(!dates.length){showAppAlert("There is no "+(type==="sale"?"sale":"stock-in")+" history to share.");return;}
   const dialog=$("historyShareDialog"),min=new Date(Math.min(...dates.map(d=>d.getTime()))),max=new Date(Math.max(...dates.map(d=>d.getTime())));
   $("historyShareTitle").textContent="Share "+(type==="sale"?"Sale":"Stock-in")+" History PDF";
-  $("historyShareDescription").textContent=id?"Choose how product DP and sale totals should be calculated for this sale PDF.":"Select a date range. Only matching records will be included.";
-  $("historyShareDateFields").hidden=Boolean(id);$("historySaleCalculationFields").hidden=type!=="sale";$("historyPaymentTrackingFields").hidden=type!=="sale";$("historyShareFrom").value=historyLocalDate(min);$("historyShareTo").value=historyLocalDate(max);document.querySelectorAll('input[name="historySaleCalculation"],input[name="historyPaymentTracking"]').forEach(option=>option.checked=false);dialog.dataset.historyType=type;dialog.dataset.historyId=id||"";dialog.hidden=false;
+  $("historyShareDescription").textContent=customerKey?"Customer statement: every sale of this customer, oldest first. Choose how product DP and sale totals should be calculated.":id?"Choose how product DP and sale totals should be calculated for this sale PDF.":"Select a date range. Only matching records will be included.";
+  $("historyShareDateFields").hidden=Boolean(id||customerKey);$("historySaleCalculationFields").hidden=type!=="sale";$("historyPaymentTrackingFields").hidden=type!=="sale";$("historyShareFrom").value=historyLocalDate(min);$("historyShareTo").value=historyLocalDate(max);document.querySelectorAll('input[name="historySaleCalculation"],input[name="historyPaymentTracking"]').forEach(option=>option.checked=false);dialog.dataset.historyType=type;dialog.dataset.historyId=id||"";dialog.dataset.historyCustomer=customerKey||"";dialog.hidden=false;
 }
-async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual",includePaymentTracking=false){
+async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual",includePaymentTracking=false,customerKey=null){
   const isSale=type==="sale",source=isSale?(businessData.sales||[]):(businessData.stockIns||[]);
-  let records=id?source.filter(r=>r.id===id):source.slice();
+  let records=id?source.filter(r=>r.id===id):customerKey&&isSale?source.filter(r=>customerKey===customerKeyOf(r)):source.slice();
+  const statementCustomer=customerKey&&isSale?buildCustomerIndex().find(c=>c.key===customerKey):null;
   if(range)records=records.filter(r=>{const d=historyRecordDate(r,type);return d&&historyLocalDate(d)>=range.from&&historyLocalDate(d)<=range.to;});
   if(!records.length){showAppAlert("No history records found for the selected date range.");return;}
   if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
-  records.sort((a,b)=>(historyRecordDate(b,type)?.getTime()||0)-(historyRecordDate(a,type)?.getTime()||0));
+  records.sort((a,b)=>statementCustomer?(historyRecordDate(a,type)?.getTime()||0)-(historyRecordDate(b,type)?.getTime()||0):(historyRecordDate(b,type)?.getTime()||0)-(historyRecordDate(a,type)?.getTime()||0));
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
   const saleCalculationMode=isSale?(calculationMode==="record"?"record":"actual"):null;
   doc.setProperties({title:isSale?"Sale PDF":"Stock PDF",subject:"Product Scanner transaction",creator:"Product Scanner"});
@@ -3708,7 +3713,7 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual",
       "SALE TYPE: "+((record.saleType||"actual")==="record"?"RECORD SALE":"ACTUAL SALE"),
       "SALE DATE: "+stamp,
       "CALCULATION: "+saleCalculationMode.toUpperCase()+" MODE"
-    ]:[
+    ].concat(statementCustomer?["CUSTOMER TOTAL DUE (ALL SALES): "+historyPdfMoney(statementCustomer.due)]:[]):[
       "STOCK REFERENCE: "+(record.name||"Not specified"),
       "STOCK-IN DATE: "+stamp,
       "STOCK VALUE BEFORE: "+(hasStockValueSnapshot(record.stockValueBefore)?historyPdfMoney(record.stockValueBefore):"Not recorded"),
@@ -3728,12 +3733,13 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual",
   }
   const dateRange=range?range.from+"_TO_"+range.to:"ALL_"+pdfDateStamp();
   let filename;
-  if(id){
+  if(statementCustomer)filename=pdfFilenamePart(statementCustomer.name,"CUSTOMER")+"_STATEMENT_"+pdfDateStamp()+".PDF";
+  else if(id){
     const record=records[0],date=historyRecordDate(record,type)||new Date(),stamp=pdfDateStamp(date);
     const label=pdfFilenamePart(isSale?record.customerName:record.name,isSale?"SALE":"STOCK");
     filename=label+"_"+(isSale?"SALE":"STOCK")+"_"+stamp+".PDF";
   }else filename=(isSale?"SALE":"STOCK")+"_HISTORY_"+dateRange+".PDF";
-  const detail=id?(isSale?"Customer: "+(records[0].customerName||"Not specified"):"Stock reference: "+(records[0].name||"Not specified")):(isSale?"Sale history":"Stock-in history");
+  const detail=statementCustomer?"Customer statement: "+statementCustomer.name:id?(isSale?"Customer: "+(records[0].customerName||"Not specified"):"Stock reference: "+(records[0].name||"Not specified")):(isSale?"Sale history":"Stock-in history");
   await pdfShareOrDownload(doc,filename,isSale?"Sale PDF":"Stock PDF",detail+" · Cart-style PDF layout.");
 }
 async function handleSalesHistoryClick(event){const b=event.target.closest("button[data-sale-action]");if(!b)return;const id=b.dataset.saleId;if(b.dataset.saleAction==="edit")await beginSaleEdit(id);if(b.dataset.saleAction==="delete")await deleteSale(id);if(b.dataset.saleAction==="track")openSalePaymentTracker(id);}
@@ -3796,6 +3802,168 @@ function initializeBusinessFeatures(){
   setBusinessMode(cart.length ? cartMode : "selling");renderStockHistory();renderSalesHistory();renderSalesOverview();
 }
 
+
+// ==========================================
+// CUSTOMERS PANEL
+// A read-only, derived view of businessData.sales grouped by customer name
+// (case/spacing-insensitive). No customer records are stored, so the sale
+// schema, backups and cloud sync payload are unchanged. Payments received here
+// are written as ordinary dated paymentEntries on the affected sales.
+// ==========================================
+const WALKIN_CUSTOMER_KEY="\u0001walk-in";
+const WALKIN_CUSTOMER_LABEL="Walk-in / No name";
+const expandedCustomerKeys=new Set();
+function customerKeyOf(sale){const name=String(sale?.customerName??"").normalize("NFKC").replace(/\s+/g," ").trim().toLocaleLowerCase("en");return name||WALKIN_CUSTOMER_KEY;}
+function customerSaleTime(sale){const t=new Date(sale?.saleDate||sale?.createdAt).getTime();return Number.isNaN(t)?0:t;}
+function saleDueAmount(sale){return Math.max(0,saleBalance(sale));}
+function saleWholeDue(sale){return Math.floor(saleDueAmount(sale)+1e-9);}
+function salePaymentLabel(status){return status==="paid"?"PAID":status==="partial"?"PARTIALLY PAID":status==="adjustment"?"ADJUSTMENT NEEDED":status==="unpaid"?"UNPAID":"NOT PROVIDED";}
+function buildCustomerIndex(sales=businessData.sales){
+  const map=new Map();
+  for(const sale of sales||[]){
+    const key=customerKeyOf(sale);let customer=map.get(key);
+    if(!customer){customer={key,name:"",sales:[],sold:0,paid:0,due:0,payable:0,adjustments:0,openCount:0,lastDate:0};map.set(key,customer);}
+    customer.sales.push(sale);
+  }
+  const list=[...map.values()];
+  for(const customer of list){
+    customer.sales.sort((a,b)=>customerSaleTime(b)-customerSaleTime(a));
+    const named=[...customer.sales].reverse().find(s=>String(s.customerName||"").trim());
+    customer.name=named?String(named.customerName).replace(/\s+/g," ").trim():WALKIN_CUSTOMER_LABEL;
+    for(const sale of customer.sales){
+      customer.sold+=Number(sale.total)||0;customer.paid+=salePaidAmount(sale);
+      customer.due+=saleDueAmount(sale);customer.payable+=saleWholeDue(sale);
+      if(saleBalance(sale)<0)customer.adjustments++;
+      if(saleBalance(sale)>0)customer.openCount++;
+    }
+    customer.lastDate=customerSaleTime(customer.sales[0]);
+  }
+  return list;
+}
+// Latest sale first. Payment entries are whole numbers (the Track Amount rule),
+// so each sale is allocated at most its whole-rupee balance.
+function planCustomerPayment(customer,amount){
+  let left=amount;const plan=[];
+  for(const sale of customer.sales){
+    if(left<=0)break;
+    const room=saleWholeDue(sale);if(room<=0)continue;
+    const part=Math.min(left,room);plan.push({id:sale.id,sale,amount:part,dueAfter:saleDueAmount(sale)-part});left-=part;
+  }
+  return {plan,left};
+}
+function applyCustomerPayment(key,amount,dateValue){
+  const customer=buildCustomerIndex().find(c=>c.key===key);
+  if(!customer){showAppAlert("This customer could not be found. No payment was saved.");return false;}
+  if(!Number.isInteger(amount)||amount<=0){showAppAlert("Enter a whole-number amount greater than zero.");return false;}
+  if(!dateValue){showAppAlert("Choose the payment date.");return false;}
+  const {plan,left}=planCustomerPayment(customer,amount);
+  if(left>0){showAppAlert("The amount is more than this customer's outstanding balance ("+formatCartMoney(customer.payable)+"). No payment was saved.");return false;}
+  const next=JSON.parse(JSON.stringify(businessData)),when=new Date(dateValue+"T12:00:00").toISOString(),now=new Date().toISOString();
+  for(const part of plan){
+    const sale=next.sales.find(s=>s.id===part.id);if(!sale)continue;
+    sale.paymentEntries=Array.isArray(sale.paymentEntries)?sale.paymentEntries:[];
+    sale.paymentEntries.push({date:when,amount:part.amount});
+    sale.paymentStatus=salePaymentStatus(sale);sale.updatedAt=now;
+  }
+  if(!saveBusinessData(next))return false;
+  renderSalesHistory();renderSalesOverview();
+  return true;
+}
+function formatCustomerDate(value){const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});}
+function updateCustomerNameOptions(customers){
+  let list=$("customerNameOptions");
+  if(!list){list=document.createElement("datalist");list.id="customerNameOptions";document.body.appendChild(list);}
+  list.innerHTML=[...customers].filter(c=>c.key!==WALKIN_CUSTOMER_KEY).sort((a,b)=>b.lastDate-a.lastDate).map(c=>'<option value="'+escapeHtml(c.name)+'"></option>').join("");
+}
+function customerSaleBlock(sale){
+  const status=salePaymentStatus(sale),open=status!=="paid",items=sale.items||[],balance=saleBalance(sale);
+  const canEdit=Date.now()-new Date(sale.createdAt).getTime()<=7*86400000;
+  const lines=items.map(i=>'<div class="history-product-row">'+escapeHtml(i.product?.name||"")+" · paid "+Number(i.quantity||0)+" · free "+Number(i.freeQuantity||0)+'</div>').join("");
+  const entries=salePaymentEntries(sale).filter(p=>(Number(p.amount)||0)>0).map(p=>escapeHtml(formatCustomerDate(p.date||sale.saleDate||sale.createdAt))+" "+formatCartMoney(p.amount)).join(" · ");
+  const id=escapeHtml(sale.id);
+  return '<details class="customer-sale" data-payment-status="'+status+'"'+(open?" open":"")+'><summary><span class="customer-sale-date">'+escapeHtml(formatCustomerDate(sale.saleDate||sale.createdAt))+'</span><span class="customer-badge" data-payment-status="'+status+'">'+salePaymentLabel(status)+'</span><span class="customer-sale-amount">'+formatCartMoney(sale.total)+'</span></summary>'
+    +'<div class="customer-sale-body">'+lines+'<small>Sale '+formatCartMoney(sale.total)+' · Paid '+formatCartMoney(salePaidAmount(sale))+' · Due '+formatCartMoney(Math.max(0,balance))+'</small>'+(entries?'<small>Payments: '+entries+'</small>':'')
+    +'<div class="business-actions"><button type="button" class="secondary" data-customer-sale-share="'+id+'">Share Sale PDF</button><button type="button" data-sale-action="track" data-sale-id="'+id+'">Track Amount</button>'+(canEdit?'<button type="button" data-sale-action="edit" data-sale-id="'+id+'">Edit / Return</button>':'')+'<button type="button" class="danger-action" data-sale-action="delete" data-sale-id="'+id+'">Delete</button></div></div></details>';
+}
+function renderCustomers(){
+  const el=$("customersList");if(!el)return;
+  const all=buildCustomerIndex();updateCustomerNameOptions(all);
+  const query=String($("customersSearch")?.value||"").normalize("NFKC").toLocaleLowerCase("en").replace(/\s+/g," ").trim(),dueOnly=Boolean($("customersDueOnly")?.checked);
+  const shown=all.filter(c=>(!dueOnly||c.due>0||c.adjustments>0)&&(!query||c.name.toLocaleLowerCase("en").includes(query))).sort((a,b)=>b.due-a.due||b.lastDate-a.lastDate||a.name.localeCompare(b.name));
+  const totalDue=all.reduce((sum,c)=>sum+c.due,0),summary=$("customersSummary");
+  if(summary)summary.textContent=all.length+" customer"+(all.length===1?"":"s")+" · Total due "+formatCartMoney(totalDue);
+  el.innerHTML=shown.length?shown.map(c=>{
+    const key=encodeURIComponent(c.key),expanded=expandedCustomerKeys.has(c.key),settled=c.due<=0&&c.adjustments===0;
+    const dueText=c.adjustments&&c.due<=0?"ADJUSTMENT NEEDED":c.due>0?formatCartMoney(c.due)+" due":"Settled";
+    return '<article class="customer-card" data-customer-key="'+key+'" data-settled="'+settled+'"><button type="button" class="customer-summary" data-customer-toggle aria-expanded="'+expanded+'"><span><strong>'+escapeHtml(c.name)+'</strong><small>'+c.sales.length+' sale'+(c.sales.length===1?"":"s")+' · last '+escapeHtml(formatCustomerDate(c.lastDate))+'</small></span><span class="customer-due" data-settled="'+settled+'">'+dueText+'</span><span class="history-chevron" aria-hidden="true">'+(expanded?"−":"＋")+'</span></button>'
+      +'<div class="customer-detail"'+(expanded?"":" hidden")+'><small class="customer-totals">Sold '+formatCartMoney(c.sold)+' · Paid '+formatCartMoney(c.paid)+' · Due '+formatCartMoney(c.due)+'</small><div class="business-actions">'+(c.payable>0?'<button type="button" class="primary" data-customer-pay>RECEIVE PAYMENT</button>':'')+'<button type="button" class="secondary" data-customer-statement>STATEMENT PDF</button></div>'+c.sales.map(customerSaleBlock).join("")+'</div></article>';
+  }).join(""):'<div class="business-muted">'+(all.length?"No customers match.":"No customers yet. Customers appear here after a sale with a name is saved.")+'</div>';
+}
+function openCustomerPaymentDialog(key){
+  const customer=buildCustomerIndex().find(c=>c.key===key);if(!customer)return;
+  if(customer.payable<=0){showAppAlert("This customer has no outstanding balance.");return;}
+  let dialog=$("customerPaymentDialog");
+  if(!dialog){
+    dialog=document.createElement("div");dialog.id="customerPaymentDialog";dialog.className="sale-payment-dialog";dialog.hidden=true;
+    dialog.innerHTML='<div class="sale-payment-panel payment-tracker-panel" role="dialog" aria-modal="true" aria-labelledby="customerPaymentTitle"><h3 id="customerPaymentTitle">Receive Payment</h3><div id="customerPaymentMeta" class="payment-tracker-meta"></div><label for="customerPaymentAmount">Amount received</label><input type="number" id="customerPaymentAmount" min="1" step="1" inputmode="numeric" placeholder="Amount"><label for="customerPaymentDate">Payment date</label><input type="date" id="customerPaymentDate"><p class="business-muted">Applied to the latest unpaid sale first.</p><div class="payment-table-wrap"><table class="payment-table"><thead><tr><th>Sale date</th><th>Applied</th><th>Due after</th></tr></thead><tbody id="customerPaymentRows"></tbody></table></div><div id="customerPaymentWarning" class="customer-payment-warning" hidden></div><div class="sale-payment-options"><button type="button" class="primary" id="saveCustomerPaymentBtn">SAVE PAYMENT</button><button type="button" class="secondary" data-customer-payment-close>CANCEL</button></div></div>';
+    document.body.appendChild(dialog);
+    dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.closest("[data-customer-payment-close]"))dialog.hidden=true;});
+    dialog.querySelector("#customerPaymentAmount").addEventListener("input",()=>refreshCustomerPaymentPreview(dialog));
+    dialog.querySelector("#saveCustomerPaymentBtn").addEventListener("click",()=>{
+      const amount=Number(dialog.querySelector("#customerPaymentAmount").value);
+      if(applyCustomerPayment(dialog.dataset.customerKey,amount,dialog.querySelector("#customerPaymentDate").value)){dialog.hidden=true;setStatus("Payment recorded and applied to the latest unpaid sales.");}
+    });
+  }
+  dialog.dataset.customerKey=key;
+  dialog.querySelector("#customerPaymentMeta").innerHTML='<div class="payment-tracker-sale-name">'+escapeHtml(customer.name)+'</div><div class="payment-tracker-sale-details"><span>Outstanding: '+formatCartMoney(customer.payable)+'</span></div>';
+  dialog.querySelector("#customerPaymentAmount").value="";dialog.querySelector("#customerPaymentDate").value=historyLocalDate(new Date());
+  refreshCustomerPaymentPreview(dialog);dialog.hidden=false;
+  const input=dialog.querySelector("#customerPaymentAmount");if(input&&typeof input.focus==="function")input.focus();
+}
+function refreshCustomerPaymentPreview(dialog){
+  const customer=buildCustomerIndex().find(c=>c.key===dialog.dataset.customerKey),amount=Number(dialog.querySelector("#customerPaymentAmount").value),warning=dialog.querySelector("#customerPaymentWarning"),rows=dialog.querySelector("#customerPaymentRows");
+  if(!customer||!Number.isInteger(amount)||amount<=0){rows.innerHTML="";warning.hidden=true;return;}
+  const {plan,left}=planCustomerPayment(customer,amount);
+  rows.innerHTML=plan.map(p=>'<tr><td>'+escapeHtml(formatCustomerDate(p.sale.saleDate||p.sale.createdAt))+'</td><td>'+formatCartMoney(p.amount)+'</td><td>'+formatCartMoney(Math.max(0,p.dueAfter))+'</td></tr>').join("");
+  warning.hidden=left<=0;warning.textContent=left>0?"This is "+formatCartMoney(left)+" more than the outstanding balance. It cannot be saved.":"";
+}
+function toggleCustomersView(){
+  if(currentMode!=="selling")return;
+  const section=$("customersSection"),showing=section.classList.contains("hidden");
+  section.classList.toggle("hidden",!showing);
+  $("customersToggleBtn").textContent=showing?"HIDE CUSTOMERS":"SHOW CUSTOMERS";
+  if(showing){renderCustomers();section.scrollIntoView({behavior:"smooth",block:"start"});}
+}
+function handleCustomersClick(event){
+  const card=event.target.closest("[data-customer-key]");
+  const key=card?decodeURIComponent(card.dataset.customerKey):null;
+  const toggle=event.target.closest("[data-customer-toggle]");
+  if(toggle&&key!==null){const detail=card.querySelector(".customer-detail"),opening=detail.hidden;detail.hidden=!opening;toggle.setAttribute("aria-expanded",String(opening));toggle.querySelector(".history-chevron").textContent=opening?"−":"＋";if(opening)expandedCustomerKeys.add(key);else expandedCustomerKeys.delete(key);return;}
+  if(event.target.closest("[data-customer-pay]")&&key!==null){openCustomerPaymentDialog(key);return;}
+  if(event.target.closest("[data-customer-statement]")&&key!==null){openHistoryShareDialog("sale",null,key);return;}
+  const share=event.target.closest("[data-customer-sale-share]");
+  if(share){openHistoryShareDialog("sale",share.dataset.customerSaleShare);return;}
+  handleSalesHistoryClick(event);
+}
+function setupCustomersUI(){
+  const history=$("salesHistorySection");if(!history||$("customersSection"))return;
+  const style=document.createElement("style");
+  style.textContent='.customers-section{margin-top:12px}.customers-tools{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center;margin:0 0 9px}.customers-tools input[type=search]{width:100%;min-height:42px}.customers-tools label{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:650;color:var(--muted);white-space:nowrap}.customers-list{display:grid;gap:9px;max-height:min(70vh,560px);overflow:auto;overscroll-behavior:auto}.customer-card{background:var(--raised);border:1px solid var(--line);border-radius:11px;padding:0;overflow:hidden}.customer-card[data-settled="false"]{border:2px solid #e0a5a0}.customer-summary{display:grid;grid-template-columns:1fr auto auto;gap:9px;align-items:center;width:100%;text-align:left;background:transparent;color:var(--text);border:0;padding:11px;min-height:48px}.customer-summary small{display:block;color:var(--muted);font-size:13px}.customer-due{font-weight:750;color:var(--danger-text)}.customer-due[data-settled="true"]{color:var(--green)}.customer-detail{padding:0 11px 11px}.customer-detail[hidden]{display:none}.customer-totals{display:block;margin:0 0 9px;color:var(--history-text);font-size:13px}.customer-sale{border:1px solid var(--line);border-left-width:5px;border-radius:9px;margin:9px 0 0;background:var(--panel)}.customer-sale[data-payment-status="paid"]{border-left-color:#9bc9a8}.customer-sale[data-payment-status="partial"],.customer-sale[data-payment-status="adjustment"]{border-left-color:#d6b36a}.customer-sale[data-payment-status="unpaid"],.customer-sale[data-payment-status="unknown"]{border-left-color:#e0a5a0}.customer-sale summary{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:center;padding:10px;cursor:pointer;min-height:44px}.customer-sale-date{font-weight:700}.customer-badge{font-size:12px;font-weight:750;color:var(--muted);justify-self:start}.customer-sale-amount{font-weight:750}.customer-sale-body{padding:0 10px 10px}.customer-sale-body small{display:block;margin:6px 0;color:var(--history-text)}.customer-payment-warning{margin:9px 0;padding:10px;border-radius:9px;background:var(--danger-bg);color:var(--danger-text);font-weight:650}#customerPaymentDialog label{display:block;margin:10px 0 5px;font-size:13px;font-weight:650;color:var(--muted)}#customerPaymentDialog input{width:100%;min-height:42px}';
+  document.head.appendChild(style);
+  const section=document.createElement("section");section.id="customersSection";section.className="sale-history-section customers-section hidden";
+  section.innerHTML='<div class="sale-history-heading"><h3>Customers</h3><small id="customersSummary" class="business-muted"></small></div><div class="customers-tools"><input type="search" id="customersSearch" class="business-input" placeholder="Search customer" autocomplete="off" aria-label="Search customers"><label><input type="checkbox" id="customersDueOnly"> Due only</label></div><div id="customersList" class="customers-list"></div>';
+  history.insertAdjacentElement("afterend",section);
+  const toggle=document.createElement("button");toggle.type="button";toggle.id="customersToggleBtn";toggle.className="secondary sale-history-toggle-btn";toggle.textContent="SHOW CUSTOMERS";toggle.style.cssText="width:100%;min-height:42px;margin-top:9px";
+  const historyToggle=$("saleHistoryToggleBtn");(historyToggle||$("cartSection")).insertAdjacentElement(historyToggle?"afterend":"beforeend",toggle);
+  toggle.addEventListener("click",toggleCustomersView);
+  $("customersSearch").addEventListener("input",renderCustomers);$("customersDueOnly").addEventListener("change",renderCustomers);
+  $("customersList").addEventListener("click",handleCustomersClick);
+}
+function refreshCustomers(){
+  const section=$("customersSection");
+  if(!section){updateCustomerNameOptions(buildCustomerIndex());return;}
+  if(section.classList.contains("hidden"))updateCustomerNameOptions(buildCustomerIndex());else renderCustomers();
+}
 
 // PRODUCT MATCHING
 // ==========================================
