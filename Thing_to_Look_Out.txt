@@ -663,3 +663,9 @@ or live D1 state; verify those independently.
 - Regression coverage: grouping/normalisation, per-sale totals, latest-first
   allocation, overpayment/zero/fraction rejection, adjustment handling and
   "no stored customer data" checks.
+
+## Customers panel follow-up (user-approved)
+- Customer names in the Customers list are semi-bold (600) in the softer history
+  text colour. The SHOW SALE HISTORY button is hidden with CSS only
+  (#saleHistoryToggleBtn); the Sale History code, section, handlers and data are
+  unchanged. Customer sale blocks reuse the same edit/track/delete handlers.

@@ -225,7 +225,7 @@ Sale History is ordered newest first by sale date/time. Stock-in History is orde
 
 ### 8a. Customers panel (Selling mode)
 
-A **SHOW CUSTOMERS / HIDE CUSTOMERS** button sits below the Sale History button. The Customers panel is a second, separate view; Sale History is unchanged.
+A **SHOW CUSTOMERS / HIDE CUSTOMERS** button sits below the Sale Cart. The SHOW SALE HISTORY button is no longer shown; customers and their dated sales are viewed here.
 
 - **One row per customer.** Sales are grouped by the customer name typed in the Sale Cart, ignoring capital letters and extra spaces (so `Ravi K` and `ravi  k` are one customer, while `Ravi K` and `Ravi S` stay separate). The name is shown as first entered. Sales with no name are grouped as **Walk-in / No name**. The list is sorted by outstanding amount, has a search box and a **Due only** filter.
 - **Dated sales inside each customer.** Tap a customer to see every sale as its own dated block (newest first) with its own products, status, payments and the usual Share, Track Amount, Edit / Return and Delete actions. Unpaid and partly paid sales open expanded; fully paid sales are collapsed. Products from different days are never merged.
