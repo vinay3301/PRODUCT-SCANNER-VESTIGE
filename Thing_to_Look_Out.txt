@@ -637,3 +637,29 @@ or live D1 state; verify those independently.
 - Regression coverage asserts badge interaction, keyboard activation, error capture,
   redaction, online-state reporting and diagnostic clearing. Full CI and dry-run
   verification must pass before this change is considered ready.
+
+
+## Customers panel (approved frontend-only change)
+
+- A second panel, opened with SHOW CUSTOMERS below the Sale History button. The
+  existing Sale History panel, its summaries, ordering and actions are unchanged.
+- It is a DERIVED view of businessData.sales. There is no customers table, no
+  customerId and no new field in businessData, backups, localStorage or the cloud
+  payload. Do not add stored customer data without a migration plan and approval.
+- Customer identity = customerName trimmed, whitespace-collapsed and lower-cased
+  (customerKeyOf). The user separates same-name people by adding an initial, so
+  "Ravi K" and "Ravi S" are different customers. Blank names group as Walk-in.
+  Displayed name is the first-entered spelling.
+- RECEIVE PAYMENT allocates the amount to the LATEST sale first (user-approved),
+  whole rupees only, writing normal dated paymentEntries through saveBusinessData.
+  It rejects zero, fractional and above-outstanding amounts, skips sales with a
+  negative balance (ADJUSTMENT NEEDED) and never edits or clamps existing entries.
+- Statement PDF reuses shareHistoryPdf and the cart-style renderer (one page per
+  sale, oldest first). It is read-only.
+- The sale cart's customer field uses a datalist of existing names in Selling
+  mode only; the Stock-in reference field gets no suggestions.
+- Files changed: index.html, tests/business-logic.test.cjs, README.md and this
+  guide. No Worker, migration, Wrangler config, service worker or D1 change.
+- Regression coverage: grouping/normalisation, per-sale totals, latest-first
+  allocation, overpayment/zero/fraction rejection, adjustment handling and
+  "no stored customer data" checks.

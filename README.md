@@ -223,6 +223,18 @@ Stock-in History is in Stock mode; Sale History is in Selling mode. Both history
 
 Sale History is ordered newest first by sale date/time. Stock-in History is ordered newest first by stock-in creation time. Expanded Sale History and Stock-in History product details show up to 10 rows at a time, then scroll internally with page scroll chaining. Products inside an expanded stock-in record are alphabetically ordered.
 
+### 8a. Customers panel (Selling mode)
+
+A **SHOW CUSTOMERS / HIDE CUSTOMERS** button sits below the Sale History button. The Customers panel is a second, separate view; Sale History is unchanged.
+
+- **One row per customer.** Sales are grouped by the customer name typed in the Sale Cart, ignoring capital letters and extra spaces (so `Ravi K` and `ravi  k` are one customer, while `Ravi K` and `Ravi S` stay separate). The name is shown as first entered. Sales with no name are grouped as **Walk-in / No name**. The list is sorted by outstanding amount, has a search box and a **Due only** filter.
+- **Dated sales inside each customer.** Tap a customer to see every sale as its own dated block (newest first) with its own products, status, payments and the usual Share, Track Amount, Edit / Return and Delete actions. Unpaid and partly paid sales open expanded; fully paid sales are collapsed. Products from different days are never merged.
+- **RECEIVE PAYMENT.** Enter one whole-number amount and a date. It is applied to the **latest unpaid sale first**, then the next latest. A preview shows how the amount is split before saving. The result is saved as ordinary dated entries in each sale's Track Amount ledger, so Sale History, monthly totals and PDFs all stay correct. An amount above the customer's outstanding balance is rejected, and recorded payments are never reduced or clamped.
+- **STATEMENT PDF.** Creates a PDF of all the customer's sales, oldest first, using the normal cart-style sale pages (with the Actual/Record and payment-tracking choices) and a "customer total due" line.
+- **Name suggestions.** While a Sale Cart is open, the customer name field suggests existing customers to avoid accidental spelling variants.
+
+The Customers panel stores nothing of its own. It is calculated from the existing sales each time, so backups, cloud sync and the data format are unchanged.
+
 ### 9. Backup controls
 
 | Button | What it does |
