@@ -312,6 +312,23 @@ test("Record Sale rejects quantities above available stock", () => {
   assert.match(x.alerts.join(" "), /Insufficient stock/);
 });
 
+test("Editing an older sale only changes stock for the products that changed", () => {
+  const x = createHarness();
+  seedStock(x, k1, assure, 0);
+  seedStock(x, k2, assure, 5);
+  x.context.currentMode = "selling";
+  x.context.saleType = "record";
+  x.context.businessData.sales.push({ id: "old", createdAt: new Date().toISOString(), saleDate: new Date().toISOString(), saleType: "record", stockDeducted: false, customerName: "Ravi K", total: 0, paymentEntries: [], items: [
+    { key: k1, product: assure, quantity: 1, freeQuantity: 0 },
+    { key: k2, product: assure, quantity: 1, freeQuantity: 0 }] });
+  x.context.editingSaleId = "old";
+  x.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }, { key: k2, product: assure, quantity: 3, freeQuantity: 0 }];
+  x.context.postSale();
+  assert.equal(x.alerts.length, 0, x.alerts.join(" "));
+  assert.equal(x.context.getStockQuantity(k1), 0, "Unchanged out-of-stock line must not block or change stock");
+  assert.equal(x.context.getStockQuantity(k2), 3, "Only the +2 change is deducted");
+});
+
 test("Product Details DP follows Selling Actual/Record and always stays catalogue DP in Stocking", () => {
   const x = createHarness();
   const sourceStart = html.indexOf("function renderSelectedProductDP()");

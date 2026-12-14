@@ -2591,7 +2591,7 @@ function legacyRenderCart() {
   $("cartSummary").classList.toggle("hidden", !hasItems);
 
   $("postTransactionBtn").disabled = !hasItems || transactionBusy;
-  $("postTransactionBtn").textContent = cartMode==="stocking" ? (editingStockInId?"UPDATE STOCK-IN":"ADD STOCK-IN") : (editingSaleId ? "UPDATE SALE" : (saleType==="record" ? "CHECK OUT RECORD SALE" : "CHECK OUT ACTUAL SALE"));
+  $("postTransactionBtn").textContent = cartMode==="stocking" ? (editingStockInId?"UPDATE STOCK-IN":"ADD STOCK-IN") : (editingSaleId ? "UPDATE" : (saleType==="record" ? "CHECK OUT RECORD SALE" : "CHECK OUT ACTUAL SALE"));
 
   $("cartCount").textContent =
     totals.totalQuantity +
@@ -3064,7 +3064,7 @@ function getSaleStockLimit(key){
   if(editingSaleId){
     const oldSale=businessData.sales.find(s=>s.id===editingSaleId);
     const oldLine=oldSale?.items?.find(i=>i.key===key);
-    if((oldSale?.saleType||"actual")==="actual"||oldSale?.stockDeducted===true)limit+=(Number(oldLine?.quantity)||0)+(Number(oldLine?.freeQuantity)||0);
+    limit+=(Number(oldLine?.quantity)||0)+(Number(oldLine?.freeQuantity)||0);
   }
   return limit;
 }
@@ -3260,7 +3260,7 @@ function loadBusinessData(){
 }
 function getSaleStockLimit(key){
   let limit=getStockQuantity(key);
-  if(editingSaleId){const old=businessData.sales.find(s=>s.id===editingSaleId),line=old?.items?.find(i=>i.key===key);if((old?.saleType||"actual")==="actual"||old?.stockDeducted===true)limit+=(Number(line?.quantity)||0)+(Number(line?.freeQuantity)||0);}
+  if(editingSaleId){const old=businessData.sales.find(s=>s.id===editingSaleId),line=old?.items?.find(i=>i.key===key);limit+=(Number(line?.quantity)||0)+(Number(line?.freeQuantity)||0);}
   return limit;
 }
 function addSelectedProductToCart(){
@@ -3557,7 +3557,7 @@ function renderCart(){
   const isSaleCart=cartMode==="selling";
   $("cartSection").querySelector("h2").textContent=isSaleCart?"SALE CART":"STOCK-IN CART";
   $("saleTypeToggle").classList.toggle("hidden",!isSaleCart);
-  $("postTransactionBtn").textContent=!isSaleCart?(editingStockInId?"UPDATE STOCK-IN":"ADD STOCK-IN"):"CHECK OUT SALE";
+  $("postTransactionBtn").textContent=!isSaleCart?(editingStockInId?"UPDATE STOCK-IN":"ADD STOCK-IN"):(editingSaleId?"UPDATE":"CHECK OUT SALE");
   const label=$("totalDPLabel");if(label)label.textContent=isSaleCart?"Total Sale Value":"Total DP";
   document.querySelectorAll(".sale-summary-only").forEach(row=>row.classList.toggle("hidden",!isSaleCart));
   $("actualSaleBtn").classList.toggle("active",saleType==="actual");$("recordSaleBtn").classList.toggle("active",saleType==="record");
@@ -3627,7 +3627,7 @@ function completeSaleCheckout(paymentStatus,initialAmount,items,saleDate,oldSale
   const keys=new Set([...oldItems.map(i=>i.key),...newItems.map(i=>i.key)]);
   for(const key of keys){
     const old=oldItems.find(i=>i.key===key),fresh=newItems.find(i=>i.key===key);
-    const oldQty=oldType==="actual"||oldSale?.stockDeducted===true?(Number(old?.quantity)||0)+(Number(old?.freeQuantity)||0):0;
+    const oldQty=(Number(old?.quantity)||0)+(Number(old?.freeQuantity)||0);
     const newQty=(Number(fresh?.quantity)||0)+(Number(fresh?.freeQuantity)||0);
     const current=Number(next.inventory[key]?.quantity)||0,adjusted=current+oldQty-newQty;
     if(adjusted<0){showAppAlert("Insufficient stock for "+(fresh?.product.name||old?.product.name)+". Available: "+(current+oldQty)+", required: "+newQty+".");return;}
