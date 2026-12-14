@@ -693,7 +693,7 @@ or live D1 state; verify those independently.
   mode-specific confirmation. Record Sale date field hidden by CSS only; the date input,
   selectedSaleDate and tests are unchanged (new record sales default to now).
 - Customer statement SHARE moved from the card header into the opened customer, beside
-  RECEIVE PAYMENT (70/30). Product lists in customer sales, sale history, cart and sale
+  RECEIVE PAYMENT (90/10, share is an icon). Product lists in customer sales, sale history, cart and sale
   PDFs are sorted A-Z for display only (sortedByProductName); stored order unchanged.
 
 ## Sale edit stock fix (user-approved)
