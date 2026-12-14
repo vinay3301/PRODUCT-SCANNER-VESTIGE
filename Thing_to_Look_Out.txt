@@ -695,3 +695,11 @@ or live D1 state; verify those independently.
 - Customer statement SHARE moved from the card header into the opened customer, beside
   RECEIVE PAYMENT (70/30). Product lists in customer sales, sale history, cart and sale
   PDFs are sorted A-Z for display only (sortedByProductName); stored order unchanged.
+
+## Sale edit stock fix (user-approved)
+- While editing a sale, stock is adjusted only by the change per product (new qty minus
+  the sale's original paid+free qty), for every sale including older Record sales that
+  never deducted stock. An unchanged out-of-stock line no longer blocks UPDATE; raising it
+  above the original quantity still needs stock. Edit button text is "UPDATE".
+- Known side effect: for an older non-deducted sale, decreasing a line returns stock that
+  was never deducted, as the user requested.
