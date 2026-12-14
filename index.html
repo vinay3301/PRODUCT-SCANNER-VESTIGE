@@ -2511,6 +2511,7 @@ function renderSavedCarts() {
 // RENDER ACTIVE CART
 // ==========================================
 
+const freeModeKeys=new Set();
 function legacyRenderCart() {
 
   const list = $("cartList");
@@ -2519,12 +2520,14 @@ function legacyRenderCart() {
 
   const totals = calculateCartTotals(cart);
 
-  cart.forEach(item => {
+  sortedByProductName(cart).forEach(item => {
 
     const product=item.product;
     const quantity=Number(item.quantity);
     const freeQuantity=Math.min(quantity,Math.max(0,Number(item.freeQuantity)||0));
     const paidQuantity=Math.max(0,quantity-freeQuantity);
+    const freeMode=cartMode==="selling"&&freeModeKeys.has(item.key);
+    const shownQuantity=cartMode!=="selling"?quantity:(freeMode?freeQuantity:paidQuantity);
     const isActive=quantity>0;
 
     const row = document.createElement("div");
@@ -2545,32 +2548,36 @@ function legacyRenderCart() {
           <span>PV: ${escapeHtml(product.pv ?? "—")}</span>
           ${cartMode==="selling" ? '<span style="color:var(--accent-soft)">Available: '+getStockQuantity(item.key)+'</span>' : ''}
         </div>
-        ${cartMode==="selling" ? (freeQuantity>0?'<div class="business-muted cart-paid-free">Paid: '+paidQuantity+' · Free: '+freeQuantity+'</div>':'')+'<div class="business-muted free-qty-row">Free qty <input class="free-quantity" type="number" min="0" max="'+quantity+'" step="1" value="'+freeQuantity+'" data-free-key="'+escapeHtml(item.key)+'" aria-label="Free quantity"></div>' : ''}
+        ${cartMode==="selling" && freeQuantity>0 ? '<div class="business-muted cart-paid-free">Paid: '+paidQuantity+' · Free: '+freeQuantity+'</div>' : ''}
 
       </div>
 
-      <div class="quantity-controls">
+      <div class="cart-qty-col">
 
-        <button
-          type="button"
-          class="quantity-btn"
-          data-action="decrease"
-          data-key="${escapeHtml(item.key)}"
-          aria-label="Decrease quantity"
-        >−</button>
+        <div class="quantity-controls">
 
-        <span class="quantity-value">${quantity}</span>
+          <button
+            type="button"
+            class="quantity-btn"
+            data-action="decrease"
+            data-key="${escapeHtml(item.key)}"
+            aria-label="${freeMode?'Decrease free quantity':'Decrease quantity'}"
+          >−</button>
 
-        <button
-          type="button"
-          class="quantity-btn"
-          data-action="increase"
-          data-key="${escapeHtml(item.key)}"
-          aria-label="Increase quantity"
-        >+</button>
+          <span class="quantity-value${freeMode?' free-mode':''}">${shownQuantity}</span>
+
+          <button
+            type="button"
+            class="quantity-btn"
+            data-action="increase"
+            data-key="${escapeHtml(item.key)}"
+            aria-label="${freeMode?'Increase free quantity':'Increase quantity'}"
+          >+</button>
+
+        </div>
+        ${cartMode==="selling" ? '<button type="button" class="free-toggle'+(freeMode?' on':'')+'" data-action="toggle-free" data-key="'+escapeHtml(item.key)+'" aria-pressed="'+freeMode+'" title="Free qty: switch the +/- to free items">Free</button>' : ''}
 
       </div>
-      <button type="button" class="icon-btn remove-btn danger" data-action="remove" data-key="${escapeHtml(item.key)}" aria-label="Remove ${escapeHtml(product.name)} from cart" title="Remove from cart">${UI_ICONS.close}</button>
     `;
 
     list.appendChild(row);
@@ -2663,7 +2670,7 @@ function drawTextLines(ctx, lines, x, y, lineHeight) {
 function createCartImage(cartData, includeLayout = false) {
   return new Promise((resolve,reject)=>{
     try{
-      const items=Array.isArray(cartData.cart)?cartData.cart:[];
+      const items=Array.isArray(cartData.cart)?sortedByProductName(cartData.cart):[];
       const width=1024,padding=32,cw=width-padding*2,isSale=cartData.cartMode==="selling";
       const dp=item=>Number(item.pdfDP??item.product?.DP??0)||0;
       const paid=item=>Math.max(0,Number(item.quantity||0)-(isSale?Number(item.freeQuantity||0):0));
@@ -2982,17 +2989,16 @@ $("cartList").addEventListener("click", event => {
   const key = button.dataset.key;
   const action = button.dataset.action;
 
-  if (action === "increase") {
-    changeCartQuantity(key, 1);
+  if (action === "toggle-free") {
+    if (freeModeKeys.has(key)) freeModeKeys.delete(key); else freeModeKeys.add(key);
+    renderCart();
+    return;
   }
 
-  if (action === "decrease") {
-    changeCartQuantity(key, -1);
-  }
-
-  if (action === "remove") {
-    const line = cart.find(i => i.key === key);
-    if (line) changeCartQuantity(key, -Number(line.quantity || 0));
+  const step = action === "increase" ? 1 : action === "decrease" ? -1 : 0;
+  if (step) {
+    if (cartMode === "selling") changeCartPortion(key, freeModeKeys.has(key) ? "free" : "paid", step);
+    else changeCartQuantity(key, step);
   }
 });
 
@@ -3206,7 +3212,7 @@ function setupSalesUI(){
   // Bind controls only after their dynamically-created section is attached to the document.
   $("shareSaleHistoryBtn").addEventListener("click",()=>openHistoryShareDialog("sale"));
   $("shareStockHistoryBtn").addEventListener("click",()=>openHistoryShareDialog("stock"));
-  clearButton.addEventListener("click",async()=>{if(!cart.length&&!cartName.trim()&&!editingSaleId)return;if(!await showAppConfirm("Clear the current sale cart? This will not change stock or saved sale history."))return;cart=[];cartName="";editingSaleId=null;$("cartName").value="";saveCartToStorage();renderCart();setStatus("Sale cart cleared.");});
+  clearButton.addEventListener("click",async()=>{if(!cart.length&&!cartName.trim()&&!editingSaleId)return;if(!await showAppConfirm(cartMode==="stocking"?"Clear the current stock-in cart? This will not change stock or stock-in history.":"Clear the current sale cart? This will not change stock or saved sale history."))return;cart=[];cartName="";editingSaleId=null;editingStockInId=null;freeModeKeys.clear();$("cartName").value="";saveCartToStorage();renderCart();setStatus(cartMode==="stocking"?"Stock-in cart cleared.":"Sale cart cleared.");});
   const heading=$("cartSection").querySelector(".cart-heading");
   $("cartSection").querySelector(".cart-heading h2").textContent="SALE CART";
   const count=$("cartCount"),right=document.createElement("div"),toggle=document.createElement("div");
@@ -3269,6 +3275,16 @@ function changeCartQuantity(key,change){
   if(cartMode==="selling"&&change>0&&Number(item.quantity)+change>getSaleStockLimit(key)){showAppAlert("You cannot add more than the available stock for "+item.product.name+".");return;}
   item.quantity=Math.max(0,Number(item.quantity)+change);item.freeQuantity=Math.min(Number(item.freeQuantity)||0,item.quantity);
   if(item.quantity===0&&!editingSaleId)cart=cart.filter(x=>x!==item);saveCartToStorage();renderCart();
+}
+function changeCartPortion(key,kind,delta){
+  const item=cart.find(i=>i.key===key);if(!item)return;
+  const total=Number(item.quantity)||0,free=Math.min(total,Math.max(0,Number(item.freeQuantity)||0)),paid=total-free;
+  const nextPaid=kind==="paid"?Math.max(0,paid+delta):paid,nextFree=kind==="free"?Math.max(0,free+delta):free,nextTotal=nextPaid+nextFree;
+  if(nextTotal===total)return;
+  if(nextTotal>total&&nextTotal>getSaleStockLimit(key)){showAppAlert("You cannot add more than the available stock for "+item.product.name+".");return;}
+  item.quantity=nextTotal;item.freeQuantity=nextFree;
+  if(nextTotal===0){freeModeKeys.delete(key);if(!editingSaleId)cart=cart.filter(x=>x!==item);}
+  saveCartToStorage();renderCart();
 }
 function getAvailableStockForCart(key){return Math.max(0,getSaleStockLimit(key)-(Number(cart.find(i=>i.key===key)?.quantity)||0));}
 function renderSaleProductOptions(){
@@ -3490,7 +3506,7 @@ function renderSalesOverview(){
 async function setSaleType(type){
   const next=type==="record"?"record":"actual";
   if(editingSaleId){const old=businessData.sales.find(s=>s.id===editingSaleId);if(old&&(old.saleType||"actual")!==next&&!await showAppConfirm("Changing sale type changes the pricing and sale-date behaviour. Inventory quantities will remain deducted. Continue?"))return;}
-  saleType=next;if(saleType==="record"&&!$("saleDateInput").value)$("saleDateInput").value=formatLocalDateTimeInput(new Date());
+  saleType=next;if(saleType==="record"&&(!editingSaleId||!$("saleDateInput").value))$("saleDateInput").value=formatLocalDateTimeInput(new Date());
   $("actualSaleBtn").classList.toggle("active",saleType==="actual");$("recordSaleBtn").classList.toggle("active",saleType==="record");
   $("actualSaleBtn").setAttribute("aria-checked",String(saleType==="actual"));$("recordSaleBtn").setAttribute("aria-checked",String(saleType==="record"));
   $("saleDateField").classList.toggle("hidden",saleType!=="record");renderCart();
@@ -3641,7 +3657,7 @@ function renderSalesHistory(){
   el.innerHTML=records.length?records.map((r,index)=>{
     const d=new Date(r.saleDate||r.createdAt),canEdit=Date.now()-new Date(r.createdAt).getTime()<=7*86400000,items=r.items||[],qty=items.reduce((sum,i)=>sum+Number(i.quantity||0)+Number(i.freeQuantity||0),0),pv=items.reduce((sum,i)=>sum+numericValue(i.product?.pv)*Number(i.quantity||0),0),type=(r.saleType||"actual")==="record"?"Record Sale":"Actual Sale";
     const status=salePaymentStatus(r),balance=saleBalance(r),label=status==="paid"?"PAID":status==="partial"?"PARTIALLY PAID":status==="adjustment"?"ADJUSTMENT NEEDED":status==="unpaid"?"UNPAID":"NOT PROVIDED";
-    const lines=items.map(i=>'<div class="history-product-row">'+escapeHtml(i.product.name)+" · paid "+Number(i.quantity||0)+" · free "+Number(i.freeQuantity||0)+'</div>').join("");
+    const lines=sortedByProductName(items).map(i=>'<div class="history-product-row">'+escapeHtml(i.product.name)+" · paid "+Number(i.quantity||0)+" · free "+Number(i.freeQuantity||0)+'</div>').join("");
     const revisions=(r.revisions||[]).map(v=>"Sale edited "+escapeHtml(new Date(v.revisedAt).toLocaleString("en-IN"))+" · previous total "+formatCartMoney(v.previousTotal)).join("<br>"),stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN"),detailsId="sale-history-details-"+index,border=status==="paid"?"#9bc9a8":status==="partial"||status==="adjustment"?"#d6b36a":"#e0a5a0";
     const extraDetails='<small>'+items.length+' product types · '+qty+' total quantity · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small><small>Amount given: '+formatCartMoney(salePaidAmount(r))+' · Balance: '+formatCartMoney(balance)+'</small>'+(revisions?'<small>'+revisions+'</small>':'');
     const actions='<div class="business-actions"><button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button>'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button type="button" data-sale-action="track" data-sale-id="'+escapeHtml(r.id)+'">Track Amount</button><button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div>';
@@ -3898,7 +3914,7 @@ function customerSaleBlock(sale){
   const status=salePaymentStatus(sale),items=sale.items||[],balance=saleBalance(sale);
   const open=status!=="paid"||expandedSaleIds.has(sale.id);
   const canEdit=Date.now()-new Date(sale.createdAt).getTime()<=7*86400000;
-  const lines=items.map(i=>{const free=Number(i.freeQuantity)||0;return '<div class="customer-line">'+escapeHtml(i.product?.name||"")+" × "+Number(i.quantity||0)+(free>0?' <span class="customer-free-tag">+ '+free+' free</span>':"")+'</div>';}).join("");
+  const lines=sortedByProductName(items).map(i=>{const free=Number(i.freeQuantity)||0;return '<div class="customer-line">'+escapeHtml(i.product?.name||"")+" × "+Number(i.quantity||0)+(free>0?' <span class="customer-free-tag">+ '+free+' free</span>':"")+'</div>';}).join("");
   const entries=salePaymentEntries(sale).filter(p=>(Number(p.amount)||0)>0).map(p=>escapeHtml(formatCustomerDate(p.date||sale.saleDate||sale.createdAt))+" "+formatCartMoney(p.amount)).join(" · ");
   const id=escapeHtml(sale.id);
   const actions='<div class="icon-row">'
@@ -3919,8 +3935,8 @@ function renderCustomers(){
   el.innerHTML=shown.length?shown.map(c=>{
     const key=encodeURIComponent(c.key),expanded=expandedCustomerKeys.has(c.key),settled=c.due<=0&&c.adjustments===0;
     const dueText=c.adjustments&&c.due<=0?"ADJUSTMENT NEEDED":c.due>0?formatCartMoney(c.due)+" due":"Settled";
-    return '<article class="customer-card" data-customer-key="'+key+'" data-settled="'+settled+'"><div class="customer-head"><button type="button" class="customer-summary" data-customer-toggle aria-expanded="'+expanded+'"><span><strong>'+escapeHtml(c.name)+'</strong><small>'+c.sales.length+' sale'+(c.sales.length===1?"":"s")+' · last '+escapeHtml(formatCustomerDate(c.lastDate))+'</small></span><span class="customer-due" data-settled="'+settled+'">'+dueText+'</span><span class="customer-chevron">'+UI_ICONS.chevron+'</span></button>'+iconButton("share","Share customer statement PDF","data-customer-statement")+'</div>'
-      +'<div class="customer-detail"'+(expanded?"":" hidden")+'><small class="customer-totals">Sold '+formatCartMoney(c.sold)+' · Paid '+formatCartMoney(c.paid)+' · Due '+formatCartMoney(c.due)+'</small>'+(c.payable>0?'<button type="button" class="customer-pay-btn" data-customer-pay>RECEIVE PAYMENT · '+formatCartMoney(c.payable)+' due</button>':'')+c.sales.map(customerSaleBlock).join("")+'</div></article>';
+    return '<article class="customer-card" data-customer-key="'+key+'" data-settled="'+settled+'"><div class="customer-head"><button type="button" class="customer-summary" data-customer-toggle aria-expanded="'+expanded+'"><span><strong>'+escapeHtml(c.name)+'</strong><small>'+c.sales.length+' sale'+(c.sales.length===1?"":"s")+' · last '+escapeHtml(formatCustomerDate(c.lastDate))+'</small></span><span class="customer-due" data-settled="'+settled+'">'+dueText+'</span><span class="customer-chevron">'+UI_ICONS.chevron+'</span></button>'+'</div>'
+      +'<div class="customer-detail"'+(expanded?"":" hidden")+'><small class="customer-totals">Sold '+formatCartMoney(c.sold)+' · Paid '+formatCartMoney(c.paid)+' · Due '+formatCartMoney(c.due)+'</small>'+'<div class="customer-pay-row">'+(c.payable>0?'<button type="button" class="customer-pay-btn" data-customer-pay>RECEIVE PAYMENT · '+formatCartMoney(c.payable)+' due</button>':'')+'<button type="button" class="customer-share-btn" data-customer-statement aria-label="Share customer statement PDF" title="Share customer statement PDF">'+UI_ICONS.share+'<span>SHARE</span></button></div>'+c.sales.map(customerSaleBlock).join("")+'</div></article>';
   }).join(""):'<div class="business-muted">'+(all.length?"No customers match.":"No customers yet. Customers appear here after a sale with a name is saved.")+'</div>';
 }
 function openCustomerPaymentDialog(key){
@@ -3974,7 +3990,7 @@ function handleCustomersClick(event){
 function setupSimplifiedUI(){
   if($("simplifiedUiStyle"))return;
   const style=document.createElement("style");style.id="simplifiedUiStyle";
-  style.textContent='.more-wrap{position:relative;display:inline-flex}.more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:210px;display:grid;gap:6px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.22)}.more-menu[hidden]{display:none}.more-menu .stock-action-row{display:grid;grid-template-columns:1fr;margin:0}.more-menu button{width:100%;min-height:42px;text-align:left}.stock-view-actions{display:grid!important;grid-template-columns:1fr 1fr auto;align-items:center}.stock-view-actions>button{width:100%;min-width:0}.cart-heading .more-wrap{margin-left:6px}.cart-item .remove-btn{width:36px;height:36px;min-height:36px;margin-left:6px}.cart-item .remove-btn svg{width:18px;height:18px}.cart-item{align-items:center}.cart-paid-free{margin-top:5px;color:#b9702a;font-weight:700}.free-qty-row{margin-top:5px}.backup-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;background:transparent;color:var(--text);border:0;padding:0;min-height:36px;font:inherit;font-weight:750}.backup-toggle svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2.2;transition:transform .15s}.backup-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}.backup-body[hidden]{display:none}.fab-search{position:fixed;right:16px;bottom:18px;z-index:20;width:52px;height:52px;min-height:52px;border-radius:50%;padding:0;background:var(--green);color:var(--primary-text);border:0;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}.fab-search[hidden],body:has(#authGate:not([hidden])) .fab-search{display:none}.fab-search svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}';
+  style.textContent='.more-wrap{position:relative;display:inline-flex}.more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:210px;display:grid;gap:6px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.22)}.more-menu[hidden]{display:none}.more-menu .stock-action-row{display:grid;grid-template-columns:1fr;margin:0}.more-menu button{width:100%;min-height:42px;text-align:left}.stock-view-actions{display:grid!important;grid-template-columns:1fr 1fr auto;align-items:center}.stock-view-actions>button{width:100%;min-width:0}.cart-heading .more-wrap{margin-left:6px}.cart-qty-col{display:grid;gap:5px;justify-items:center;flex:none}.free-toggle{min-height:28px;padding:3px 14px;font-size:12px;font-weight:700;border-radius:999px;background:var(--control-bg);color:var(--muted);border:1px solid var(--line)}.free-toggle.on{background:#e9ad70;color:#2b1a05;border-color:#e9ad70}.quantity-value.free-mode{color:#b9702a}#saleDateField{display:none!important}.sale-checkout-actions{grid-template-columns:3fr 7fr!important}.sale-checkout-actions .clear-sale-cart-btn{order:-1}.sale-checkout-actions #stockShortageNotice{grid-column:1/-1;order:3}.cart-item{align-items:center}.cart-paid-free{margin-top:4px;color:#b9702a;font-weight:700}.backup-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;background:transparent;color:var(--text);border:0;padding:0;min-height:36px;font:inherit;font-weight:750}.backup-toggle svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2.2;transition:transform .15s}.backup-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}.backup-body[hidden]{display:none}.fab-search{position:fixed;right:16px;bottom:18px;z-index:20;width:52px;height:52px;min-height:52px;border-radius:50%;padding:0;background:var(--green);color:var(--primary-text);border:0;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}.fab-search[hidden],body:has(#authGate:not([hidden])) .fab-search{display:none}.fab-search svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}';
   document.head.appendChild(style);
   const menus=[];
   function makeMenu(label,contents,host){
@@ -3991,8 +4007,6 @@ function setupSimplifiedUI(){
   document.addEventListener("keydown",e=>{if(e.key==="Escape")menus.forEach(m=>m());});
   const stockRow=document.querySelector("#inventoryPanel .stock-action-row"),stockHost=document.querySelector("#inventoryPanel .stock-view-actions");
   if(stockRow&&stockHost)makeMenu("More stock actions",[stockRow],stockHost);
-  const clearBtn=$("clearSaleCartBtn"),heading=document.querySelector("#cartSection .sale-heading-right");
-  if(clearBtn&&heading){clearBtn.textContent="Clear sale cart";clearBtn.className="secondary";makeMenu("More cart actions",[clearBtn],heading);}
   const backup=[...document.querySelectorAll(".business-panel")].find(p=>p.querySelector(":scope > h2")?.textContent.trim()==="Backup");
   if(backup){
     const h2=backup.querySelector(":scope > h2"),body=document.createElement("div");body.className="backup-body";body.hidden=true;
@@ -4013,7 +4027,7 @@ function setupSimplifiedUI(){
 function setupCustomersUI(){
   const history=$("salesHistorySection");if(!history||$("customersSection"))return;
   const style=document.createElement("style");
-  style.textContent='.customers-section{margin-top:12px}.customers-tools{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center;margin:0 0 9px}.customers-tools input[type=search]{width:100%;min-width:0;min-height:42px}.customers-tools label{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:650;color:var(--muted);white-space:nowrap}.customers-list{display:grid;gap:9px;max-height:min(70vh,560px);overflow:auto;overscroll-behavior:auto}.customer-card{background:var(--raised);border:1px solid var(--line);border-radius:12px;overflow:hidden}.customer-card[data-settled="false"]{border:2px solid var(--danger-border)}.customer-head{display:flex;align-items:center;gap:8px;padding-right:8px}.customer-summary{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;text-align:left;background:transparent;color:var(--text);border:0;padding:8px 4px 8px 11px;min-height:52px}.customer-summary strong{font-weight:600;color:var(--history-text)}#saleHistoryToggleBtn{display:none!important}.customer-summary small{display:block;color:var(--muted);font-size:13px}.customer-due{font-weight:750;color:var(--danger-text)}.customer-due[data-settled="true"]{color:var(--green)}.customer-chevron{display:inline-flex;transition:transform .15s}.customer-chevron svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.customer-summary[aria-expanded="true"] .customer-chevron{transform:rotate(180deg)}.customer-detail{padding:0 11px 11px}.customer-detail[hidden]{display:none}.customer-totals{display:block;margin:0 0 9px;color:var(--history-text);font-size:13px}.customer-pay-btn{width:100%;min-height:46px;margin:0 0 4px;background:var(--green);color:var(--primary-text);border:0;border-radius:10px;font-weight:750;font-size:14px}.icon-btn{width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--button-bg);color:var(--button-text);border:1px solid var(--line)}.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.icon-btn.danger{background:var(--danger-bg);color:var(--danger-text);border-color:var(--danger-border)}.icon-row{display:flex;gap:6px;flex:none}.customer-sale{border:1px solid var(--line);border-left-width:5px;border-radius:10px;margin:9px 0 0;background:var(--panel)}.customer-sale[data-payment-status="paid"]{border-left-color:#9bc9a8}.customer-sale[data-payment-status="partial"],.customer-sale[data-payment-status="adjustment"]{border-left-color:#d6b36a}.customer-sale[data-payment-status="unpaid"],.customer-sale[data-payment-status="unknown"]{border-left-color:#e0a5a0}.customer-sale-head{display:flex;align-items:center;gap:6px;padding:5px 7px}.customer-sale-toggle{flex:1;min-width:0;display:block;text-align:left;background:transparent;color:var(--text);border:0;padding:4px 2px;min-height:44px}.customer-sale-date{font-weight:700}.customer-badge{font-size:11px;font-weight:750;color:var(--muted)}.customer-sale-amount{display:block;font-weight:750;margin-top:2px}.customer-sale-body{padding:0 10px 10px}.customer-sale-body[hidden]{display:none}.customer-line{font-size:14px;margin:4px 0;color:var(--text)}.customer-free-tag{color:#b9702a;font-weight:700;font-size:12.5px}.customer-line-meta{display:block;margin:5px 0 0;color:var(--history-text);font-size:12.5px}.customer-payment-warning{margin:9px 0;padding:10px;border-radius:9px;background:var(--danger-bg);color:var(--danger-text);font-weight:650}#customerPaymentDialog label{display:block;margin:10px 0 5px;font-size:13px;font-weight:650;color:var(--muted)}#customerPaymentDialog input{width:100%;min-height:42px}';
+  style.textContent='.customers-section{margin-top:12px}.customers-tools{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center;margin:0 0 9px}.customers-tools input[type=search]{width:100%;min-width:0;min-height:42px}.customers-tools label{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:650;color:var(--muted);white-space:nowrap}.customers-list{display:grid;gap:9px;max-height:min(70vh,560px);overflow:auto;overscroll-behavior:auto}.customer-card{background:var(--raised);border:1px solid var(--line);border-radius:12px;overflow:hidden}.customer-card[data-settled="false"]{border:2px solid var(--danger-border)}.customer-head{display:flex;align-items:center;padding-right:8px}.customer-summary{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;text-align:left;background:transparent;color:var(--text);border:0;padding:8px 4px 8px 11px;min-height:52px}.customer-summary strong{font-weight:600;color:var(--history-text)}#saleHistoryToggleBtn{display:none!important}.customer-summary small{display:block;color:var(--muted);font-size:13px}.customer-due{font-weight:750;color:var(--danger-text)}.customer-due[data-settled="true"]{color:var(--green)}.customer-chevron{display:inline-flex;transition:transform .15s}.customer-chevron svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.customer-share-btn{flex:3;min-width:0;min-height:46px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--button-bg);color:var(--button-text);border:1px solid var(--line);border-radius:10px;font-weight:750;font-size:13px}.customer-share-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.customer-summary[aria-expanded="true"] .customer-chevron{transform:rotate(180deg)}.customer-detail{padding:0 11px 11px}.customer-detail[hidden]{display:none}.customer-totals{display:block;margin:0 0 9px;color:var(--history-text);font-size:13px}.customer-pay-row{display:flex;gap:8px;margin:0 0 4px}.customer-pay-btn{flex:7;min-width:0;min-height:46px;background:var(--green);color:var(--primary-text);border:0;border-radius:10px;font-weight:750;font-size:14px}.icon-btn{width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--button-bg);color:var(--button-text);border:1px solid var(--line)}.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.icon-btn.danger{background:var(--danger-bg);color:var(--danger-text);border-color:var(--danger-border)}.icon-row{display:flex;gap:6px;flex:none}.customer-sale{border:1px solid var(--line);border-left-width:5px;border-radius:10px;margin:9px 0 0;background:var(--panel)}.customer-sale[data-payment-status="paid"]{border-left-color:#9bc9a8}.customer-sale[data-payment-status="partial"],.customer-sale[data-payment-status="adjustment"]{border-left-color:#d6b36a}.customer-sale[data-payment-status="unpaid"],.customer-sale[data-payment-status="unknown"]{border-left-color:#e0a5a0}.customer-sale-head{display:flex;align-items:center;gap:6px;padding:5px 7px}.customer-sale-toggle{flex:1;min-width:0;display:block;text-align:left;background:transparent;color:var(--text);border:0;padding:4px 2px;min-height:44px}.customer-sale-date{font-weight:700}.customer-badge{font-size:11px;font-weight:750;color:var(--muted)}.customer-sale-amount{display:block;font-weight:750;margin-top:2px}.customer-sale-body{padding:0 10px 10px}.customer-sale-body[hidden]{display:none}.customer-line{font-size:14px;margin:4px 0;color:var(--text)}.customer-free-tag{color:#b9702a;font-weight:700;font-size:12.5px}.customer-line-meta{display:block;margin:5px 0 0;color:var(--history-text);font-size:12.5px}.customer-payment-warning{margin:9px 0;padding:10px;border-radius:9px;background:var(--danger-bg);color:var(--danger-text);font-weight:650}#customerPaymentDialog label{display:block;margin:10px 0 5px;font-size:13px;font-weight:650;color:var(--muted)}#customerPaymentDialog input{width:100%;min-height:42px}';
   document.head.appendChild(style);
   const section=document.createElement("section");section.id="customersSection";section.className="sale-history-section customers-section hidden";
   section.innerHTML='<div class="sale-history-heading"><h3>Customers</h3><small id="customersSummary" class="business-muted"></small></div><div class="customers-tools"><input type="search" id="customersSearch" class="business-input" placeholder="Search customer" autocomplete="off" aria-label="Search customers"><label><input type="checkbox" id="customersDueOnly"> Due only</label></div><div id="customersList" class="customers-list"></div>';
@@ -4030,6 +4044,9 @@ function refreshCustomers(){
   if(section.classList.contains("hidden"))updateCustomerNameOptions(buildCustomerIndex());else renderCustomers();
 }
 
+function sortedByProductName(items){
+  return [...(items||[])].sort((a,b)=>String(a?.product?.name||a?.name||"").localeCompare(String(b?.product?.name||b?.name||""),"en",{sensitivity:"base"}));
+}
 // PRODUCT MATCHING
 // ==========================================
 

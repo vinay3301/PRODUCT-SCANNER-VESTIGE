@@ -684,3 +684,14 @@ or live D1 state; verify those independently.
   search box; it appears when that box is out of view.
 - Not done (not approved): Stock/Selling tab restyle and a pinned checkout bar.
 - No data, schema, sync, stock, payment or PDF logic changed.
+
+## Cart refinements (user-approved)
+- Cart row: no remove icon; Free toggle (UI-only state) switches the +/- between paid and
+  free quantity (changeCartPortion). Stored item shape unchanged (quantity = paid + free,
+  freeQuantity). Stock limit still checked against the total.
+- CLEAR CART is left (30%) of the main button in both Sale and Stock-in carts, with a
+  mode-specific confirmation. Record Sale date field hidden by CSS only; the date input,
+  selectedSaleDate and tests are unchanged (new record sales default to now).
+- Customer statement SHARE moved from the card header into the opened customer, beside
+  RECEIVE PAYMENT (70/30). Product lists in customer sales, sale history, cart and sale
+  PDFs are sorted A-Z for display only (sortedByProductName); stored order unchanged.

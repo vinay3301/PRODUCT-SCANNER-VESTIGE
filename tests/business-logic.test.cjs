@@ -1285,7 +1285,7 @@ test("Shared PDFs use the pale-green live-cart snapshot with transaction metadat
   assert.match(html, /aria-label="'\+escapeHtml\(label\)\+'"/);
   assert.match(html, /data-sale-action="edit"/);
   assert.match(html, /data-sale-action="delete"/);
-  assert.match(html, /data-action="remove"/);
+  assert.match(html, /data-action="toggle-free"/);
   assert.match(html, /function setupSimplifiedUI\(\)/);
   assert.match(html, /id="floatingSearchBtn"|fab\.id="floatingSearchBtn"/);
   assert.match(html, /id="clearStockBtn" class="clear-stock-btn"/);
