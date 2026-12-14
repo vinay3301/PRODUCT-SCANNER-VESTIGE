@@ -669,3 +669,18 @@ or live D1 state; verify those independently.
   text colour. The SHOW SALE HISTORY button is hidden with CSS only
   (#saleHistoryToggleBtn); the Sale History code, section, handlers and data are
   unchanged. Customer sale blocks reuse the same edit/track/delete handlers.
+
+## Simpler icon UI (user-approved items 1, 2, 3, 5, 6, 7)
+- Frontend-only. Icon buttons replace text buttons for sale actions (share, track,
+  edit/return, delete), the customer statement and cart row removal. Existing hooks
+  (data-sale-action, data-customer-sale-share, data-customer-pay, data-action) and
+  handlers are unchanged; data-action="remove" sets a cart line to quantity 0 through
+  changeCartQuantity (kept visible at 0 while editing a sale, as before).
+- Stock actions (Share Stock, Share Stock-In History, Clear Stock) and CLEAR CART moved
+  into "More" menus by moving the same DOM nodes, so ids and listeners are unchanged.
+  Clear Stock and Clear Cart still ask for confirmation.
+- Backup panel is collapsed by default; Export/Import buttons and ids unchanged.
+- Floating search button (#floatingSearchBtn) only scrolls to and focuses the existing
+  search box; it appears when that box is out of view.
+- Not done (not approved): Stock/Selling tab restyle and a pinned checkout bar.
+- No data, schema, sync, stock, payment or PDF logic changed.

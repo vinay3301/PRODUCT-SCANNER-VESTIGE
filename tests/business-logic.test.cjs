@@ -1281,6 +1281,15 @@ test("Shared PDFs use the pale-green live-cart snapshot with transaction metadat
   assert.match(html, /maxW=pageW-margin\*2,maxH=pageH-margin\*2/);
   assert.match(html, /pageContext\.drawImage\(crop,\(pageCanvas\.width-drawW\)\/2,0,drawW,drawH\)/);
   assert.match(html, /Customer: /);
+  // Simpler icon UI: icon buttons keep accessible names and existing hooks.
+  assert.match(html, /aria-label="'\+escapeHtml\(label\)\+'"/);
+  assert.match(html, /data-sale-action="edit"/);
+  assert.match(html, /data-sale-action="delete"/);
+  assert.match(html, /data-action="remove"/);
+  assert.match(html, /function setupSimplifiedUI\(\)/);
+  assert.match(html, /id="floatingSearchBtn"|fab\.id="floatingSearchBtn"/);
+  assert.match(html, /id="clearStockBtn" class="clear-stock-btn"/);
+  assert.match(html, /id="exportBackupBtn"/);
   assert.match(html, /Payment: /);
   assert.match(html, /Cart Summary/);
   assert.match(html, /Paid: /);

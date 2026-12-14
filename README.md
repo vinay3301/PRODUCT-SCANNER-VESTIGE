@@ -233,6 +233,10 @@ A **SHOW CUSTOMERS / HIDE CUSTOMERS** button sits below the Sale Cart. The SHOW 
 - **STATEMENT PDF.** Creates a PDF of all the customer's sales, oldest first, using the normal cart-style sale pages (with the Actual/Record and payment-tracking choices) and a "customer total due" line.
 - **Name suggestions.** While a Sale Cart is open, the customer name field suggests existing customers to avoid accidental spelling variants.
 
+**Icon-based layout.** To keep the screen simple, actions are icons with a tooltip and screen-reader name: share (PDF), list (Track Amount), pen (Edit / Return, only within 7 days) and a red bin (Delete). A customer header shows the name, sale count, amount due and a chevron; the statement PDF is a share icon beside it and **RECEIVE PAYMENT** is one full-width button. Sale blocks show a one-line "Paid ₹x · Due ₹y" and "Product × n" lines (with "+ n free" when used).
+
+Other simplifications: cart rows have a ✕ remove icon and show "Paid · Free" only when free items are used; rarely used actions sit behind a **⋯** menu (Share Stock, Share Stock-In History, Clear Stock, Clear sale cart); the Backup panel is collapsed until tapped; and a round search button appears when the product search box has scrolled out of view.
+
 The Customers panel stores nothing of its own. It is calculated from the existing sales each time, so backups, cloud sync and the data format are unchanged.
 
 ### 9. Backup controls
