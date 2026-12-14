@@ -239,6 +239,8 @@ Other simplifications: each cart row has a **Free** toggle under the − / + but
 
 The Customers panel stores nothing of its own. It is calculated from the existing sales each time, so backups, cloud sync and the data format are unchanged.
 
+**Stock-in history cards** now show "date · name", product count, quantity, DP and "Stock before → after", with share and edit icons, month headings, A-Z products and a search box.
+
 ### 9. Backup controls
 
 | Button | What it does |

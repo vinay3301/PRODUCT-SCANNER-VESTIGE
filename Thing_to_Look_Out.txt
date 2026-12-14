@@ -703,3 +703,10 @@ or live D1 state; verify those independently.
   above the original quantity still needs stock. Edit button text is "UPDATE".
 - Known side effect: for an older non-deducted sale, decreasing a line returns stock that
   was never deducted, as the user requested.
+
+## Stock-in history cards (user-approved)
+- Display-only redesign of renderStockHistory: one-line "date · name" title, "n products
+  · qty · DP", "Stock before → after", share and pen icons (same hooks as before:
+  data-history-share="stock", data-stock-action="edit"), product lines "Product × qty"
+  (A-Z) with MRP/DP/PV totals inside the opened card, month headings, and a search box
+  (#stockHistorySearch). No stock-in delete was added (none existed). Data unchanged.
