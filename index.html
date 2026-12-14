@@ -2545,7 +2545,7 @@ function legacyRenderCart() {
           <span>PV: ${escapeHtml(product.pv ?? "—")}</span>
           ${cartMode==="selling" ? '<span style="color:var(--accent-soft)">Available: '+getStockQuantity(item.key)+'</span>' : ''}
         </div>
-        ${cartMode==="selling" ? '<div class="business-muted" style="margin-top:7px">Paid: '+paidQuantity+' · Free: '+freeQuantity+'</div><div class="business-muted" style="margin-top:5px">Free qty <input class="free-quantity" type="number" min="0" max="'+quantity+'" step="1" value="'+freeQuantity+'" data-free-key="'+escapeHtml(item.key)+'" aria-label="Free quantity"></div>' : ''}
+        ${cartMode==="selling" ? (freeQuantity>0?'<div class="business-muted cart-paid-free">Paid: '+paidQuantity+' · Free: '+freeQuantity+'</div>':'')+'<div class="business-muted free-qty-row">Free qty <input class="free-quantity" type="number" min="0" max="'+quantity+'" step="1" value="'+freeQuantity+'" data-free-key="'+escapeHtml(item.key)+'" aria-label="Free quantity"></div>' : ''}
 
       </div>
 
@@ -2570,6 +2570,7 @@ function legacyRenderCart() {
         >+</button>
 
       </div>
+      <button type="button" class="icon-btn remove-btn danger" data-action="remove" data-key="${escapeHtml(item.key)}" aria-label="Remove ${escapeHtml(product.name)} from cart" title="Remove from cart">${UI_ICONS.close}</button>
     `;
 
     list.appendChild(row);
@@ -2988,6 +2989,11 @@ $("cartList").addEventListener("click", event => {
   if (action === "decrease") {
     changeCartQuantity(key, -1);
   }
+
+  if (action === "remove") {
+    const line = cart.find(i => i.key === key);
+    if (line) changeCartQuantity(key, -Number(line.quantity || 0));
+  }
 });
 
 $("cartName").addEventListener("input", () => {
@@ -3219,6 +3225,7 @@ function setupSalesUI(){
   const oldPanel=$("salesPanel");if(oldPanel)oldPanel.remove();
   $("saleDateInput").value=formatLocalDateTimeInput(new Date());
   setupCustomersUI();
+  setupSimplifiedUI();
 }
 function formatLocalDateTimeInput(value){
   const d=new Date(value);if(Number.isNaN(d.getTime()))return "";
@@ -3875,15 +3882,32 @@ function updateCustomerNameOptions(customers){
   if(!list){list=document.createElement("datalist");list.id="customerNameOptions";document.body.appendChild(list);}
   list.innerHTML=[...customers].filter(c=>c.key!==WALKIN_CUSTOMER_KEY).sort((a,b)=>b.lastDate-a.lastDate).map(c=>'<option value="'+escapeHtml(c.name)+'"></option>').join("");
 }
+const UI_ICONS={
+  share:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v13M7.5 7.5 12 3l4.5 4.5"/></svg>',
+  list:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></svg>',
+  pen:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  close:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  more:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg>',
+  search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
+  chevron:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+};
+function iconButton(icon,label,attrs="",extraClass=""){return '<button type="button" class="icon-btn'+(extraClass?" "+extraClass:"")+'" aria-label="'+escapeHtml(label)+'" title="'+escapeHtml(label)+'" '+attrs+'>'+UI_ICONS[icon]+'</button>';}
+const expandedSaleIds=new Set();
 function customerSaleBlock(sale){
-  const status=salePaymentStatus(sale),open=status!=="paid",items=sale.items||[],balance=saleBalance(sale);
+  const status=salePaymentStatus(sale),items=sale.items||[],balance=saleBalance(sale);
+  const open=status!=="paid"||expandedSaleIds.has(sale.id);
   const canEdit=Date.now()-new Date(sale.createdAt).getTime()<=7*86400000;
-  const lines=items.map(i=>'<div class="history-product-row">'+escapeHtml(i.product?.name||"")+" · paid "+Number(i.quantity||0)+" · free "+Number(i.freeQuantity||0)+'</div>').join("");
+  const lines=items.map(i=>{const free=Number(i.freeQuantity)||0;return '<div class="customer-line">'+escapeHtml(i.product?.name||"")+" × "+Number(i.quantity||0)+(free>0?' <span class="customer-free-tag">+ '+free+' free</span>':"")+'</div>';}).join("");
   const entries=salePaymentEntries(sale).filter(p=>(Number(p.amount)||0)>0).map(p=>escapeHtml(formatCustomerDate(p.date||sale.saleDate||sale.createdAt))+" "+formatCartMoney(p.amount)).join(" · ");
   const id=escapeHtml(sale.id);
-  return '<details class="customer-sale" data-payment-status="'+status+'"'+(open?" open":"")+'><summary><span class="customer-sale-date">'+escapeHtml(formatCustomerDate(sale.saleDate||sale.createdAt))+'</span><span class="customer-badge" data-payment-status="'+status+'">'+salePaymentLabel(status)+'</span><span class="customer-sale-amount">'+formatCartMoney(sale.total)+'</span></summary>'
-    +'<div class="customer-sale-body">'+lines+'<small>Sale '+formatCartMoney(sale.total)+' · Paid '+formatCartMoney(salePaidAmount(sale))+' · Due '+formatCartMoney(Math.max(0,balance))+'</small>'+(entries?'<small>Payments: '+entries+'</small>':'')
-    +'<div class="business-actions"><button type="button" class="secondary" data-customer-sale-share="'+id+'">Share Sale PDF</button><button type="button" data-sale-action="track" data-sale-id="'+id+'">Track Amount</button>'+(canEdit?'<button type="button" data-sale-action="edit" data-sale-id="'+id+'">Edit / Return</button>':'')+'<button type="button" class="danger-action" data-sale-action="delete" data-sale-id="'+id+'">Delete</button></div></div></details>';
+  const actions='<div class="icon-row">'
+    +iconButton("share","Share sale PDF",'data-customer-sale-share="'+id+'"')
+    +iconButton("list","Track amount",'data-sale-action="track" data-sale-id="'+id+'"')
+    +(canEdit?iconButton("pen","Edit or return sale",'data-sale-action="edit" data-sale-id="'+id+'"'):"")
+    +iconButton("trash","Delete sale",'data-sale-action="delete" data-sale-id="'+id+'"',"danger")+'</div>';
+  return '<div class="customer-sale" data-payment-status="'+status+'" data-sale-key="'+id+'"><div class="customer-sale-head"><button type="button" class="customer-sale-toggle" data-sale-toggle aria-expanded="'+open+'"><span class="customer-sale-date">'+escapeHtml(formatCustomerDate(sale.saleDate||sale.createdAt))+'</span> <span class="customer-badge" data-payment-status="'+status+'">'+salePaymentLabel(status)+'</span><span class="customer-sale-amount">'+formatCartMoney(sale.total)+'</span></button>'+actions+'</div>'
+    +'<div class="customer-sale-body"'+(open?"":" hidden")+'>'+lines+'<small class="customer-line-meta">Paid '+formatCartMoney(salePaidAmount(sale))+' · Due '+formatCartMoney(Math.max(0,balance))+'</small>'+(entries?'<small class="customer-line-meta">Payments: '+entries+'</small>':'')+'</div></div>';
 }
 function renderCustomers(){
   const el=$("customersList");if(!el)return;
@@ -3895,8 +3919,8 @@ function renderCustomers(){
   el.innerHTML=shown.length?shown.map(c=>{
     const key=encodeURIComponent(c.key),expanded=expandedCustomerKeys.has(c.key),settled=c.due<=0&&c.adjustments===0;
     const dueText=c.adjustments&&c.due<=0?"ADJUSTMENT NEEDED":c.due>0?formatCartMoney(c.due)+" due":"Settled";
-    return '<article class="customer-card" data-customer-key="'+key+'" data-settled="'+settled+'"><button type="button" class="customer-summary" data-customer-toggle aria-expanded="'+expanded+'"><span><strong>'+escapeHtml(c.name)+'</strong><small>'+c.sales.length+' sale'+(c.sales.length===1?"":"s")+' · last '+escapeHtml(formatCustomerDate(c.lastDate))+'</small></span><span class="customer-due" data-settled="'+settled+'">'+dueText+'</span><span class="history-chevron" aria-hidden="true">'+(expanded?"−":"＋")+'</span></button>'
-      +'<div class="customer-detail"'+(expanded?"":" hidden")+'><small class="customer-totals">Sold '+formatCartMoney(c.sold)+' · Paid '+formatCartMoney(c.paid)+' · Due '+formatCartMoney(c.due)+'</small><div class="business-actions">'+(c.payable>0?'<button type="button" class="primary" data-customer-pay>RECEIVE PAYMENT</button>':'')+'<button type="button" class="secondary" data-customer-statement>STATEMENT PDF</button></div>'+c.sales.map(customerSaleBlock).join("")+'</div></article>';
+    return '<article class="customer-card" data-customer-key="'+key+'" data-settled="'+settled+'"><div class="customer-head"><button type="button" class="customer-summary" data-customer-toggle aria-expanded="'+expanded+'"><span><strong>'+escapeHtml(c.name)+'</strong><small>'+c.sales.length+' sale'+(c.sales.length===1?"":"s")+' · last '+escapeHtml(formatCustomerDate(c.lastDate))+'</small></span><span class="customer-due" data-settled="'+settled+'">'+dueText+'</span><span class="customer-chevron">'+UI_ICONS.chevron+'</span></button>'+iconButton("share","Share customer statement PDF","data-customer-statement")+'</div>'
+      +'<div class="customer-detail"'+(expanded?"":" hidden")+'><small class="customer-totals">Sold '+formatCartMoney(c.sold)+' · Paid '+formatCartMoney(c.paid)+' · Due '+formatCartMoney(c.due)+'</small>'+(c.payable>0?'<button type="button" class="customer-pay-btn" data-customer-pay>RECEIVE PAYMENT · '+formatCartMoney(c.payable)+' due</button>':'')+c.sales.map(customerSaleBlock).join("")+'</div></article>';
   }).join(""):'<div class="business-muted">'+(all.length?"No customers match.":"No customers yet. Customers appear here after a sale with a name is saved.")+'</div>';
 }
 function openCustomerPaymentDialog(key){
@@ -3938,17 +3962,58 @@ function handleCustomersClick(event){
   const card=event.target.closest("[data-customer-key]");
   const key=card?decodeURIComponent(card.dataset.customerKey):null;
   const toggle=event.target.closest("[data-customer-toggle]");
-  if(toggle&&key!==null){const detail=card.querySelector(".customer-detail"),opening=detail.hidden;detail.hidden=!opening;toggle.setAttribute("aria-expanded",String(opening));toggle.querySelector(".history-chevron").textContent=opening?"−":"＋";if(opening)expandedCustomerKeys.add(key);else expandedCustomerKeys.delete(key);return;}
+  if(toggle&&key!==null){const detail=card.querySelector(".customer-detail"),opening=detail.hidden;detail.hidden=!opening;toggle.setAttribute("aria-expanded",String(opening));if(opening)expandedCustomerKeys.add(key);else expandedCustomerKeys.delete(key);return;}
+  const saleToggle=event.target.closest("[data-sale-toggle]");
+  if(saleToggle){const sale=saleToggle.closest(".customer-sale"),body=sale.querySelector(".customer-sale-body"),opening=body.hidden,saleId=sale.dataset.saleKey;body.hidden=!opening;saleToggle.setAttribute("aria-expanded",String(opening));if(opening)expandedSaleIds.add(saleId);else expandedSaleIds.delete(saleId);return;}
   if(event.target.closest("[data-customer-pay]")&&key!==null){openCustomerPaymentDialog(key);return;}
   if(event.target.closest("[data-customer-statement]")&&key!==null){openHistoryShareDialog("sale",null,key);return;}
   const share=event.target.closest("[data-customer-sale-share]");
   if(share){openHistoryShareDialog("sale",share.dataset.customerSaleShare);return;}
   handleSalesHistoryClick(event);
 }
+function setupSimplifiedUI(){
+  if($("simplifiedUiStyle"))return;
+  const style=document.createElement("style");style.id="simplifiedUiStyle";
+  style.textContent='.more-wrap{position:relative;display:inline-flex}.more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:210px;display:grid;gap:6px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.22)}.more-menu[hidden]{display:none}.more-menu .stock-action-row{display:grid;grid-template-columns:1fr;margin:0}.more-menu button{width:100%;min-height:42px;text-align:left}.stock-view-actions{display:grid!important;grid-template-columns:1fr 1fr auto;align-items:center}.stock-view-actions>button{width:100%;min-width:0}.cart-heading .more-wrap{margin-left:6px}.cart-item .remove-btn{width:36px;height:36px;min-height:36px;margin-left:6px}.cart-item .remove-btn svg{width:18px;height:18px}.cart-item{align-items:center}.cart-paid-free{margin-top:5px;color:#b9702a;font-weight:700}.free-qty-row{margin-top:5px}.backup-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;background:transparent;color:var(--text);border:0;padding:0;min-height:36px;font:inherit;font-weight:750}.backup-toggle svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2.2;transition:transform .15s}.backup-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}.backup-body[hidden]{display:none}.fab-search{position:fixed;right:16px;bottom:18px;z-index:20;width:52px;height:52px;min-height:52px;border-radius:50%;padding:0;background:var(--green);color:var(--primary-text);border:0;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}.fab-search[hidden],body:has(#authGate:not([hidden])) .fab-search{display:none}.fab-search svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}';
+  document.head.appendChild(style);
+  const menus=[];
+  function makeMenu(label,contents,host){
+    const wrap=document.createElement("span");wrap.className="more-wrap";
+    const holder=document.createElement("div");holder.innerHTML=iconButton("more",label,'aria-haspopup="true" aria-expanded="false"');const btn=holder.firstElementChild;
+    const menu=document.createElement("div");menu.className="more-menu";menu.hidden=true;menu.setAttribute("role","group");menu.setAttribute("aria-label",label);
+    contents.forEach(n=>menu.appendChild(n));wrap.append(btn,menu);host.appendChild(wrap);
+    const close=()=>{menu.hidden=true;btn.setAttribute("aria-expanded","false");};
+    btn.addEventListener("click",e=>{e.stopPropagation();const open=menu.hidden;menus.forEach(m=>m());if(open){menu.hidden=false;btn.setAttribute("aria-expanded","true");}});
+    menu.addEventListener("click",e=>{if(e.target.closest("button"))close();});
+    menus.push(close);return wrap;
+  }
+  document.addEventListener("click",e=>{if(!e.target.closest(".more-wrap"))menus.forEach(m=>m());});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")menus.forEach(m=>m());});
+  const stockRow=document.querySelector("#inventoryPanel .stock-action-row"),stockHost=document.querySelector("#inventoryPanel .stock-view-actions");
+  if(stockRow&&stockHost)makeMenu("More stock actions",[stockRow],stockHost);
+  const clearBtn=$("clearSaleCartBtn"),heading=document.querySelector("#cartSection .sale-heading-right");
+  if(clearBtn&&heading){clearBtn.textContent="Clear sale cart";clearBtn.className="secondary";makeMenu("More cart actions",[clearBtn],heading);}
+  const backup=[...document.querySelectorAll(".business-panel")].find(p=>p.querySelector(":scope > h2")?.textContent.trim()==="Backup");
+  if(backup){
+    const h2=backup.querySelector(":scope > h2"),body=document.createElement("div");body.className="backup-body";body.hidden=true;
+    while(h2.nextSibling)body.appendChild(h2.nextSibling);
+    const t=document.createElement("button");t.type="button";t.className="backup-toggle";t.setAttribute("aria-expanded","false");t.innerHTML='<span>Backup</span>'+UI_ICONS.chevron;
+    h2.textContent="";h2.appendChild(t);backup.appendChild(body);
+    t.addEventListener("click",()=>{const o=body.hidden;body.hidden=!o;t.setAttribute("aria-expanded",String(o));});
+  }
+  const search=$("productListSection"),input=$("manualProductSearch");
+  if(search&&input){
+    const fab=document.createElement("button");fab.type="button";fab.id="floatingSearchBtn";fab.className="fab-search";fab.hidden=true;fab.setAttribute("aria-label","Search or scan products");fab.title="Search or scan products";fab.innerHTML=UI_ICONS.search;
+    document.body.appendChild(fab);
+    fab.addEventListener("click",()=>{search.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>{try{input.focus({preventScroll:true});}catch(e){input.focus();}},350);});
+    const update=visible=>{fab.hidden=visible;};
+    if("IntersectionObserver" in window){new IntersectionObserver(es=>update(es[0].isIntersecting),{threshold:0}).observe(search);}
+  }
+}
 function setupCustomersUI(){
   const history=$("salesHistorySection");if(!history||$("customersSection"))return;
   const style=document.createElement("style");
-  style.textContent='.customers-section{margin-top:12px}.customers-tools{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center;margin:0 0 9px}.customers-tools input[type=search]{width:100%;min-height:42px}.customers-tools label{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:650;color:var(--muted);white-space:nowrap}.customers-list{display:grid;gap:9px;max-height:min(70vh,560px);overflow:auto;overscroll-behavior:auto}.customer-card{background:var(--raised);border:1px solid var(--line);border-radius:11px;padding:0;overflow:hidden}.customer-card[data-settled="false"]{border:2px solid #e0a5a0}.customer-summary{display:grid;grid-template-columns:1fr auto auto;gap:9px;align-items:center;width:100%;text-align:left;background:transparent;color:var(--text);border:0;padding:11px;min-height:48px}.customer-summary strong{font-weight:600;color:var(--history-text)}#saleHistoryToggleBtn{display:none!important}.customer-summary small{display:block;color:var(--muted);font-size:13px}.customer-due{font-weight:750;color:var(--danger-text)}.customer-due[data-settled="true"]{color:var(--green)}.customer-detail{padding:0 11px 11px}.customer-detail[hidden]{display:none}.customer-totals{display:block;margin:0 0 9px;color:var(--history-text);font-size:13px}.customer-sale{border:1px solid var(--line);border-left-width:5px;border-radius:9px;margin:9px 0 0;background:var(--panel)}.customer-sale[data-payment-status="paid"]{border-left-color:#9bc9a8}.customer-sale[data-payment-status="partial"],.customer-sale[data-payment-status="adjustment"]{border-left-color:#d6b36a}.customer-sale[data-payment-status="unpaid"],.customer-sale[data-payment-status="unknown"]{border-left-color:#e0a5a0}.customer-sale summary{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:center;padding:10px;cursor:pointer;min-height:44px}.customer-sale-date{font-weight:700}.customer-badge{font-size:12px;font-weight:750;color:var(--muted);justify-self:start}.customer-sale-amount{font-weight:750}.customer-sale-body{padding:0 10px 10px}.customer-sale-body small{display:block;margin:6px 0;color:var(--history-text)}.customer-payment-warning{margin:9px 0;padding:10px;border-radius:9px;background:var(--danger-bg);color:var(--danger-text);font-weight:650}#customerPaymentDialog label{display:block;margin:10px 0 5px;font-size:13px;font-weight:650;color:var(--muted)}#customerPaymentDialog input{width:100%;min-height:42px}';
+  style.textContent='.customers-section{margin-top:12px}.customers-tools{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center;margin:0 0 9px}.customers-tools input[type=search]{width:100%;min-width:0;min-height:42px}.customers-tools label{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:650;color:var(--muted);white-space:nowrap}.customers-list{display:grid;gap:9px;max-height:min(70vh,560px);overflow:auto;overscroll-behavior:auto}.customer-card{background:var(--raised);border:1px solid var(--line);border-radius:12px;overflow:hidden}.customer-card[data-settled="false"]{border:2px solid var(--danger-border)}.customer-head{display:flex;align-items:center;gap:8px;padding-right:8px}.customer-summary{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;text-align:left;background:transparent;color:var(--text);border:0;padding:8px 4px 8px 11px;min-height:52px}.customer-summary strong{font-weight:600;color:var(--history-text)}#saleHistoryToggleBtn{display:none!important}.customer-summary small{display:block;color:var(--muted);font-size:13px}.customer-due{font-weight:750;color:var(--danger-text)}.customer-due[data-settled="true"]{color:var(--green)}.customer-chevron{display:inline-flex;transition:transform .15s}.customer-chevron svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.customer-summary[aria-expanded="true"] .customer-chevron{transform:rotate(180deg)}.customer-detail{padding:0 11px 11px}.customer-detail[hidden]{display:none}.customer-totals{display:block;margin:0 0 9px;color:var(--history-text);font-size:13px}.customer-pay-btn{width:100%;min-height:46px;margin:0 0 4px;background:var(--green);color:var(--primary-text);border:0;border-radius:10px;font-weight:750;font-size:14px}.icon-btn{width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--button-bg);color:var(--button-text);border:1px solid var(--line)}.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.icon-btn.danger{background:var(--danger-bg);color:var(--danger-text);border-color:var(--danger-border)}.icon-row{display:flex;gap:6px;flex:none}.customer-sale{border:1px solid var(--line);border-left-width:5px;border-radius:10px;margin:9px 0 0;background:var(--panel)}.customer-sale[data-payment-status="paid"]{border-left-color:#9bc9a8}.customer-sale[data-payment-status="partial"],.customer-sale[data-payment-status="adjustment"]{border-left-color:#d6b36a}.customer-sale[data-payment-status="unpaid"],.customer-sale[data-payment-status="unknown"]{border-left-color:#e0a5a0}.customer-sale-head{display:flex;align-items:center;gap:6px;padding:5px 7px}.customer-sale-toggle{flex:1;min-width:0;display:block;text-align:left;background:transparent;color:var(--text);border:0;padding:4px 2px;min-height:44px}.customer-sale-date{font-weight:700}.customer-badge{font-size:11px;font-weight:750;color:var(--muted)}.customer-sale-amount{display:block;font-weight:750;margin-top:2px}.customer-sale-body{padding:0 10px 10px}.customer-sale-body[hidden]{display:none}.customer-line{font-size:14px;margin:4px 0;color:var(--text)}.customer-free-tag{color:#b9702a;font-weight:700;font-size:12.5px}.customer-line-meta{display:block;margin:5px 0 0;color:var(--history-text);font-size:12.5px}.customer-payment-warning{margin:9px 0;padding:10px;border-radius:9px;background:var(--danger-bg);color:var(--danger-text);font-weight:650}#customerPaymentDialog label{display:block;margin:10px 0 5px;font-size:13px;font-weight:650;color:var(--muted)}#customerPaymentDialog input{width:100%;min-height:42px}';
   document.head.appendChild(style);
   const section=document.createElement("section");section.id="customersSection";section.className="sale-history-section customers-section hidden";
   section.innerHTML='<div class="sale-history-heading"><h3>Customers</h3><small id="customersSummary" class="business-muted"></small></div><div class="customers-tools"><input type="search" id="customersSearch" class="business-input" placeholder="Search customer" autocomplete="off" aria-label="Search customers"><label><input type="checkbox" id="customersDueOnly"> Due only</label></div><div id="customersList" class="customers-list"></div>';
