@@ -1409,24 +1409,19 @@ test("Numeric manual search matches DP or MRP within plus or minus ten, nearest 
   assert.deepEqual(Array.from(sandbox.findManualProductMatches("₹200"), p => p.name), ["DP exact", "MRP near", "DP lower edge"]);
 });
 
-test("Sale history PDF asks whether to include payment tracking and renders its existing ledger", () => {
+test("Sale history PDF can include the paid amount inside the Cart Summary only", () => {
   assert.ok(html.includes('name="historyPaymentTracking" value="yes"'));
   assert.ok(html.includes('name="historyPaymentTracking" value="no"'));
   assert.ok(html.includes('includePaymentTracking==="yes"'));
-  assert.ok(html.includes("record.paymentEntries"));
-  assert.ok(html.includes("Payment Tracking"));
-  assert.ok(html.includes("Amount given"));
-  assert.ok(html.includes("Balance"));
-  assert.ok(html.includes("trackingRows*48"));
+  assert.ok(html.includes("?{paid:salePaidAmount(record),balance:saleBalance(record)}:null"));
   const pdfSource = html.slice(html.indexOf("function createCartImage("), html.indexOf("async function pdfAddCartSnapshot("));
-  assert.ok(pdfSource.indexOf('c.fillText("Cart Summary"') < pdfSource.indexOf('c.fillText("Payment Tracking"'));
-  assert.ok(pdfSource.includes('const trackingPanelHeight=paymentTracking?112+trackingRows*48:0'));
-  assert.ok(pdfSource.includes('summaryH=(isSale?450:375)+trackingPanelHeight'));
-  assert.ok(pdfSource.includes('index===paymentTracking.length-1?"#c62828":green'));
-  assert.ok(pdfSource.includes('c.font="bold 29px Arial"'));
-  assert.ok(pdfSource.includes("sectionTop=y+summaryH-trackingPanelHeight"));
-  assert.ok(pdfSource.includes('c.font="29px Arial"'));
-  assert.ok(!pdfSource.includes("const tableTop=y+177"));
+  assert.ok(pdfSource.includes('summary("Paid amount",formatCartMoney(paymentSummary.paid)'));
+  assert.ok(pdfSource.includes('summary("Balance due"'));
+  assert.ok(pdfSource.indexOf('"Total Sale Value"') < pdfSource.indexOf('"Paid amount"'));
+  assert.ok(pdfSource.indexOf('"Paid amount"') < pdfSource.indexOf('summary("Total PV"'));
+  assert.ok(!pdfSource.includes("Payment Tracking"));
+  assert.ok(!pdfSource.includes("Amount given"));
+  assert.ok(pdfSource.includes("summaryH=(isSale?450:375)+trackingPanelHeight"));
 });
 
 test("Sale PDF payment status and date are laid out on separate lines", () => {
