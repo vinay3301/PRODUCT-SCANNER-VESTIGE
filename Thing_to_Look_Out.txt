@@ -593,7 +593,7 @@ or live D1 state; verify those independently.
 
 ## Additional approved PDF payment-tracking presentation refinement
 
-- In shared Sale PDFs, the optional Payment Tracking section now appears immediately
+- In shared Sale PDFs, the optional Payment Tracking section (superseded: see "PDF payment shown in Cart Summary only") now appears immediately
   after the complete Cart Summary, rather than in the sale-metadata area above
   the product cards.
 - The entire Payment Tracking block uses one uniform, soft pastel-blue background
@@ -715,3 +715,10 @@ or live D1 state; verify those independently.
 - saleEditable(sale): editable within 7 days of creation OR while not fully paid
   (partial, unpaid, unknown, overpaid). Fully paid sales older than 7 days stay locked.
   Used by the edit icon, beginSaleEdit and postSale.
+
+## PDF payment shown in Cart Summary only (user-approved; replaces the Payment Tracking table)
+- When "Include paid amount in the Cart Summary?" is YES, a shared Sale PDF adds a green
+  "Paid amount" row (and a red "Balance due" row only when money is still owed) inside
+  the Cart Summary, between Total Sale Value and Total PV. The separate dated
+  Payment Tracking table (Date / Amount given / Balance) was removed from PDFs.
+  The in-app Track Amount table and stored paymentEntries are unchanged.
