@@ -228,7 +228,8 @@ test("Customers panel adds no stored data and keeps the existing Sale History pa
   assert.match(html, /SHOW SALE HISTORY/);
   assert.match(html, /id="customersSection"/);
   assert.match(html, /SHOW CUSTOMERS/);
-  assert.match(html, /list","customerNameOptions"/);
+  assert.match(html, /data-suggest","customers"/);
+  assert.match(html, /id="cartNameSuggest"|panel\.id="cartNameSuggest"/);
 });
 
 test("Legacy cart free quantities migrate once into total quantity", () => {

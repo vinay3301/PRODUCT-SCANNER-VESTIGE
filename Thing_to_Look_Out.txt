@@ -722,3 +722,9 @@ or live D1 state; verify those independently.
   the Cart Summary, between Total Sale Value and Total PV. The separate dated
   Payment Tracking table (Date / Amount given / Balance) was removed from PDFs.
   The in-app Track Amount table and stored paymentEntries are unchanged.
+
+## Customer name dropdown (user-approved fix)
+- The browser datalist on the Sale Cart name box was unreliable on phones. Replaced by an
+  in-app dropdown (arrow at the end of the box, plus filtering while typing; shows saved
+  customers newest first with amount due). Selecting fills the name and saves the cart as
+  typing does. Hidden in the Stock-in cart. Name box is wrapped in .name-wrap.
