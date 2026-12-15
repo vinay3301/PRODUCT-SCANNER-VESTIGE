@@ -3527,7 +3527,7 @@ async function setBusinessMode(mode){
   if($("customersSection")){$("customersSection").classList.add("hidden");$("customersToggleBtn").classList.toggle("hidden",currentMode!=="selling");$("customersToggleBtn").textContent="SHOW CUSTOMERS";}
   $("stockList").classList.add("hidden");$("stockHistoryList").classList.add("hidden");
   const isSaleCart=cartMode==="selling";
-  ($("cartName").closest(".name-wrap")||$("cartName")).previousElementSibling.textContent=isSaleCart?"Customer name (optional)":"Stock-in reference (optional)";
+  (($("cartName").closest&&$("cartName").closest(".name-wrap"))||$("cartName")).previousElementSibling.textContent=isSaleCart?"Customer name (optional)":"Stock-in reference (optional)";
   $("cartName").placeholder=isSaleCart?"Enter customer name":"Optional stock-in note";
   if(isSaleCart)$("cartName").setAttribute("data-suggest","customers");else $("cartName").setAttribute("data-suggest","off");
   $("cartSection").querySelector("h2").textContent=isSaleCart?"SALE CART":"STOCK-IN CART";
