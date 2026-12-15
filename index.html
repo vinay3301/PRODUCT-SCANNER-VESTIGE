@@ -3586,7 +3586,7 @@ function postSale(){
   const shortages=getSaleStockShortages(items);
   if(shortages.length){showAppAlert("Insufficient stock. "+shortages.map(x=>x.name+": required "+x.required+", available "+x.available+" (short by "+x.shortage+").").join(" "));return;}
   const oldSale=editingSaleId?businessData.sales.find(s=>s.id===editingSaleId):null;if(editingSaleId&&!oldSale){showAppAlert("Sale not found. Reload and try again.");return;}
-  if(oldSale&&Date.now()-new Date(oldSale.createdAt).getTime()>7*86400000){showAppAlert("Sales can only be edited within 7 days of the original sale.");return;}
+  if(oldSale&&!saleEditable(oldSale)){showAppAlert("A fully paid sale can only be edited within 7 days of the original sale.");return;}
   const saleDate=selectedSaleDate();if(!saleDate){showAppAlert("Choose a valid date and time for this Record Sale.");return;}
   for(const item of items)if((Number(item.freeQuantity)||0)>Number(item.quantity)){showAppAlert("Free quantity cannot exceed total quantity for "+item.product.name+".");return;}
   if(!items.length){completeSaleCheckout(oldSale?.paymentStatus||"unpaid",0,items,saleDate,oldSale);return;}
@@ -3664,7 +3664,7 @@ function renderSalesHistory(){
   const outstanding=records.filter(s=>saleBalance(s)>0).sort((a,b)=>new Date(a.saleDate||a.createdAt)-new Date(b.saleDate||b.createdAt)),unpaidButton=$("unpaidSalesFilterBtn");
   unpaidButton.textContent="UNPAID SALES: "+outstanding.length;unpaidButton.classList.toggle("hidden",outstanding.length===0);unpaidButton.onclick=()=>openOutstandingSalesDialog();
   el.innerHTML=records.length?records.map((r,index)=>{
-    const d=new Date(r.saleDate||r.createdAt),canEdit=Date.now()-new Date(r.createdAt).getTime()<=7*86400000,items=r.items||[],qty=items.reduce((sum,i)=>sum+Number(i.quantity||0)+Number(i.freeQuantity||0),0),pv=items.reduce((sum,i)=>sum+numericValue(i.product?.pv)*Number(i.quantity||0),0),type=(r.saleType||"actual")==="record"?"Record Sale":"Actual Sale";
+    const d=new Date(r.saleDate||r.createdAt),canEdit=saleEditable(r),items=r.items||[],qty=items.reduce((sum,i)=>sum+Number(i.quantity||0)+Number(i.freeQuantity||0),0),pv=items.reduce((sum,i)=>sum+numericValue(i.product?.pv)*Number(i.quantity||0),0),type=(r.saleType||"actual")==="record"?"Record Sale":"Actual Sale";
     const status=salePaymentStatus(r),balance=saleBalance(r),label=status==="paid"?"PAID":status==="partial"?"PARTIALLY PAID":status==="adjustment"?"ADJUSTMENT NEEDED":status==="unpaid"?"UNPAID":"NOT PROVIDED";
     const lines=sortedByProductName(items).map(i=>'<div class="history-product-row">'+escapeHtml(i.product.name)+" · paid "+Number(i.quantity||0)+" · free "+Number(i.freeQuantity||0)+'</div>').join("");
     const revisions=(r.revisions||[]).map(v=>"Sale edited "+escapeHtml(new Date(v.revisedAt).toLocaleString("en-IN"))+" · previous total "+formatCartMoney(v.previousTotal)).join("<br>"),stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN"),detailsId="sale-history-details-"+index,border=status==="paid"?"#9bc9a8":status==="partial"||status==="adjustment"?"#d6b36a":"#e0a5a0";
@@ -3695,7 +3695,7 @@ function renderPaymentTrackerRows(dialog,sale){
 function savePaymentTracker(dialog){const id=dialog.dataset.saleId,next=JSON.parse(JSON.stringify(businessData)),sale=next.sales.find(s=>s.id===id);if(!sale)return;const dates=[...dialog.querySelectorAll("[data-payment-date]")],inputs=[...dialog.querySelectorAll("[data-payment-amount]")],entries=[];for(const input of inputs){const key=input.dataset.paymentAmount,amount=Number(input.value||0),date=dates.find(d=>d.dataset.paymentDate===key)?.value;if(!Number.isFinite(amount)||amount<0||!Number.isInteger(amount)){showAppAlert("Enter whole-number payment amounts only.");return;}if(key==="new"&&amount===0)continue;if(!date){showAppAlert("Choose a date for each payment.");return;}entries.push({date:new Date(date+"T12:00:00").toISOString(),amount});}if(!entries.length){showAppAlert("Keep at least the original checkout payment row.");return;}const paid=entries.reduce((a,p)=>a+p.amount,0);if(paid>Number(sale.total||0)){showAppAlert("The total amount given exceeds the revised sale value. Adjust the entered amount; no changes were saved.");return;}sale.paymentEntries=entries;sale.paymentStatus=paid>=Number(sale.total||0)?"paid":paid>0?"partial":sale.paymentStatus==="unknown"?"unknown":"unpaid";sale.updatedAt=new Date().toISOString();if(saveBusinessData(next)){renderSalesHistory();renderSalesOverview();renderPaymentTrackerRows(dialog,businessData.sales.find(s=>s.id===id));setStatus("Payment history updated.");}}
 async function beginSaleEdit(id){
   const sale=businessData.sales.find(s=>s.id===id);if(!sale)return;
-  if(Date.now()-new Date(sale.createdAt).getTime()>7*86400000)return showAppAlert("This sale is older than 7 days and cannot be edited.");
+  if(!saleEditable(sale))return showAppAlert("This sale is fully paid and older than 7 days, so it cannot be edited.");
   if(cart.length&&!await showAppConfirm("Replace the current cart with this sale for editing?"))return;
   editingSaleId=id;saleType=(sale.saleType||"actual")==="record"?"record":"actual";await setBusinessMode("selling");
   $("saleDateInput").value=formatLocalDateTimeInput(sale.saleDate||sale.createdAt);
@@ -3922,7 +3922,7 @@ const expandedSaleIds=new Set();
 function customerSaleBlock(sale){
   const status=salePaymentStatus(sale),items=sale.items||[],balance=saleBalance(sale);
   const open=status!=="paid"||expandedSaleIds.has(sale.id);
-  const canEdit=Date.now()-new Date(sale.createdAt).getTime()<=7*86400000;
+  const canEdit=saleEditable(sale);
   const lines=sortedByProductName(items).map(i=>{const free=Number(i.freeQuantity)||0;return '<div class="customer-line">'+escapeHtml(i.product?.name||"")+" × "+Number(i.quantity||0)+(free>0?' <span class="customer-free-tag">+ '+free+' free</span>':"")+'</div>';}).join("");
   const entries=salePaymentEntries(sale).filter(p=>(Number(p.amount)||0)>0).map(p=>escapeHtml(formatCustomerDate(p.date||sale.saleDate||sale.createdAt))+" "+formatCartMoney(p.amount)).join(" · ");
   const id=escapeHtml(sale.id);
@@ -4060,6 +4060,9 @@ function refreshCustomers(){
 
 function sortedByProductName(items){
   return [...(items||[])].sort((a,b)=>String(a?.product?.name||a?.name||"").localeCompare(String(b?.product?.name||b?.name||""),"en",{sensitivity:"base"}));
+}
+function saleEditable(sale){
+  return Date.now()-new Date(sale?.createdAt).getTime()<=7*86400000||salePaymentStatus(sale)!=="paid";
 }
 // PRODUCT MATCHING
 // ==========================================

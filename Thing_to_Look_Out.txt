@@ -710,3 +710,8 @@ or live D1 state; verify those independently.
   data-history-share="stock", data-stock-action="edit"), product lines "Product × qty"
   (A-Z) with MRP/DP/PV totals inside the opened card, month headings, and a search box
   (#stockHistorySearch). No stock-in delete was added (none existed). Data unchanged.
+
+## Edit window until settled (user-approved)
+- saleEditable(sale): editable within 7 days of creation OR while not fully paid
+  (partial, unpaid, unknown, overpaid). Fully paid sales older than 7 days stay locked.
+  Used by the edit icon, beginSaleEdit and postSale.

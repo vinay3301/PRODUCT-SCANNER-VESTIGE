@@ -741,10 +741,20 @@ test("Non-paid Sale History rows retain their existing collapsed details and act
   assert.match(htmlOut, /data-sale-action="track"/);
 });
 
-test("Seven-day edit restriction is retained", () => {
+test("Unsettled sales stay editable after seven days", () => {
+  const x = createHarness();
+  const sale = addSale(x, "actual", 2, 0);
+  x.context.businessData.sales[0].createdAt = new Date(Date.now() - 30 * 86400000).toISOString();
+  x.context.businessData.sales[0].paymentEntries = [];
+  assert.equal(x.context.saleEditable(x.context.businessData.sales[0]), true);
+});
+
+test("Seven-day edit restriction is retained for fully paid sales", () => {
   const x = createHarness();
   const sale = addSale(x, "actual", 2, 0);
   x.context.businessData.sales[0].createdAt = new Date(Date.now() - 8 * 86400000).toISOString();
+  x.context.businessData.sales[0].paymentEntries = [{ date: new Date().toISOString(), amount: x.context.businessData.sales[0].total }];
+  assert.equal(x.context.saleEditable(x.context.businessData.sales[0]), false);
   x.context.editingSaleId = sale.id;
   x.context.cart = [{ key: k1, product: assure, quantity: 1, freeQuantity: 0 }];
   const before = x.context.getStockQuantity(k1);
