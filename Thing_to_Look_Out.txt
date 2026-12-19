@@ -748,3 +748,10 @@ or live D1 state; verify those independently.
 - Sale cart row shows Available = stock limit minus the quantity already in the cart
   (paid + free). Display only: stored stock is still deducted only at checkout/update.
   While editing a sale the limit includes that sale's original quantity.
+
+## Separate free stepper (user-approved; replaces the paid/free mode switch)
+- Each sale cart row has a paid -/+ (always). The Free pill reveals a second amber -/+
+  under it that controls only the free units. A row that already has free units shows
+  the free stepper automatically. Tapping Free again while free units exist removes them.
+  Stored shape unchanged (quantity = paid + free, freeQuantity). Stock still deducted
+  only at checkout/update.
