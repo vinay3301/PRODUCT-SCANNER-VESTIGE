@@ -330,6 +330,47 @@ test("Editing an older sale only changes stock for the products that changed", (
   assert.equal(x.context.getStockQuantity(k2), 3, "Only the +2 change is deducted");
 });
 
+test("Overview workbook reconciles app stock against stock-in and sale history", () => {
+  const x = createHarness();
+  const now = Date.now(), iso = d => new Date(now - d * 86400000).toISOString();
+  const pr = (name, dp) => ({ name, MRP: dp + 50, DP: dp, pv: 2 });
+  const data = { schemaVersion: 1,
+    inventory: { A: { product: pr("Alpha", 100), quantity: 7 }, B: { product: pr("Beta", 200), quantity: 4 } },
+    stockIns: [
+      { id: "o", name: "Old", createdAt: iso(30), items: [{ key: "A", product: pr("Alpha", 100), quantity: 50 }] },
+      { id: "n", name: "New", createdAt: iso(10), items: [{ key: "A", product: pr("Alpha", 100), quantity: 10 }, { key: "B", product: pr("Beta", 200), quantity: 6 }] }],
+    stockClears: [{ createdAt: iso(15) }],
+    sales: [
+      { id: "s1", createdAt: iso(8), saleType: "actual", customerName: "Ravi K", total: 200, paymentEntries: [{ date: iso(8), amount: 100 }], items: [{ key: "A", product: pr("Alpha", 100), quantity: 2, freeQuantity: 1 }], revisions: [] },
+      { id: "s2", createdAt: iso(4), saleType: "actual", customerName: "Ravi K", total: 200, paymentEntries: [], items: [{ key: "B", product: pr("Beta", 200), quantity: 1, freeQuantity: 0 }], revisions: [] },
+      { id: "s3", createdAt: iso(2), saleType: "record", stockDeducted: false, customerName: "Sita M", total: 100, paymentEntries: [], items: [{ key: "A", product: pr("Alpha", 100), quantity: 1, freeQuantity: 0 }], revisions: [] }] };
+  const sheets = JSON.parse(JSON.stringify(x.context.buildOverviewSheets(data, new Date().toISOString())));
+  const names = sheets.map(s => s.name);
+  assert.deepEqual(names, ["Read Me", "Reconciliation", "Stock Now", "Stock-In Entries", "Stock Clears", "Sales", "Sales Lines", "Payments", "Customers", "Sale Edits"]);
+  const rec = sheets.find(s => s.name === "Reconciliation").rows;
+  const alpha = rec[1], beta = rec[2];
+  assert.equal(alpha[3].v, 10, "Only stock-ins after the last clear count");
+  assert.equal(alpha[4].v + alpha[5].v, 3, "Paid and free units sold after the clear");
+  assert.equal(alpha[6].v, 7);
+  assert.equal(alpha[8].v, 0, "Alpha app stock matches history (record sale that did not deduct is excluded)");
+  assert.equal(beta[6].v, 5);
+  assert.equal(beta[8].v, -1, "Beta app stock is one lower than history");
+  assert.equal(beta[11].v, "APP MISMATCH (-1)");
+  assert.equal(rec[1][9].input, true, "Physical count column is an empty input");
+  const bytes = x.context.buildXlsxBytes(JSON.parse(JSON.stringify(sheets)));
+  assert.equal(bytes[0], 0x50); assert.equal(bytes[1], 0x4B);
+  const text = Buffer.from(bytes).toString("latin1");
+  assert.ok(text.includes("xl/worksheets/sheet10.xml") && text.includes("[Content_Types].xml"));
+  assert.ok(Array.from(bytes.slice(-22, -18)).join() === "80,75,5,6", "ZIP end record present");
+});
+
+test("Backup panel has Export, Import and Overview in one row without changing data", () => {
+  assert.ok(html.includes('id="overviewBtn">Overview</button>'));
+  assert.ok(html.includes('$("overviewBtn").addEventListener("click",exportOverviewWorkbook);'));
+  const src = html.slice(html.indexOf("function exportOverviewWorkbook()"), html.indexOf("async function syncImportedDealerBackup()"));
+  assert.ok(!/saveBusinessData|localStorage\.setItem|businessData\s*=/.test(src), "Overview export must be read-only");
+});
+
 test("Product Details DP follows Selling Actual/Record and always stays catalogue DP in Stocking", () => {
   const x = createHarness();
   const sourceStart = html.indexOf("function renderSelectedProductDP()");
