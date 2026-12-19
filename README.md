@@ -508,3 +508,5 @@ npx wrangler@4 deploy --config wrangler.api.jsonc
 Do not run the real deploy command as part of the database migration step. The public catalogue remains available at `GET /`; account and data routes require a valid dealer session.
 
 Do not commit PIN lookup secrets, authentication secrets, or other credentials to this repository. The D1 `dealer_data` row is isolated by the dealer ID taken from the authenticated session, and version checks reject stale writes.
+
+**Customers sort.** The "Due only" filter was replaced by a **Sort** checkbox. Unchecked: customers with the highest amount due first. Checked: customers whose newest sale was created most recently first. All customers are always listed.
