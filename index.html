@@ -2546,7 +2546,7 @@ function legacyRenderCart() {
         <div class="cart-item-prices">
           <span>DP: ${escapeHtml(formatMoney(getCartDP(item)))}</span>
           <span>PV: ${escapeHtml(product.pv ?? "—")}</span>
-          ${cartMode==="selling" ? '<span style="color:var(--accent-soft)">Available: '+getStockQuantity(item.key)+'</span>' : ''}
+          ${cartMode==="selling" ? '<span style="color:var(--accent-soft)">Available: '+Math.max(0,getSaleStockLimit(item.key)-quantity)+'</span>' : ''}
         </div>
         ${cartMode==="selling" && freeQuantity>0 ? '<div class="business-muted cart-paid-free">Paid: '+paidQuantity+' · Free: '+freeQuantity+'</div>' : ''}
 
