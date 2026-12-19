@@ -728,3 +728,13 @@ or live D1 state; verify those independently.
   in-app dropdown (arrow at the end of the box, plus filtering while typing; shows saved
   customers newest first with amount due). Selecting fills the name and saves the cart as
   typing does. Hidden in the Stock-in cart. Name box is wrapped in .name-wrap.
+
+## Overview workbook (user-approved)
+- Backup panel row: Export backup | Import backup | Overview. Overview downloads
+  vestige-overview-YYYY-MM-DD.xlsx built fully in the browser (no library, no network).
+- Strictly read-only: it never saves or changes businessData. It contains business data
+  only (no PIN, token or login data). Sheets: Read Me (checks), Reconciliation (expected
+  stock from history vs app stock, with a Physical count input column), Stock Now,
+  Stock-In Entries, Stock Clears, Sales, Sales Lines, Payments, Customers, Sale Edits.
+- Expected stock = stock-ins after the last Clear Stock minus paid+free units of
+  stock-deducting sales (actual, or stockDeducted) created after it.

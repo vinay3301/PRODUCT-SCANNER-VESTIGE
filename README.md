@@ -241,6 +241,8 @@ The Customers panel stores nothing of its own. It is calculated from the existin
 
 **Stock-in history cards** now show "date · name", product count, quantity, DP and "Stock before → after", with share and edit icons, month headings, A-Z products and a search box.
 
+**Overview (Backup panel).** The third button next to Export and Import downloads an Excel file with stock now, every stock-in, sale line, payment, customer total and a Reconciliation sheet that compares the app stock with what the history adds up to, with a column to type your physical count. It never changes your data.
+
 ### 9. Backup controls
 
 | Button | What it does |
