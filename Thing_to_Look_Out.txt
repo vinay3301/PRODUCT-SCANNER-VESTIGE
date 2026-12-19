@@ -738,3 +738,8 @@ or live D1 state; verify those independently.
   Stock-In Entries, Stock Clears, Sales, Sales Lines, Payments, Customers, Sale Edits.
 - Expected stock = stock-ins after the last Clear Stock minus paid+free units of
   stock-deducting sales (actual, or stockDeducted) created after it.
+
+## Customers sort (user-approved)
+- "Due only" checkbox replaced by "Sort" (#customersSortLatest). Unchecked = highest due
+  first; checked = newest sale created (createdAt) first. No customer is filtered out.
+  Display only; no data changes.
