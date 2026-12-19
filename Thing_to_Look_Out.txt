@@ -743,3 +743,8 @@ or live D1 state; verify those independently.
 - "Due only" checkbox replaced by "Sort" (#customersSortLatest). Unchecked = highest due
   first; checked = newest sale created (createdAt) first. No customer is filtered out.
   Display only; no data changes.
+
+## Live "Available" in cart rows (user-approved)
+- Sale cart row shows Available = stock limit minus the quantity already in the cart
+  (paid + free). Display only: stored stock is still deducted only at checkout/update.
+  While editing a sale the limit includes that sale's original quantity.
