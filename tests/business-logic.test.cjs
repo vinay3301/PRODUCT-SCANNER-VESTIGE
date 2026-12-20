@@ -1482,6 +1482,25 @@ test("Checkout retains selected Actual or Record mode for the next sale", () => 
   assert.doesNotMatch(checkout, /saleType="actual"/);
 });
 
+test("Theme button cycles through 12 themes in a circle and every theme has styles", () => {
+  const block = html.slice(html.indexOf("const THEMES=["), html.indexOf("function themeById"));
+  const ids = [...block.matchAll(/\{id:"([a-z]+)",name:"([^"]+)",mode:"(light|dark)"/g)].map(m => m[1]);
+  assert.strictEqual(ids.length, 12);
+  assert.strictEqual(new Set(ids).size, 12);
+  assert.deepStrictEqual(ids.slice(0, 2), ["light", "dark"]);
+  for (const id of ids.slice(2)) assert.ok(html.includes(':root[data-theme="' + id + '"]'), "missing CSS for " + id);
+  const next = id => ids[(ids.indexOf(id) + 1) % ids.length];
+  let id = "light";
+  const seen = [];
+  for (let i = 0; i < 12; i++) { seen.push(id); id = next(id); }
+  assert.strictEqual(id, "light");
+  assert.strictEqual(new Set(seen).size, 12);
+  // one click listener only, and the saved choice is validated against the list
+  assert.strictEqual((html.match(/\$\("themeToggleBtn"\)\.addEventListener/g) || []).length, 1);
+  assert.ok(html.includes('THEMES.some(t=>t.id===saved)'));
+  assert.ok(html.includes('id="themeToggleBtn"') && html.includes('aria-label="Theme"'));
+});
+
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {
