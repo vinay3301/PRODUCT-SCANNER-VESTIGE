@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f7f6">
 <script>
-try { const savedTheme=localStorage.getItem("psv-theme"); document.documentElement.dataset.theme=savedTheme==="dark"?"dark":"light"; }
-catch(error) { document.documentElement.dataset.theme="light"; }
+try { const savedTheme=localStorage.getItem("psv-theme"); const darkIds=["dark","midnight","charcoal","espresso","graphite"]; const ids=["light","ocean","coral","rose","mint","slate","peach"].concat(darkIds); const id=ids.indexOf(savedTheme)>=0?savedTheme:"light"; document.documentElement.dataset.theme=id; document.documentElement.dataset.mode=darkIds.indexOf(id)>=0?"dark":"light"; }
+catch(error) { document.documentElement.dataset.theme="light"; document.documentElement.dataset.mode="light"; }
 </script>
 <meta name="description" content="Fast camera-based product information scanner">
 <link rel="manifest" href="manifest.webmanifest">
@@ -41,6 +41,308 @@ catch(error) { document.documentElement.dataset.theme="light"; }
   --summary-text:#c5d8cb; --danger-bg:#392321; --danger-text:#ffd2cc; --danger-border:#69413b;
   --danger-dark-bg:#482824; --subtle-text:#dcebe1; --history-text:#d2e1d7;
   --cart-item-bg:#172c20; --cart-item-border:#42634d;
+}
+
+/* Extra themes (cycled by the round Theme button). Light and Dark above stay the defaults. */
+:root[data-theme="ocean"] {
+  color-scheme:light;
+  --bg:#eff6f7;
+  --panel:#ffffff;
+  --green:#2b7f8c;
+  --muted:#5d7378;
+  --line:#d5e6e9;
+  --text:#14282d;
+  --secondary-bg:#e1eff1;
+  --secondary-text:#1f3a40;
+  --raised:#eaf4f5;
+  --accent-soft:#2b7f8c;
+  --pill-text:#236a75;
+  --pill-border:#a9d0d6;
+  --pill-bg:#e8f5f7;
+  --input-bg:#ffffff;
+  --control-bg:#e1eef0;
+  --button-bg:#d4e8eb;
+  --button-text:#1f3a40;
+  --summary-bg:#f0f7f8;
+  --summary-text:#3c5459;
+  --cart-item-bg:#f0f8f9;
+  --cart-item-border:#b5d6db;
+  --history-text:#3c5459;
+  --foot:#6a8085;
+  --inactive-border:#d5e6e9;
+  --subtle-text:#3c5459;
+}
+:root[data-theme="coral"] {
+  color-scheme:light;
+  --bg:#fbf6f2;
+  --panel:#fffdfb;
+  --green:#c0603f;
+  --muted:#7a6a62;
+  --line:#eddfd6;
+  --text:#2e2420;
+  --secondary-bg:#f3e8e0;
+  --secondary-text:#4a352c;
+  --raised:#f8efe8;
+  --accent-soft:#b2553a;
+  --pill-text:#a24d33;
+  --pill-border:#e6c3b4;
+  --pill-bg:#fbede6;
+  --input-bg:#ffffff;
+  --control-bg:#f1e6de;
+  --button-bg:#f0e0d6;
+  --button-text:#4a352c;
+  --summary-bg:#faf2ec;
+  --summary-text:#5f4d44;
+  --cart-item-bg:#fbf3ee;
+  --cart-item-border:#e8cfc2;
+  --history-text:#5f4d44;
+  --foot:#8a7a72;
+  --inactive-border:#eddfd6;
+  --subtle-text:#5f4d44;
+}
+:root[data-theme="rose"] {
+  color-scheme:light;
+  --bg:#faf4f5;
+  --panel:#ffffff;
+  --green:#b0586f;
+  --text:#2d2024;
+  --line:#ecd9de;
+  --accent-soft:#b0586f;
+  --pill-text:#b0586f;
+  --muted:#83797c;
+  --secondary-bg:#f3e4e8;
+  --secondary-text:#2d2024;
+  --raised:#f8f0f2;
+  --pill-border:#e3c5cd;
+  --pill-bg:#f8eff1;
+  --input-bg:#ffffff;
+  --control-bg:#f3e4e8;
+  --button-bg:#e6c8d0;
+  --button-text:#2d2024;
+  --summary-bg:#faf3f5;
+  --summary-text:#605558;
+  --cart-item-bg:#faf3f5;
+  --cart-item-border:#e9d0d7;
+  --history-text:#605558;
+  --foot:#948a8d;
+  --inactive-border:#ecd9de;
+  --subtle-text:#605558;
+}
+:root[data-theme="mint"] {
+  color-scheme:light;
+  --bg:#f1faf6;
+  --panel:#ffffff;
+  --green:#2e9a77;
+  --text:#17302a;
+  --line:#d0ebdf;
+  --accent-soft:#2e9a77;
+  --pill-text:#2e9a77;
+  --muted:#738580;
+  --secondary-bg:#dff3ea;
+  --secondary-text:#17302a;
+  --raised:#edf8f3;
+  --pill-border:#b6dccf;
+  --pill-bg:#ecf8f2;
+  --input-bg:#ffffff;
+  --control-bg:#dff3ea;
+  --button-bg:#bce1d3;
+  --button-text:#17302a;
+  --summary-bg:#f1faf6;
+  --summary-text:#4e635d;
+  --cart-item-bg:#f1faf6;
+  --cart-item-border:#c4e3d9;
+  --history-text:#4e635d;
+  --foot:#849590;
+  --inactive-border:#d0ebdf;
+  --subtle-text:#4e635d;
+}
+:root[data-theme="slate"] {
+  color-scheme:light;
+  --bg:#f3f5f7;
+  --panel:#ffffff;
+  --green:#3d7f87;
+  --text:#222c33;
+  --line:#d9e0e5;
+  --accent-soft:#3d7f87;
+  --pill-text:#3d7f87;
+  --muted:#7a8085;
+  --secondary-bg:#e3e9ed;
+  --secondary-text:#222c33;
+  --raised:#f0f3f5;
+  --pill-border:#bbd2d5;
+  --pill-bg:#eef2f4;
+  --input-bg:#ffffff;
+  --control-bg:#e3e9ed;
+  --button-bg:#c2d4d9;
+  --button-text:#222c33;
+  --summary-bg:#f2f5f7;
+  --summary-text:#565e64;
+  --cart-item-bg:#f2f5f7;
+  --cart-item-border:#c9dbdd;
+  --history-text:#565e64;
+  --foot:#8b9195;
+  --inactive-border:#d9e0e5;
+  --subtle-text:#565e64;
+}
+:root[data-theme="peach"] {
+  color-scheme:light;
+  --bg:#fdf6ee;
+  --panel:#fffdf9;
+  --green:#d0803a;
+  --text:#322418;
+  --line:#f0e0cb;
+  --accent-soft:#d0803a;
+  --pill-text:#d0803a;
+  --muted:#877c72;
+  --secondary-bg:#f8e8d4;
+  --secondary-text:#322418;
+  --raised:#fbf1e5;
+  --pill-border:#efd1b6;
+  --pill-bg:#fbf0e3;
+  --input-bg:#fffdf9;
+  --control-bg:#f8e8d4;
+  --button-bg:#f0d3b5;
+  --button-text:#322418;
+  --summary-bg:#fcf4e8;
+  --summary-text:#65594e;
+  --cart-item-bg:#fcf4e8;
+  --cart-item-border:#f2dac4;
+  --history-text:#65594e;
+  --foot:#988d83;
+  --inactive-border:#f0e0cb;
+  --subtle-text:#65594e;
+}
+:root[data-theme="midnight"] {
+  color-scheme:dark;
+  --bg:#0b1618;
+  --panel:#122427;
+  --green:#5fd0c0;
+  --text:#eaf6f5;
+  --line:#244a4e;
+  --primary-text:#0b1618;
+  --accent-soft:#5fd0c0;
+  --pill-text:#5fd0c0;
+  --muted:#95a1a1;
+  --secondary-bg:#1d3a3e;
+  --secondary-text:#eaf6f5;
+  --raised:#1a3337;
+  --pill-border:#316964;
+  --pill-bg:#1a3538;
+  --input-bg:#0b1618;
+  --control-bg:#0d1a1d;
+  --button-bg:#275152;
+  --button-text:#eaf6f5;
+  --summary-bg:#0e1c1f;
+  --summary-text:#bdc9c9;
+  --cart-item-bg:#14282c;
+  --cart-item-border:#295855;
+  --history-text:#c2cecd;
+  --foot:#869192;
+  --danger-bg:#3a2326;
+  --danger-text:#ffcfc8;
+  --danger-border:#6b4040;
+  --inactive-border:#244a4e;
+  --subtle-text:#bdc9c9;
+  --danger-dark-bg:#482824;
+}
+:root[data-theme="charcoal"] {
+  color-scheme:dark;
+  --bg:#121413;
+  --panel:#1b1e1d;
+  --green:#7fdcae;
+  --text:#f0f4f2;
+  --line:#343a37;
+  --primary-text:#121413;
+  --accent-soft:#7fdcae;
+  --pill-text:#7fdcae;
+  --muted:#9c9f9d;
+  --secondary-bg:#2a2f2d;
+  --secondary-text:#f0f4f2;
+  --raised:#262a28;
+  --pill-border:#436a57;
+  --pill-bg:#262b29;
+  --input-bg:#121413;
+  --control-bg:#151716;
+  --button-bg:#374940;
+  --button-text:#f0f4f2;
+  --summary-bg:#161918;
+  --summary-text:#c4c7c5;
+  --cart-item-bg:#1e2120;
+  --cart-item-border:#395749;
+  --history-text:#c8ccca;
+  --foot:#8c8f8e;
+  --danger-bg:#3a2326;
+  --danger-text:#ffcfc8;
+  --danger-border:#6b4040;
+  --inactive-border:#343a37;
+  --subtle-text:#c4c7c5;
+  --danger-dark-bg:#482824;
+}
+:root[data-theme="espresso"] {
+  color-scheme:dark;
+  --bg:#17120d;
+  --panel:#231c14;
+  --green:#e5b45a;
+  --text:#f7efe2;
+  --line:#463826;
+  --primary-text:#17120d;
+  --accent-soft:#e5b45a;
+  --pill-text:#e5b45a;
+  --muted:#a29b91;
+  --secondary-bg:#3a2e20;
+  --secondary-text:#f7efe2;
+  --raised:#33291c;
+  --pill-border:#715930;
+  --pill-bg:#342a1d;
+  --input-bg:#17120d;
+  --control-bg:#1b150f;
+  --button-bg:#544229;
+  --button-text:#f7efe2;
+  --summary-bg:#1c1710;
+  --summary-text:#cac3b7;
+  --cart-item-bg:#282016;
+  --cart-item-border:#5d4a29;
+  --history-text:#cfc7bc;
+  --foot:#928c82;
+  --danger-bg:#3a2326;
+  --danger-text:#ffcfc8;
+  --danger-border:#6b4040;
+  --inactive-border:#463826;
+  --subtle-text:#cac3b7;
+  --danger-dark-bg:#482824;
+}
+:root[data-theme="graphite"] {
+  color-scheme:dark;
+  --bg:#101214;
+  --panel:#181b1f;
+  --green:#79c0ee;
+  --text:#eef2f6;
+  --line:#30363d;
+  --primary-text:#101214;
+  --accent-soft:#79c0ee;
+  --pill-text:#79c0ee;
+  --muted:#9a9da0;
+  --secondary-bg:#262b31;
+  --secondary-text:#eef2f6;
+  --raised:#22262c;
+  --pill-border:#3f5d72;
+  --pill-bg:#23272d;
+  --input-bg:#101214;
+  --control-bg:#121517;
+  --button-bg:#32414d;
+  --button-text:#eef2f6;
+  --summary-bg:#141619;
+  --summary-text:#c2c5c9;
+  --cart-item-bg:#1b1e23;
+  --cart-item-border:#354d5d;
+  --history-text:#c6cacd;
+  --foot:#8a8d90;
+  --danger-bg:#3a2326;
+  --danger-text:#ffcfc8;
+  --danger-border:#6b4040;
+  --inactive-border:#30363d;
+  --subtle-text:#c2c5c9;
+  --danger-dark-bg:#482824;
 }
 
 * { box-sizing:border-box }
@@ -175,8 +477,8 @@ main {
 }
 .manual-search-stock.in-stock { color:#16834a; }
 .manual-search-stock.out-of-stock { color:#c63830; }
-:root[data-theme="dark"] .manual-search-stock.in-stock { color:#70d69b; }
-:root[data-theme="dark"] .manual-search-stock.out-of-stock { color:#ff8178; }
+:root[data-mode="dark"] .manual-search-stock.in-stock { color:#70d69b; }
+:root[data-mode="dark"] .manual-search-stock.out-of-stock { color:#ff8178; }
 .manual-search-result.selected {
   border-color:var(--green);
   background:var(--pill-bg);
@@ -828,6 +1130,8 @@ button:disabled {
 
 .theme-toggle{width:42px;height:42px;min-width:42px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--secondary-bg);color:var(--text);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .theme-toggle svg{width:20px;height:20px;display:block}
+.theme-name-tip{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);right:14px;z-index:60;padding:8px 14px;border-radius:999px;background:var(--panel);color:var(--text);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:13px;font-weight:700;opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .2s,transform .2s}
+.theme-name-tip.show{opacity:1;transform:none}
 .theme-toggle:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 
 @media(max-width:380px){
@@ -969,9 +1273,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
     <div class="header-top-row">
       <div><h1>VESTIGE SALES</h1><div class="sub">Smart Product and Sales Management</div></div>
       <div class="header-top-actions">
-        <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
-        </button>
+        <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Theme" title="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-3.9-4-7.2-9-7.2Z"></path><circle cx="7.5" cy="11" r="1"></circle><circle cx="10.5" cy="7.5" r="1"></circle><circle cx="15" cy="7.5" r="1"></circle></svg></button>
         <span class="pill" id="apiBadge">Connecting…</span>
       </div>
     </div>
@@ -5247,29 +5549,61 @@ function scanAnotherProduct() {
 // THEME PREFERENCE
 // ==========================================
 
-function applyTheme(theme){
-  const selected=theme==="dark"?"dark":"light";
-  document.documentElement.dataset.theme=selected;
+// Twelve themes in cycle order. "light" and "dark" are the original two; the rest are in the extra theme blocks in the CSS.
+const THEMES=[
+  {id:"light",name:"Light",mode:"light",bar:"#f5f7f6"},
+  {id:"dark",name:"Dark",mode:"dark",bar:"#123b2a"},
+  {id:"ocean",name:"Ocean Mist",mode:"light",bar:"#eff6f7"},
+  {id:"coral",name:"Warm Coral",mode:"light",bar:"#fbf6f2"},
+  {id:"rose",name:"Dusty Rose",mode:"light",bar:"#faf4f5"},
+  {id:"mint",name:"Fresh Mint",mode:"light",bar:"#f1faf6"},
+  {id:"slate",name:"Slate and Teal",mode:"light",bar:"#f3f5f7"},
+  {id:"peach",name:"Peach Cream",mode:"light",bar:"#fdf6ee"},
+  {id:"midnight",name:"Midnight Teal",mode:"dark",bar:"#0b1618"},
+  {id:"charcoal",name:"Charcoal and Mint",mode:"dark",bar:"#121413"},
+  {id:"espresso",name:"Espresso and Gold",mode:"dark",bar:"#17120d"},
+  {id:"graphite",name:"Graphite and Sky",mode:"dark",bar:"#101214"}
+];
+function themeById(id){return THEMES.find(t=>t.id===id)||THEMES[0];}
+function nextThemeId(id){const i=THEMES.findIndex(t=>t.id===id);return THEMES[(i+1)%THEMES.length].id;}
+function applyTheme(id){
+  const theme=themeById(id);
+  document.documentElement.dataset.theme=theme.id;
+  document.documentElement.dataset.mode=theme.mode;
+  const index=THEMES.indexOf(theme)+1;
   const button=$("themeToggleBtn");
   if(button){
-    button.innerHTML=selected==="light"
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>'
-      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"></path></svg>';
-    button.setAttribute("aria-label",selected==="light"?"Switch to dark theme":"Switch to light theme");
-    button.title=selected==="light"?"Switch to dark theme":"Switch to light theme";
+    button.setAttribute("aria-label","Theme");
+    button.title="Theme: "+theme.name+" ("+index+" of "+THEMES.length+"). Tap for the next theme.";
   }
   const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.content=selected==="light"?"#f5f7f6":"#123b2a";
+  if(meta)meta.content=theme.bar;
+}
+function showThemeName(id){
+  const theme=themeById(id);
+  let tip=document.getElementById("themeNameTip");
+  if(!tip){
+    tip=document.createElement("div");
+    tip.id="themeNameTip";
+    tip.className="theme-name-tip";
+    tip.setAttribute("role","status");
+    document.body.appendChild(tip);
+  }
+  tip.textContent="Theme: "+theme.name+" ("+(THEMES.indexOf(theme)+1)+"/"+THEMES.length+")";
+  tip.classList.add("show");
+  clearTimeout(showThemeName.timer);
+  showThemeName.timer=setTimeout(()=>tip.classList.remove("show"),1600);
 }
 function initializeTheme(){
   let theme="light";
-  try{const saved=localStorage.getItem("psv-theme");if(saved==="dark"||saved==="light")theme=saved;}catch(error){}
+  try{const saved=localStorage.getItem("psv-theme");if(THEMES.some(t=>t.id===saved))theme=saved;}catch(error){}
   applyTheme(theme);
 }
 
 $("themeToggleBtn").addEventListener("click",()=>{
-  const next=document.documentElement.dataset.theme==="dark"?"light":"dark";
+  const next=nextThemeId(document.documentElement.dataset.theme);
   applyTheme(next);
+  showThemeName(next);
   try{localStorage.setItem("psv-theme",next);}catch(error){}
 });
 

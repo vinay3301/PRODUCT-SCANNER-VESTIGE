@@ -256,7 +256,7 @@ The Customers panel stores nothing of its own. It is calculated from the existin
 
 | Button | What it does |
 |---|---|
-| **Round sun/moon button in the header** | Toggles between light and dark themes. The selected theme is saved in this browser under `psv-theme` and restored on the next visit. The click handler applies the selected theme once per click. |
+| **Round Theme button in the header** | One button cycles through 12 themes in a circle: Light, Dark, Ocean Mist, Warm Coral, Dusty Rose, Fresh Mint, Slate and Teal, Peach Cream, Midnight Teal, Charcoal and Mint, Espresso and Gold, Graphite and Sky, then back to Light. A small label shows the theme name for a moment after each tap. The selected theme is saved in this browser under `psv-theme` and restored on the next visit; an unknown saved value falls back to Light. The click handler applies the selected theme once per click. |
 
 ---
 

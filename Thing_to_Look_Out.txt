@@ -755,3 +755,12 @@ or live D1 state; verify those independently.
   the free stepper automatically. Tapping Free again while free units exist removes them.
   Stored shape unchanged (quantity = paid + free, freeQuantity). Stock still deducted
   only at checkout/update.
+
+## 12-theme cycle button (user-approved)
+- The round header button is now named "Theme" and cycles 12 themes in a circle:
+  light, dark, ocean, coral, rose, mint, slate, peach, midnight, charcoal, espresso,
+  graphite. Light and Dark are unchanged. Colours only: no data or logic touched.
+- psv-theme stores the theme id; unknown values fall back to light. <html> carries
+  data-theme (the id) and data-mode (light or dark) for mode-specific rules.
+- Keep exactly one click listener on the theme button. New themes must define every
+  colour token in a :root[data-theme="<id>"] block and be added to THEMES.
