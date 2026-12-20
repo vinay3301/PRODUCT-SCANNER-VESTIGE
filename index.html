@@ -431,10 +431,10 @@ main {
 .top10-dialog h3{margin:0}
 .top10-note{margin:0;color:var(--muted);font-size:13px}
 .top10-list{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:8px}
-.top10-item{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
-.top10-rank{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:var(--primary-text);font-weight:800;font-size:13px}
+.top10-item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:var(--text);font:inherit;cursor:pointer}
+.top10-item:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .top10-names strong{display:block;font-size:15px;color:var(--text)}
-.top10-names span{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+.top10-names span{display:block;font-size:14px;font-weight:400;color:var(--text);margin-top:2px}
 .top10-figs{text-align:right;font-size:13px;color:var(--muted)}
 .top10-figs b{display:block;font-size:15px;color:var(--text)}
 .search-language-toggle:focus-visible {
@@ -3312,6 +3312,11 @@ function showAppDialog(message,{confirm=false,title}={}){
   $("appDialogTitle").textContent=title||(confirm?"Please confirm":"Notice");$("appDialogMessage").textContent=String(message??"");$("appDialogCancel").hidden=!confirm;$("appDialogOk").textContent=confirm?"Confirm":"OK";dialog.hidden=false;
   return new Promise(resolve=>{let settled=false;const finish=value=>{if(settled)return;settled=true;dialog.hidden=true;dialog.onclick=null;dialog.onkeydown=null;resolve(value);};$("appDialogOk").onclick=()=>finish(true);$("appDialogCancel").onclick=()=>finish(false);dialog.onclick=event=>{if(event.target===dialog)finish(false);};dialog.onkeydown=event=>{if(event.key==="Escape"){event.preventDefault();finish(false);}};const target=confirm?$("appDialogCancel"):$("appDialogOk");if(target&&typeof target.focus==="function")target.focus();});
 }
+function catalogueProductFor(row){
+  const key=normalizeText(row.name);
+  const found=(typeof products!=="undefined"&&Array.isArray(products))?products.find(p=>normalizeText(p.name)===key):null;
+  return found||row.product;
+}
 function showTopSellers(){
   const rows=buildTopSellers(businessData&&businessData.sales,10);
   let dialog=document.getElementById("topSellersDialog");
@@ -3321,9 +3326,11 @@ function showTopSellers(){
   const title=document.createElement("h3");title.id="topSellersTitle";title.textContent="Top 10 best-selling products";panel.appendChild(title);
   const note=document.createElement("p");note.className="top10-note";note.textContent=rows.length?"By units sold (paid) across all saved sales. DP is the record DP.":"No sales recorded yet.";panel.appendChild(note);
   const list=document.createElement("ol");list.className="top10-list";
-  rows.forEach((r,i)=>{
-    const li=document.createElement("li");li.className="top10-item";
-    const rank=document.createElement("span");rank.className="top10-rank";rank.textContent=String(i+1);
+  let closeTop=()=>{};
+  rows.forEach(r=>{
+    const li=document.createElement("li");
+    const row=document.createElement("button");row.type="button";row.className="top10-item";
+    row.setAttribute("aria-label","Select "+r.name);
     const names=document.createElement("div");names.className="top10-names";
     const en=document.createElement("strong");en.textContent=r.name;names.appendChild(en);
     const te=getTeluguProductName(r.name);
@@ -3331,13 +3338,16 @@ function showTopSellers(){
     const figs=document.createElement("div");figs.className="top10-figs";
     const dp=document.createElement("b");dp.textContent="DP ₹"+r.dp.toLocaleString("en-IN");figs.appendChild(dp);
     figs.appendChild(document.createTextNode("Sold "+r.sold+(r.free?" + "+r.free+" free":"")));
-    li.append(rank,names,figs);list.appendChild(li);
+    row.append(names,figs);
+    row.addEventListener("click",()=>{closeTop();selectManualProduct(catalogueProductFor(r));});
+    li.appendChild(row);list.appendChild(li);
   });
   panel.appendChild(list);
   const actions=document.createElement("div");actions.className="app-dialog-actions";
   const close=document.createElement("button");close.type="button";close.className="app-dialog-confirm";close.textContent="Close";actions.appendChild(close);panel.appendChild(actions);
   dialog.replaceChildren(panel);dialog.hidden=false;
   const finish=()=>{dialog.hidden=true;dialog.onclick=null;dialog.onkeydown=null;};
+  closeTop=finish;
   close.onclick=finish;dialog.onclick=e=>{if(e.target===dialog)finish();};
   dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();finish();}};
   close.focus();
@@ -4387,11 +4397,12 @@ function buildTopSellers(sales,limit=10){
       const name=String(item?.product?.name||"").trim();
       const key=normalizeText(name);
       if(!key)continue;
-      const row=map.get(key)||{key,name,sold:0,free:0,dp:0};
+      const row=map.get(key)||{key,name,sold:0,free:0,dp:0,product:null};
       row.sold+=Math.max(0,Number(item.quantity)||0);
       row.free+=Math.max(0,Number(item.freeQuantity)||0);
       row.name=name;
       row.dp=getRecordSaleDP(item.product);
+      row.product=item.product;
       map.set(key,row);
     }
   }
