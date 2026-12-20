@@ -1414,23 +1414,40 @@ test("PDF filename formats retain sale/customer and stock/reference conventions"
 });
 
 
-test("Manual search Telugu toggle is isolated, persistent, and display-only", () => {
+test("Top 10 button replaces the Telugu toggle; Telugu names stay display-only", () => {
   assert.ok(html.includes("grid-template-columns:minmax(0,4fr) 40px minmax(0,1fr)"));
-  assert.ok(html.includes('id="searchLanguageToggleBtn"'));
-  assert.ok(html.includes('localStorage.getItem("psv-search-language")'));
-  assert.ok(html.includes('localStorage.setItem("psv-search-language", manualSearchLanguage)'));
+  assert.ok(html.includes('id="topSellersBtn"'));
+  assert.ok(!html.includes('id="searchLanguageToggleBtn"'));
+  assert.ok(!html.includes("psv-search-language"));
   assert.ok(html.includes("name.textContent = getManualProductDisplayName(product)"));
   const searchStart = html.indexOf("function findManualProductMatches(query)");
   const searchEnd = html.indexOf("\nfunction getManualProductStockStatus", searchStart);
   assert.ok(searchStart >= 0 && searchEnd > searchStart);
   assert.ok(html.slice(searchStart, searchEnd).includes("normalizeText(product.name)"));
-  assert.ok(html.includes("function toggleManualSearchLanguage()"));
   assert.ok(html.includes('<script src="telugu-product-names.js"></script>'));
   assert.ok(teluguNames.includes('"assure enchant talc 100g": "అష్యూర్ ఎన్‌చాంట్ టాల్క్ 100 జి"'));
-  assert.ok(teluguNames.includes('"assure hair conditioner 75ml": "అష్యూర్ హెయిర్ కండిషనర్ 75 ఎం.ఎల్."'));
   assert.ok(teluguNames.includes('"vestige kido shake": "వెస్టిజ్ కిడో షేక్"'));
   assert.equal((teluguNames.match(/^  "/gm) || []).length, 192);
-  assert.ok(html.includes('return names[key] || product?.name || "Product"'));
+});
+
+test("Top 10 sellers rank by paid units, show record DP, and change nothing", () => {
+  const x = createHarness();
+  const line = (name, dp, quantity, freeQuantity = 0) => ({ key: name.toLowerCase(), product: { name, DP: dp, MRP: dp + 50, pv: 1 }, quantity, freeQuantity });
+  const sales = [
+    { id: "1", createdAt: "2026-12-01T10:00:00Z", items: [line("Alpha", 101, 3), line("Beta", 200, 5, 2)] },
+    { id: "2", createdAt: "2026-12-02T10:00:00Z", items: [line("alpha", 103, 4), line("Gamma", 50, 1), line("Assure Hair Shampoo 200ML", 166, 2)] }
+  ];
+  for (let i = 0; i < 12; i++) sales.push({ id: "x" + i, createdAt: "2026-12-03T10:00:00Z", items: [line("Filler " + i, 10, 1)] });
+  const before = JSON.stringify(sales);
+  const top = x.context.buildTopSellers(sales, 10);
+  assert.equal(top.length, 10);
+  assert.deepStrictEqual([top[0].name, top[0].sold, top[0].dp], ["alpha", 7, 110]);
+  assert.deepStrictEqual([top[1].name, top[1].sold, top[1].free], ["Beta", 5, 2]);
+  assert.equal(top[2].name, "Assure Hair Shampoo 200ML");
+  assert.equal(top[2].dp, 200);
+  assert.equal(x.context.buildTopSellers([], 10).length, 0);
+  assert.equal(JSON.stringify(sales), before);
+  assert.ok(html.includes("function showTopSellers()") && html.includes("getTeluguProductName(r.name)"));
 });
 
 

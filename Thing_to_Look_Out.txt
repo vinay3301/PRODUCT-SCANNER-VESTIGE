@@ -54,9 +54,8 @@ PROTECTED ARCHITECTURE
   otherwise unchanged.
 - Selecting a result immediately displays product details. Search result rows
   show product name and local dealer stock status.
-- Telugu toggle changes display names only; matching remains English. Keep the
-  192-entry phonetic dictionary separate; unmapped future products fall back
-  to English.
+- Telugu names are display-only (shown in the Top 10 popup); matching remains English.
+  Keep the 192-entry phonetic dictionary separate; unmapped products show English only.
 - SCAN reveals scanner but does not start camera. CLOSE while camera is active
   or starting requires in-app confirmation. STOP CAMERA stops tracks and closes.
   Keep scanner hidden by default and release camera resources safely.
@@ -764,3 +763,10 @@ or live D1 state; verify those independently.
   data-theme (the id) and data-mode (light or dark) for mode-specific rules.
 - Keep exactly one click listener on the theme button. New themes must define every
   colour token in a :root[data-theme="<id>"] block and be added to THEMES.
+
+## Top 10 button replaces the Telugu toggle (user-approved)
+- The round button beside product search is now "Top 10" (#topSellersBtn) and opens a
+  popup of the 10 best sellers: English + Telugu name, record DP, units sold.
+- Ranking = paid units across all saved sales (free shown separately); DP = getRecordSaleDP
+  of the latest sale line. Read-only (buildTopSellers). Deleted sales are not counted.
+- The old toggle and its psv-search-language key are gone; search results show English.
