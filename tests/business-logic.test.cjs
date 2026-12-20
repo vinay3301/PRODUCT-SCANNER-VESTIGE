@@ -1448,6 +1448,8 @@ test("Top 10 sellers rank by paid units, show record DP, and change nothing", ()
   assert.equal(x.context.buildTopSellers([], 10).length, 0);
   assert.equal(JSON.stringify(sales), before);
   assert.ok(html.includes("function showTopSellers()") && html.includes("getTeluguProductName(r.name)"));
+  assert.ok(html.includes("selectManualProduct(catalogueProductFor(r))"));
+  assert.ok(!html.includes("top10-rank"));
 });
 
 
