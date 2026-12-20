@@ -252,6 +252,12 @@ The Customers panel stores nothing of its own. It is calculated from the existin
 
 **Import is a replacement, not a merge.** It replaces the current stock, stock-in history, sales history, active cart, and saved-cart compatibility data with the contents of the selected backup. Export the current state first if you may need it later.
 
+### Top 10 button (next to product search)
+
+| Button | What it does |
+|---|---|
+| **Round "Top 10" button** (replaces the old Telugu/English toggle) | Opens a popup listing the 10 best-selling products by paid units across all saved sales. Each row shows the English name, the Telugu name (when the dictionary has one), the record DP (as used for record sales) and units sold (plus free units). It is read-only and changes no data. Search results now always show English names; the Telugu dictionary is used only in this popup. |
+
 ### 10. Theme control
 
 | Button | What it does |
