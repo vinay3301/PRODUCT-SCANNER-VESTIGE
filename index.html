@@ -457,6 +457,13 @@ main {
 .ws-bar{height:7px;border-radius:99px;background:var(--secondary-bg);margin:8px 0 4px;overflow:hidden}
 .ws-bar i{display:block;height:100%;background:var(--green)}
 .ws-note{margin:0;color:var(--muted);font-size:12px}
+.merge-entries-btn{width:100%;min-height:40px;margin:0 0 8px}
+.merge-list{max-height:34vh;overflow:auto;display:grid;gap:6px;margin:6px 0}
+.history-share-panel .merge-row{display:flex;flex-direction:row;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--raised);font-weight:400}
+.history-share-panel .merge-row input[type=checkbox],.history-share-panel .merge-backup input[type=checkbox]{width:20px;height:20px;min-height:0;min-width:0;flex:none;margin:0;padding:0}
+.merge-row span{flex:1;min-width:0}
+.merge-row strong{display:block;font-size:14px}.merge-row small{color:var(--muted)}
+.history-share-panel .merge-backup{display:flex;flex-direction:row;gap:8px;align-items:center;margin-top:8px;font-weight:600}
 .ws-divider{border-top:1px solid var(--line);margin:8px 0}
 .ws-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .ws-two button{min-height:42px;font-size:13px}
@@ -3339,7 +3346,7 @@ $("sellingModeBtn").addEventListener("click",async()=>setBusinessMode("selling")
 $("toggleStockListBtn").addEventListener("click",()=>{const list=$("stockList"),history=$("stockHistoryList"),opening=list.classList.contains("hidden");history.classList.add("hidden");list.classList.toggle("hidden",!opening);$("toggleStockListBtn").classList.toggle("active",opening);$("toggleStockHistoryBtn").classList.remove("active");if(opening)list.scrollTop=0;renderInventory();});
 $("toggleStockHistoryBtn").addEventListener("click",()=>{const list=$("stockList"),history=$("stockHistoryList"),opening=history.classList.contains("hidden");list.classList.add("hidden");history.classList.toggle("hidden",!opening);$("toggleStockHistoryBtn").classList.toggle("active",opening);$("toggleStockListBtn").classList.remove("active");if(opening)history.scrollTop=0;renderStockHistory();});
 $("stockHistoryList").addEventListener("click",handleHistoryToggle);
-$("stockHistoryList").addEventListener("click",event=>{const b=event.target.closest("button[data-stock-action=\"edit\"]");if(b)beginStockInEdit(b.dataset.stockId);});
+$("stockHistoryList").addEventListener("click",event=>{const b=event.target.closest("button[data-stock-action=\"edit\"]");if(b)beginStockInEdit(b.dataset.stockId);if(event.target.closest("button[data-merge-stock-ins]"))openMergeStockInsDialog();});
 $("salesHistoryList").addEventListener("click",handleHistoryToggle);
 $("salesHistoryList").addEventListener("click",handleSalesHistoryClick);
 
@@ -3534,6 +3541,36 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
+function openMergeStockInsDialog(){
+  const records=[...(businessData.stockIns||[])].sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt));
+  if(records.length<2){showAppAlert("You need at least two stock-in entries to combine.");return;}
+  let dialog=$("mergeStockInsDialog");
+  if(!dialog){
+    dialog=document.createElement("div");dialog.id="mergeStockInsDialog";dialog.className="history-share-dialog";dialog.hidden=true;
+    document.body.appendChild(dialog);
+  }
+  dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="mergeTitle"><h3 id="mergeTitle">Combine stock-in entries</h3><p>Tick the entries to turn into one. Stock quantities do not change. The original entries are replaced by one entry and this cannot be undone.</p><div class="merge-list">'+records.map(r=>'<label class="merge-row"><input type="checkbox" value="'+escapeHtml(r.id)+'"><span><strong>'+escapeHtml((r.createdAt&&!Number.isNaN(new Date(r.createdAt).getTime())?formatCustomerDate(r.createdAt)+" · ":"")+(r.name||"Stock-in"))+'</strong><small>DP '+formatCartMoney(stockEntryTotalDP(r))+'</small></span></label>').join("")+'</div><label for="mergeName">Name of the combined entry</label><input type="text" id="mergeName" maxlength="60" value="Opening stock"><label class="merge-backup"><input type="checkbox" id="mergeBackup" checked> Download a backup file first (recommended)</label><div class="ws-preview" id="mergePreview">Tick at least two entries.</div><div class="ws-error" id="mergeError" role="alert"></div><div class="app-dialog-actions"><button type="button" class="app-dialog-cancel" id="mergeCancel">Cancel</button><button type="button" class="app-dialog-confirm" id="mergeSave">Combine</button></div></div>';
+  const close=()=>{dialog.hidden=true;};
+  const chosen=()=>[...dialog.querySelectorAll('.merge-list input:checked')].map(i=>i.value);
+  const refresh=()=>{
+    const ids=chosen(),picked=records.filter(r=>ids.includes(r.id)),total=picked.reduce((a,r)=>a+stockEntryTotalDP(r),0);
+    $("mergePreview").textContent=ids.length<2?"Tick at least two entries.":ids.length+" entries · total DP "+formatCartMoney(total)+" · dated "+formatCustomerDate(picked[0].createdAt);
+    $("mergeError").textContent="";
+  };
+  dialog.querySelector(".merge-list").addEventListener("change",refresh);
+  $("mergeCancel").addEventListener("click",close);
+  dialog.onclick=e=>{if(e.target===dialog)close();};
+  dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
+  $("mergeSave").addEventListener("click",async()=>{
+    const ids=chosen(),res=mergeStockIns(businessData,ids,$("mergeName").value);
+    if(!res.ok){$("mergeError").textContent=res.error;return;}
+    if(!await showAppConfirm("Combine "+res.count+" entries into one \""+res.merged.name+"\" (DP "+formatCartMoney(res.merged.totalDP)+")? The original entries will be replaced and this cannot be undone."))return;
+    if($("mergeBackup").checked){try{exportBusinessBackup();}catch(error){showAppAlert("Could not create the backup file, so nothing was combined: "+(error&&error.message||error));return;}}
+    if(!saveBusinessData(res.data))return;
+    close();renderStockHistory();setStatus("Combined "+res.count+" stock-in entries into one.");
+  });
+  refresh();dialog.hidden=false;
+}
 function catalogueProductFor(row){
   const key=normalizeText(row.name);
   const found=(typeof products!=="undefined"&&Array.isArray(products))?products.find(p=>normalizeText(p.name)===key):null;
@@ -3634,12 +3671,13 @@ function renderStockHistory(){
     const month=valid?d.toLocaleDateString("en-IN",{month:"long",year:"numeric"}):"";
     const heading=month&&month!==lastMonth?'<div class="stock-month">'+escapeHtml(month)+'</div>':"";lastMonth=month||lastMonth;
     const lines=items.map(i=>'<div class="history-product-row">'+escapeHtml(i.product.name)+" × "+Number(i.quantity||0)+'</div>').join("");
-    const stockLine=hasStockValueSnapshot(r.stockValueBefore)&&hasStockValueSnapshot(r.stockValueAfter)?'<small>Stock '+formatCartMoney(r.stockValueBefore)+' → '+formatCartMoney(r.stockValueAfter)+'</small>':"";
+    const stockLine=(hasStockValueSnapshot(r.stockValueBefore)&&hasStockValueSnapshot(r.stockValueAfter)?'<small>Stock '+formatCartMoney(r.stockValueBefore)+' → '+formatCartMoney(r.stockValueAfter)+'</small>':"")+(Array.isArray(r.mergedFrom)&&r.mergedFrom.length?'<small>Combined from '+r.mergedFrom.length+' entries</small>':"");
     const detailsId="stock-history-details-"+index,id=escapeHtml(r.id);
     const icons='<div class="icon-row">'+iconButton("share","Share this stock-in PDF",'data-history-share="stock" data-history-id="'+id+'"')+iconButton("pen","Edit stock-in",'data-stock-action="edit" data-stock-id="'+id+'"')+'</div>';
     return '<article class="history-card stock-card">'+heading+'<div class="stock-card-head"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'"><span><strong>'+escapeHtml(dateText)+(dateText?" · ":"")+escapeHtml(r.name||"Stock-in")+'</strong><small>'+items.length+' product'+(items.length===1?"":"s")+' · '+qty+' qty · DP '+formatCartMoney(r.totalDP)+'</small>'+stockLine+'</span></button>'+icons+'</div><div class="history-detail" id="'+detailsId+'" hidden>'+lines+'<small class="stock-detail-totals">MRP '+formatCartMoney(r.totalMRP)+' · DP '+formatCartMoney(r.totalDP)+' · PV '+Number(r.totalPV||0).toLocaleString("en-IN")+'</small></div></article>';
   }).join("");
-  el.innerHTML=html||'<div class="business-muted">'+(all.length?"No stock-in entries match.":"No stock-in history yet.")+'</div>';
+  const mergeBtn=all.length>1&&!query?'<button type="button" class="secondary merge-entries-btn" data-merge-stock-ins>Combine entries</button>':"";
+  el.innerHTML=mergeBtn+(html||'<div class="business-muted">'+(all.length?"No stock-in entries match.":"No stock-in history yet.")+'</div>');
   limitListTo(el,3,"auto");
 }
 function postStockIn(){
@@ -4721,6 +4759,48 @@ function buildWholesalerStatement(data,todayText){
     entries:m.entries.map(e=>({date:e.createdAt,name:e.name,stockValue:e.stockValue,free:e.freeCredit,stockAmount:e.stockAmount,paid:e.paid,due:e.due})),
     payments:payments.map(p=>({date:p.date,amount:Number(p.amount),mode:String(p.mode||""),note:String(p.note||"")}))
   };
+}
+// MERGE STOCK-INS: combine selected stock-in records into one (for example opening stock entered in pieces).
+// Inventory is never touched (the same units are already counted). Refuses when prices differ or a Clear Stock lies between them.
+function mergeStockIns(data,ids,name,nowText){
+  const all=(data&&data.stockIns)||[],wanted=[...new Set(ids||[])];
+  const records=wanted.map(id=>all.find(r=>r.id===id)).filter(Boolean).sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt));
+  if(wanted.length<2||records.length!==wanted.length)return {ok:false,error:"Select at least two stock-in entries."};
+  const first=records[0],last=records[records.length-1],t0=new Date(first.createdAt).getTime(),t1=new Date(last.createdAt).getTime();
+  if((data.stockClears||[]).some(c=>{const t=new Date(c&&c.createdAt).getTime();return t>t0&&t<=t1;}))return {ok:false,error:"Clear Stock was used between these entries, so they cannot be combined."};
+  const lines=new Map();
+  for(const r of records){
+    for(const item of (r.items||[])){
+      const quantity=Number(item.quantity)||0,existing=lines.get(item.key),pr=item.product||{};
+      if(existing){
+        const e=existing.product;
+        if(numericValue(e.DP)!==numericValue(pr.DP)||numericValue(e.MRP)!==numericValue(pr.MRP)||numericValue(e.pv)!==numericValue(pr.pv))return {ok:false,error:(pr.name||item.key)+" has different prices (DP, MRP or PV) in these entries, so they cannot be combined."};
+        existing.quantity+=quantity;
+      }else lines.set(item.key,{...JSON.parse(JSON.stringify(item)),quantity});
+    }
+  }
+  const items=[...lines.values()].filter(i=>i.quantity>0);
+  const sum=f=>Number(items.reduce((a,i)=>a+numericValue(i.product&&i.product[f])*i.quantity,0).toFixed(2));
+  const merged={
+    ...JSON.parse(JSON.stringify(first)),
+    name:String(name||"").trim()||"Opening stock",items,totalDP:sum("DP"),totalMRP:sum("MRP"),totalPV:sum("pv"),
+    stockValueBefore:first.stockValueBefore,stockValueAfter:last.stockValueAfter,updatedAt:nowText||new Date().toISOString(),
+    mergedFrom:records.map(r=>({id:r.id,name:r.name||"Stock-in",createdAt:r.createdAt,totalDP:Number(stockEntryTotalDP(r).toFixed(2))}))
+  };
+  const next=JSON.parse(JSON.stringify(data)),drop=new Set(records.map(r=>r.id));
+  next.stockIns=next.stockIns.filter(r=>!drop.has(r.id));
+  next.stockIns.push(merged);
+  next.stockIns.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+  // Keep wholesaler "was/now" notes consistent: the merged entry keeps the first entry's id.
+  for(const pay of (next.wholesalerPayments||[])){
+    if(!pay.amounts)continue;
+    const parts=records.map(r=>pay.amounts[r.id]);
+    const complete=parts.every(v=>v!==undefined);
+    records.forEach(r=>{delete pay.amounts[r.id];});
+    if(complete)pay.amounts[first.id]=Number(parts.reduce((a,v)=>a+Number(v),0).toFixed(2));
+  }
+  if(next.wholesalerAck)records.forEach(r=>{delete next.wholesalerAck[r.id];});
+  return {ok:true,data:next,merged,count:records.length};
 }
 function saleEditable(sale){
   return Date.now()-new Date(sale?.createdAt).getTime()<=7*86400000||salePaymentStatus(sale)!=="paid";
