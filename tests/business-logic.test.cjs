@@ -1633,6 +1633,50 @@ test("Wholesaler extras are validated and wired to the UI", () => {
   for (const needle of ["d.wholesalerOpening!==undefined", "d.wholesalerAck!==undefined", 'id="wholesalerStatementBtn"', "function shareWholesalerStatement()", "function openWholesalerOpeningDialog()", "function acknowledgeWholesalerChanges()", 'data-ws-edit="', "Customers owe you", 'id="wsPayMode"']) assert.ok(html.includes(needle), "missing " + needle);
 });
 
+test("Combining stock-ins keeps stock and totals, refuses unsafe merges, and keeps wholesaler notes consistent", () => {
+  const x = createHarness();
+  const prod = (dp, name = "P") => ({ name, DP: dp, MRP: dp + 50, pv: 2 });
+  const rec = (id, at, name, items, before, after) => ({ id, name, createdAt: at, items, totalDP: items.reduce((a, i) => a + i.product.DP * i.quantity, 0), stockValueBefore: before, stockValueAfter: after });
+  const data = {
+    inventory: { p1: { product: prod(100), quantity: 7 } },
+    stockClears: [],
+    stockIns: [
+      rec("C", "2026-11-30T10:00:00Z", "Ratna", [{ key: "p1", product: prod(100), quantity: 2 }], 300, 500),
+      rec("B", "2026-11-28T12:00:00Z", "Prev", [{ key: "p2", product: prod(20, "Q"), quantity: 5 }], 200, 300),
+      rec("A", "2026-11-28T10:00:00Z", "First", [{ key: "p1", product: prod(100), quantity: 3 }, { key: "p2", product: prod(20, "Q"), quantity: 5 }], 0, 200)
+    ],
+    sales: [],
+    wholesalerAck: { A: { amount: 1, at: "x" } },
+    wholesalerPayments: [{ id: "w", date: "2026-12-01", amount: 10, createdAt: "2026-12-01T00:00:00Z", amounts: { A: 400, B: 100, C: 200 } }]
+  };
+  const before = JSON.stringify(data);
+  const r = x.context.mergeStockIns(data, ["A", "B"], "  ");
+  assert.equal(JSON.stringify(data), before, "input must not change");
+  assert.equal(r.ok, true);
+  const m = r.merged;
+  assert.deepStrictEqual([m.id, m.name, m.createdAt, m.totalDP, m.stockValueBefore, m.stockValueAfter], ["A", "Opening stock", "2026-11-28T10:00:00Z", 500, 0, 300]);
+  assert.equal(JSON.stringify(m.items.map(i => [i.key, i.quantity])), JSON.stringify([["p1", 3], ["p2", 10]]));
+  assert.equal(r.data.stockIns.length, 2);
+  assert.equal(r.data.stockIns[0].id, "C");
+  assert.equal(JSON.stringify(r.data.inventory), JSON.stringify(data.inventory), "stock quantities untouched");
+  const amts = r.data.wholesalerPayments[0].amounts;
+  assert.deepStrictEqual([amts.A, amts.C, amts.B], [500, 200, undefined]);
+  assert.equal(r.data.wholesalerAck.A, undefined);
+  assert.equal(m.mergedFrom.length, 2);
+  // different price for the same product refuses
+  const bad = JSON.parse(before); bad.stockIns[2].items[0].product.DP = 90;
+  const r2 = x.context.mergeStockIns(bad, ["A", "C"], "x");
+  assert.equal(r2.ok, false); assert.ok(/different prices/.test(r2.error));
+  // clear stock between refuses
+  const clr = JSON.parse(before); clr.stockClears = [{ createdAt: "2026-11-29T00:00:00Z" }];
+  assert.equal(x.context.mergeStockIns(clr, ["A", "C"], "x").ok, false);
+  assert.equal(x.context.mergeStockIns(data, ["A"], "x").ok, false);
+});
+
+test("Combine entries button and dialog are wired and ask for confirmation and a backup", () => {
+  for (const needle of ["data-merge-stock-ins", "function openMergeStockInsDialog()", 'id="mergeBackup"', "this cannot be undone", "Combined from "]) assert.ok(html.includes(needle), "missing " + needle);
+});
+
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {

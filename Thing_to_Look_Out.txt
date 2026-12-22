@@ -788,3 +788,10 @@ or live D1 state; verify those independently.
   "Got it" note, so legacy payments never warn. "Got it" only writes wholesalerAck; it never changes payments.
 - Net = customers' total due minus wholesaler owed. The statement PDF and the Overview "Wholesaler" sheets read buildWholesalerStatement.
 - Still never modifies inventory, stockIns, sales or customer payments.
+
+## Combine stock-in entries (user-approved)
+- Stock-in history > "Combine entries" replaces chosen stock-ins with ONE record (mergeStockIns): earliest id and createdAt, summed
+  quantities, recomputed totals, oldest stockValueBefore, newest stockValueAfter, and mergedFrom [{id,name,createdAt,totalDP}] for audit.
+- Never touches inventory, sales, customer payments or Clear Stock records. Refuses on price mismatch or a Clear Stock between entries.
+- Wholesaler payment snapshots (amounts) are remapped to the kept id; acknowledged notes for merged ids are dropped.
+- It rewrites saved stock-in history and cannot be undone: keep the confirmation and the default-on backup download.
