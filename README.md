@@ -263,6 +263,15 @@ The Customers panel stores nothing of its own. It is calculated from the existin
 
 Sold and free units use up the oldest stock-in of that product first (paid units first, then free units). Clear Stock closes older stock. Payments are saved as `wholesalerPayments` in the business data; stock quantities, sales and customer payments are never changed. Everything else is calculated, so edited sales and stock-ins are picked up automatically. Payments are not yet in the Overview Excel export.
 
+**Wholesaler account extras**
+- **Net position:** Customers owe you, You owe wholesaler, and the Net (green when positive).
+- **Opening balance:** what you owed before using the app; it is the oldest entry and is settled first.
+- **Free items breakdown:** tap "Free items given" on a stock-in to see product, units, DP and amount.
+- **Payments:** each has an optional "Paid by" (Cash/UPI/Bank) and note; Edit and Delete are on each payment row.
+- **Change warning:** if the Stock Amount of an entry you paid against changes later (for example more free items given), a banner shows was/now until you tap "Got it". Payments saved before this feature never warn.
+- **Statement PDF:** summary, stock entries and payments (needs the PDF library to load, like other PDFs).
+- **Overview Excel:** new "Wholesaler" and "Wholesaler Payments" sheets.
+
 ### Top 10 button (next to product search)
 
 | Button | What it does |

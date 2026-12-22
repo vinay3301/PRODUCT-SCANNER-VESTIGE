@@ -346,7 +346,7 @@ test("Overview workbook reconciles app stock against stock-in and sale history",
       { id: "s3", createdAt: iso(2), saleType: "record", stockDeducted: false, customerName: "Sita M", total: 100, paymentEntries: [], items: [{ key: "A", product: pr("Alpha", 100), quantity: 1, freeQuantity: 0 }], revisions: [] }] };
   const sheets = JSON.parse(JSON.stringify(x.context.buildOverviewSheets(data, new Date().toISOString())));
   const names = sheets.map(s => s.name);
-  assert.deepEqual(names, ["Read Me", "Reconciliation", "Stock Now", "Stock-In Entries", "Stock Clears", "Sales", "Sales Lines", "Payments", "Customers", "Sale Edits"]);
+  assert.deepEqual(names, ["Read Me", "Reconciliation", "Stock Now", "Stock-In Entries", "Stock Clears", "Sales", "Sales Lines", "Payments", "Customers", "Sale Edits", "Wholesaler", "Wholesaler Payments"]);
   const rec = sheets.find(s => s.name === "Reconciliation").rows;
   const alpha = rec[1], beta = rec[2];
   assert.equal(alpha[3].v, 10, "Only stock-ins after the last clear count");
@@ -1576,7 +1576,61 @@ test("Wholesaler payments are validated, normalised and wired to the Stock tab",
   assert.ok(html.includes("copy.wholesalerPayments=") );
   assert.ok(html.includes('id="toggleWholesalerBtn"') && html.includes('id="wholesalerPanel"'));
   assert.ok(html.includes("Delete this wholesaler payment?"));
-  assert.ok(html.includes("function openWholesalerPayDialog()"));
+  assert.ok(html.includes("function openWholesalerPayDialog(editId)"));
+});
+
+test("Wholesaler extras: opening balance, free breakdown, net position, statement rows", () => {
+  const x = createHarness();
+  const line = (key, name, dp, quantity, freeQuantity = 0) => ({ key, product: { name, DP: dp, MRP: dp + 50, pv: 1 }, quantity, freeQuantity });
+  const data = {
+    stockIns: [{ id: "A", name: "Stock-in", createdAt: "2026-11-01T10:00:00Z", items: [line("p1", "Shampoo", 100, 10), line("p2", "Soap", 20, 10)] }],
+    stockClears: [],
+    sales: [
+      { id: "s1", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", saleDate: "2026-11-05", customerName: "Ravi K", total: 500, paymentEntries: [{ date: "2026-11-05", amount: 100 }], items: [line("p1", "Shampoo", 100, 3, 2), line("p2", "Soap", 20, 1, 1)] }
+    ],
+    wholesalerOpening: { amount: 500, date: "2026-10-01", note: "Old balance" },
+    wholesalerPayments: [{ id: "w1", date: "2026-12-01", amount: 600, mode: "upi", note: "Ref 123", createdAt: "2026-12-01T10:00:00Z" }]
+  };
+  const m = x.context.buildWholesalerAccount(data, "2026-12-21");
+  assert.equal(m.entries[0].id, "opening");
+  assert.deepStrictEqual([m.entries[0].stockAmount, m.entries[0].paid, m.entries[0].status], [500, 500, "paid"]);
+  const a = m.entries[1];
+  assert.deepStrictEqual([a.stockValue, a.freeCredit, a.stockAmount, a.paid, a.due], [1200, 220, 980, 100, 880]);
+  assert.equal(JSON.stringify(a.freeLines.map(l => [l.name, l.units, l.amount])), JSON.stringify([["Shampoo", 2, 200], ["Soap", 1, 20]]));
+  assert.equal(m.stockAmountTotal, 1480);
+  assert.equal(m.owed, 880);
+  assert.equal(m.customersOwe, 400);
+  assert.equal(m.net, 400 - 880);
+  assert.equal(m.changes.length, 0, "legacy payments without a snapshot never warn");
+  const st = x.context.buildWholesalerStatement(data, "2026-12-21");
+  assert.equal(st.entries.length, 2);
+  assert.deepStrictEqual([st.payments[0].amount, st.payments[0].mode, st.payments[0].note], [600, "upi", "Ref 123"]);
+  assert.equal(JSON.stringify(st.summary.map(r => r[0])), JSON.stringify(["Total Stock Amount", "Paid so far", "Owed to wholesaler"]));
+});
+
+test("Wholesaler warning appears when a paid entry's Stock Amount changes and clears after Got it", () => {
+  const x = createHarness();
+  const line = (quantity, freeQuantity = 0) => ({ key: "p1", product: { name: "P1", DP: 100, MRP: 150, pv: 1 }, quantity, freeQuantity });
+  const data = {
+    stockIns: [{ id: "A", name: "Stock-in", createdAt: "2026-11-01T10:00:00Z", items: [line(10)] }],
+    stockClears: [],
+    sales: [],
+    wholesalerPayments: [{ id: "w1", date: "2026-11-20", amount: 1000, createdAt: "2026-11-20T10:00:00Z", amounts: { A: 1000 } }]
+  };
+  assert.equal(x.context.buildWholesalerAccount(data, "2026-12-21").changes.length, 0);
+  data.sales.push({ id: "s", saleType: "actual", createdAt: "2026-11-25T10:00:00Z", items: [line(0, 2)] });
+  const m = x.context.buildWholesalerAccount(data, "2026-12-21");
+  assert.equal(m.changes.length, 1);
+  assert.deepStrictEqual([m.changes[0].was, m.changes[0].now], [1000, 800]);
+  assert.equal(m.advance, 200);
+  data.wholesalerAck = { A: { amount: 800, at: "2026-12-22T10:00:00Z" } };
+  assert.equal(x.context.buildWholesalerAccount(data, "2026-12-21").changes.length, 0);
+  data.sales.push({ id: "s2", saleType: "actual", createdAt: "2026-12-23T10:00:00Z", items: [line(0, 1)] });
+  assert.equal(x.context.buildWholesalerAccount(data, "2026-12-21").changes.length, 1);
+});
+
+test("Wholesaler extras are validated and wired to the UI", () => {
+  for (const needle of ["d.wholesalerOpening!==undefined", "d.wholesalerAck!==undefined", 'id="wholesalerStatementBtn"', "function shareWholesalerStatement()", "function openWholesalerOpeningDialog()", "function acknowledgeWholesalerChanges()", 'data-ws-edit="', "Customers owe you", 'id="wsPayMode"']) assert.ok(html.includes(needle), "missing " + needle);
 });
 
 (async () => {

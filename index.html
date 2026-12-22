@@ -451,12 +451,25 @@ main {
 .ws-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
 .ws-top strong{font-size:15px}
 .ws-badge{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;white-space:nowrap}
-.ws-badge.paid{background:var(--accent-soft);color:var(--green);border:1px solid var(--green)}
+.ws-badge.paid{background:var(--secondary-bg);color:var(--text);border:1px solid var(--green)}
 .ws-badge.unpaid{background:var(--danger-bg);color:var(--danger-text);border:1px solid var(--danger-border)}
 .ws-badge.part{background:var(--secondary-bg);color:var(--text);border:1px solid var(--line)}
 .ws-bar{height:7px;border-radius:99px;background:var(--secondary-bg);margin:8px 0 4px;overflow:hidden}
 .ws-bar i{display:block;height:100%;background:var(--green)}
 .ws-note{margin:0;color:var(--muted);font-size:12px}
+.ws-divider{border-top:1px solid var(--line);margin:8px 0}
+.ws-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.ws-two button{min-height:42px;font-size:13px}
+.ws-pos{color:var(--green)}.ws-neg{color:var(--danger-text)}
+.ws-warn{border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger-text)}
+.ws-warn button{margin-top:8px;min-height:38px}
+.ws-freeval{color:#b9702a}
+.ws-free summary{list-style:none;cursor:pointer}.ws-free summary::-webkit-details-marker{display:none}
+.ws-free-lines,.ws-free-line{font-size:13px}
+.ws-free-line{display:flex;justify-content:space-between;gap:8px;padding:3px 0 3px 10px;color:var(--muted)}
+.ws-payment-row small{display:block}
+.ws-pay-actions{display:flex;gap:6px;flex-shrink:0}
+.ws-payment-row button.secondary{background:var(--secondary-bg);color:var(--text);border:1px solid var(--line)}
 .ws-pay-btn{width:100%;min-height:46px;margin-top:8px;background:var(--green);color:var(--primary-text);font-weight:800}
 .ws-payment-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
 .ws-payment-row:first-child{border-top:0}
@@ -1862,6 +1875,11 @@ async function initializeAppForIdentity(){
   $("toggleWholesalerBtn").addEventListener("click",()=>{const panel=$("wholesalerPanel"),opening=panel.classList.contains("hidden");panel.classList.toggle("hidden",!opening);$("toggleWholesalerBtn").classList.toggle("active",opening);$("toggleWholesalerBtn").setAttribute("aria-expanded",String(opening));renderWholesalerAccount();});
   $("wholesalerPanel").addEventListener("click",async event=>{
     if(event.target.closest("#wholesalerPayBtn")){openWholesalerPayDialog();return;}
+    if(event.target.closest("#wholesalerStatementBtn")){shareWholesalerStatement();return;}
+    if(event.target.closest("#wholesalerOpeningBtn")){openWholesalerOpeningDialog();return;}
+    if(event.target.closest("#wholesalerAckBtn")){acknowledgeWholesalerChanges();return;}
+    const edit=event.target.closest("button[data-ws-edit]");
+    if(edit){openWholesalerPayDialog(edit.dataset.wsEdit);return;}
     const del=event.target.closest("button[data-ws-delete]");
     if(!del)return;
     if(!await showAppConfirm("Delete this wholesaler payment? The amount owed will go back up by this payment."))return;
@@ -3351,6 +3369,8 @@ function showAppDialog(message,{confirm=false,title}={}){
   return new Promise(resolve=>{let settled=false;const finish=value=>{if(settled)return;settled=true;dialog.hidden=true;dialog.onclick=null;dialog.onkeydown=null;resolve(value);};$("appDialogOk").onclick=()=>finish(true);$("appDialogCancel").onclick=()=>finish(false);dialog.onclick=event=>{if(event.target===dialog)finish(false);};dialog.onkeydown=event=>{if(event.key==="Escape"){event.preventDefault();finish(false);}};const target=confirm?$("appDialogCancel"):$("appDialogOk");if(target&&typeof target.focus==="function")target.focus();});
 }
 function localDateText(d){const x=d||new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");}
+const WHOLESALER_MODES={cash:"Cash",upi:"UPI",bank:"Bank"};
+function wholesalerModeLabel(mode){return WHOLESALER_MODES[mode]||"";}
 function renderWholesalerAccount(){
   const panel=$("wholesalerPanel");
   if(!panel||panel.classList.contains("hidden"))return;
@@ -3359,33 +3379,48 @@ function renderWholesalerAccount(){
   const card=e=>{
     const pct=e.stockAmount>0?Math.min(100,Math.round(e.paid/e.stockAmount*100)):100;
     const label=e.status==="paid"?"Fully paid":money(e.due)+" due";
-    return '<div class="ws-card"><div class="ws-top"><strong>'+escapeHtml(formatCustomerDate(e.createdAt))+' · '+escapeHtml(e.name)+'</strong><span class="ws-badge '+e.status+'">'+escapeHtml(label)+'</span></div>'+
-      '<div class="ws-row ws-ref"><span>Stock Value (reference)</span><span>'+money(e.stockValue)+'</span></div>'+
-      '<div class="ws-row ws-free"><span>Free items given</span><span>−'+money(e.freeCredit)+'</span></div>'+
-      '<div class="ws-row"><span>Stock Amount</span><b>'+money(e.stockAmount)+'</b></div>'+
-      '<div class="ws-bar"><i style="width:'+pct+'%"></i></div>'+
-      '<p class="ws-note">Paid '+money(e.paid)+' of '+money(e.stockAmount)+(e.status==="paid"?'':' · Still to pay '+money(e.due))+'</p></div>';
+    const dateText=e.createdAt&&!Number.isNaN(new Date(e.createdAt).getTime())?formatCustomerDate(e.createdAt)+" · ":"";
+    const head='<div class="ws-top"><strong>'+escapeHtml(dateText+e.name)+'</strong><span class="ws-badge '+e.status+'">'+escapeHtml(label)+'</span></div>';
+    const foot='<div class="ws-bar"><i style="width:'+pct+'%"></i></div><p class="ws-note">Paid '+money(e.paid)+' of '+money(e.stockAmount)+(e.status==="paid"?'':' · Still to pay '+money(e.due))+'</p>';
+    if(e.isOpening)return '<div class="ws-card">'+head+'<div class="ws-row"><span>Owed before using the app</span><b>'+money(e.stockAmount)+'</b></div>'+(e.note?'<p class="ws-note">'+escapeHtml(e.note)+'</p>':'')+foot+'</div>';
+    const free=e.freeLines.length
+      ?'<details class="ws-free"><summary class="ws-row ws-freeval"><span>Free items given ›</span><span>−'+money(e.freeCredit)+'</span></summary>'+e.freeLines.map(l=>'<div class="ws-free-line"><span>'+escapeHtml(l.name)+' × '+l.units+' @ '+money(l.dp)+'</span><span>'+money(l.amount)+'</span></div>').join("")+'</details>'
+      :'<div class="ws-row ws-freeval"><span>Free items given</span><span>−'+money(e.freeCredit)+'</span></div>';
+    return '<div class="ws-card">'+head+'<div class="ws-row ws-ref"><span>Stock Value (reference)</span><span>'+money(e.stockValue)+'</span></div>'+free+'<div class="ws-row"><span>Stock Amount</span><b>'+money(e.stockAmount)+'</b></div>'+foot+'</div>';
   };
   const unpaid=m.entries.filter(e=>e.status!=="paid"),settled=m.entries.filter(e=>e.status==="paid").reverse();
   const payments=[...(businessData.wholesalerPayments||[])].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.createdAt).localeCompare(String(a.createdAt)));
-  let html='<div class="ws-card ws-owed"><small>Owed to wholesaler now</small><strong>'+money(m.owed)+'</strong>'+
+  const netClass=m.net>=0?"ws-pos":"ws-neg";
+  let html='';
+  if(m.changes.length)html+='<div class="ws-card ws-warn"><b>Stock Amount changed after you paid</b>'+m.changes.map(c=>'<p class="ws-note">'+escapeHtml((c.createdAt&&!Number.isNaN(new Date(c.createdAt).getTime())?formatCustomerDate(c.createdAt)+" ":"")+c.name)+': was '+money(c.was)+', now '+money(c.now)+'</p>').join("")+'<button type="button" class="secondary" id="wholesalerAckBtn">Got it</button></div>';
+  html+='<div class="ws-card ws-owed"><small>Owed to wholesaler now</small><strong>'+money(m.owed)+'</strong>'+
     '<div class="ws-row"><span>Total Stock Amount</span><b>'+money(m.stockAmountTotal)+'</b></div>'+
     '<div class="ws-row"><span>Paid so far</span><b>'+money(m.totalPaid)+'</b></div>'+
     '<div class="ws-row"><span>Paid this month</span><b>'+money(m.paidThisMonth)+'</b></div>'+
     (m.advance>0?'<div class="ws-row"><span>Advance paid</span><b>'+money(m.advance)+'</b></div>':'')+
-    '<button type="button" class="ws-pay-btn" id="wholesalerPayBtn">PAY WHOLESALER</button></div>';
+    '<div class="ws-divider"></div>'+
+    '<div class="ws-row"><span>Customers owe you</span><b>'+money(m.customersOwe)+'</b></div>'+
+    '<div class="ws-row"><span>You owe wholesaler</span><b>'+money(m.owed)+'</b></div>'+
+    '<div class="ws-row"><span>Net</span><b class="'+netClass+'">'+(m.net<0?"−":"")+money(Math.abs(m.net))+'</b></div>'+
+    '<button type="button" class="ws-pay-btn" id="wholesalerPayBtn">PAY WHOLESALER</button>'+
+    '<div class="ws-two"><button type="button" class="secondary" id="wholesalerStatementBtn">Statement PDF</button><button type="button" class="secondary" id="wholesalerOpeningBtn">Opening balance</button></div></div>';
   if(m.unmatchedFree>0)html+='<p class="ws-note">'+m.unmatchedFree+' free unit(s) could not be matched to any stock-in, so no amount was deducted for them.</p>';
   if(!m.entries.length)html+='<p class="ws-note">No stock-ins yet.</p>';
   if(unpaid.length)html+='<div class="ws-heading">Unpaid entries · oldest first</div>'+unpaid.map(card).join("");
   if(settled.length)html+='<div class="ws-heading">Settled</div>'+settled.map(card).join("");
-  if(payments.length)html+='<div class="ws-heading">Payments made</div><div class="ws-card">'+payments.map(p=>'<div class="ws-payment-row"><span>'+escapeHtml(formatCustomerDate(p.date))+' · <b>'+money(p.amount)+'</b></span><button type="button" data-ws-delete="'+escapeHtml(p.id)+'" aria-label="Delete payment">Delete</button></div>').join("")+'</div>';
+  if(payments.length)html+='<div class="ws-heading">Payments made</div><div class="ws-card">'+payments.map(p=>{const mode=wholesalerModeLabel(p.mode);return '<div class="ws-payment-row"><div><span>'+escapeHtml(formatCustomerDate(p.date))+' · <b>'+money(p.amount)+'</b>'+(mode?' · '+escapeHtml(mode):'')+'</span>'+(p.note?'<small class="ws-note">'+escapeHtml(p.note)+'</small>':'')+'</div><div class="ws-pay-actions"><button type="button" class="secondary" data-ws-edit="'+escapeHtml(p.id)+'" aria-label="Edit payment">Edit</button><button type="button" data-ws-delete="'+escapeHtml(p.id)+'" aria-label="Delete payment">Delete</button></div></div>';}).join("")+'</div>';
   panel.innerHTML=html;
 }
-function openWholesalerPayDialog(){
+function wholesalerDataWithout(paymentId){
+  const copy=JSON.parse(JSON.stringify(businessData));
+  copy.wholesalerPayments=(copy.wholesalerPayments||[]).filter(p=>p.id!==paymentId);
+  return copy;
+}
+function openWholesalerPayDialog(editId){
   let dialog=$("wholesalerPayDialog");
   if(!dialog){
     dialog=document.createElement("div");dialog.id="wholesalerPayDialog";dialog.className="history-share-dialog";dialog.hidden=true;
-    dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="wsPayTitle"><h3 id="wsPayTitle">Pay wholesaler</h3><p id="wsPayOwed"></p><label for="wsPayAmount">Amount paid</label><input type="number" id="wsPayAmount" inputmode="decimal" min="0" step="0.01" placeholder="0.00"><label for="wsPayDate">Date</label><input type="date" id="wsPayDate"><div class="ws-preview" id="wsPayPreview">Enter an amount to see how it is applied.</div><div class="ws-error" id="wsPayError" role="alert"></div><div class="app-dialog-actions"><button type="button" class="app-dialog-cancel" id="wsPayCancel">Cancel</button><button type="button" class="app-dialog-confirm" id="wsPaySave">Save payment</button></div></div>';
+    dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="wsPayTitle"><h3 id="wsPayTitle">Pay wholesaler</h3><p id="wsPayOwed"></p><label for="wsPayAmount">Amount paid</label><input type="number" id="wsPayAmount" inputmode="decimal" min="0" step="0.01" placeholder="0.00"><label for="wsPayDate">Date</label><input type="date" id="wsPayDate"><label for="wsPayMode">Paid by (optional)</label><select id="wsPayMode" class="business-input"><option value="">Not set</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option></select><label for="wsPayNote">Note (optional)</label><input type="text" id="wsPayNote" maxlength="80" placeholder="Reference or remark"><div class="ws-preview" id="wsPayPreview">Enter an amount to see how it is applied.</div><div class="ws-error" id="wsPayError" role="alert"></div><div class="app-dialog-actions"><button type="button" class="app-dialog-cancel" id="wsPayCancel">Cancel</button><button type="button" class="app-dialog-confirm" id="wsPaySave">Save payment</button></div></div>';
     document.body.appendChild(dialog);
     const close=()=>{dialog.hidden=true;};
     $("wsPayCancel").addEventListener("click",close);
@@ -3393,30 +3428,111 @@ function openWholesalerPayDialog(){
     dialog.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();close();}});
     $("wsPayAmount").addEventListener("input",updateWholesalerPayPreview);
     $("wsPaySave").addEventListener("click",()=>{
-      const amount=wholesalerMoney($("wsPayAmount").value),date=$("wsPayDate").value;
+      const editing=dialog.dataset.editId||"";
+      const amount=wholesalerMoney($("wsPayAmount").value),date=$("wsPayDate").value,mode=$("wsPayMode").value,note=$("wsPayNote").value.trim();
       if(!(amount>0)){$("wsPayError").textContent="Enter an amount greater than 0.";return;}
       if(!date||Number.isNaN(new Date(date).getTime())){$("wsPayError").textContent="Choose a valid date.";return;}
       const next=JSON.parse(JSON.stringify(businessData));
       next.wholesalerPayments=Array.isArray(next.wholesalerPayments)?next.wholesalerPayments:[];
-      next.wholesalerPayments.push({id:makeRecordId(),date,amount,createdAt:new Date().toISOString()});
+      if(editing){
+        const row=next.wholesalerPayments.find(p=>p.id===editing);
+        if(!row){$("wsPayError").textContent="This payment no longer exists.";return;}
+        row.amount=amount;row.date=date;row.mode=mode;row.note=note;
+        if(!mode)delete row.mode;if(!note)delete row.note;
+      }else{
+        const amounts={};buildWholesalerAccount(businessData,localDateText()).entries.forEach(e=>{amounts[e.id]=e.stockAmount;});
+        const row={id:makeRecordId(),date,amount,createdAt:new Date().toISOString(),amounts};
+        if(mode)row.mode=mode;if(note)row.note=note;
+        next.wholesalerPayments.push(row);
+      }
       if(!saveBusinessData(next))return;
-      close();renderWholesalerAccount();setStatus("Wholesaler payment of "+formatCartMoney(amount)+" saved.");
+      close();renderWholesalerAccount();setStatus(editing?"Wholesaler payment updated.":"Wholesaler payment of "+formatCartMoney(amount)+" saved.");
     });
   }
-  const m=buildWholesalerAccount(businessData,localDateText());
+  const editing=editId?(businessData.wholesalerPayments||[]).find(p=>p.id===editId):null;
+  dialog.dataset.editId=editing?editing.id:"";
+  $("wsPayTitle").textContent=editing?"Edit payment":"Pay wholesaler";
+  $("wsPaySave").textContent=editing?"Save changes":"Save payment";
+  const m=buildWholesalerAccount(editing?wholesalerDataWithout(editing.id):businessData,localDateText());
   $("wsPayOwed").textContent="Owed now "+formatCartMoney(m.owed);
-  $("wsPayAmount").value="";$("wsPayDate").value=localDateText();$("wsPayError").textContent="";
+  $("wsPayAmount").value=editing?String(editing.amount):"";$("wsPayDate").value=editing?editing.date:localDateText();
+  $("wsPayMode").value=editing&&editing.mode?editing.mode:"";$("wsPayNote").value=editing&&editing.note?editing.note:"";
+  $("wsPayError").textContent="";
   updateWholesalerPayPreview();
   dialog.hidden=false;$("wsPayAmount").focus();
 }
 function updateWholesalerPayPreview(){
-  const box=$("wsPayPreview");if(!box)return;
+  const box=$("wsPayPreview"),dialog=$("wholesalerPayDialog");if(!box||!dialog)return;
   const amount=wholesalerMoney($("wsPayAmount").value);
   if(!(amount>0)){box.textContent="Enter an amount to see how it is applied.";return;}
-  const pv=previewWholesalerPayment(buildWholesalerAccount(businessData,localDateText()),amount);
-  const parts=pv.lines.map(l=>formatCustomerDate(l.createdAt)+" "+l.name+": "+formatCartMoney(l.apply)+" ("+formatCartMoney(l.dueAfter)+" still due)");
+  const editing=dialog.dataset.editId||"";
+  const pv=previewWholesalerPayment(buildWholesalerAccount(editing?wholesalerDataWithout(editing):businessData,localDateText()),amount);
+  const parts=pv.lines.map(l=>(l.createdAt&&!Number.isNaN(new Date(l.createdAt).getTime())?formatCustomerDate(l.createdAt)+" ":"")+l.name+": "+formatCartMoney(l.apply)+" ("+formatCartMoney(l.dueAfter)+" still due)");
   if(pv.extra>0)parts.push(formatCartMoney(pv.extra)+" extra will be kept as advance.");
   box.textContent="Applied oldest first: "+(parts.length?parts.join(" · "):"nothing is due, so the whole amount is kept as advance.");
+}
+async function openWholesalerOpeningDialog(){
+  let dialog=$("wholesalerOpeningDialog");
+  if(!dialog){
+    dialog=document.createElement("div");dialog.id="wholesalerOpeningDialog";dialog.className="history-share-dialog";dialog.hidden=true;
+    dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="wsOpenTitle"><h3 id="wsOpenTitle">Opening balance</h3><p>Money you already owed the wholesaler before you started using the app. It is settled first by payments. Clear the amount to remove it.</p><label for="wsOpenAmount">Amount owed</label><input type="number" id="wsOpenAmount" inputmode="decimal" min="0" step="0.01" placeholder="0.00"><label for="wsOpenDate">As on date (optional)</label><input type="date" id="wsOpenDate"><label for="wsOpenNote">Note (optional)</label><input type="text" id="wsOpenNote" maxlength="80"><div class="ws-error" id="wsOpenError" role="alert"></div><div class="app-dialog-actions"><button type="button" class="app-dialog-cancel" id="wsOpenCancel">Cancel</button><button type="button" class="app-dialog-confirm" id="wsOpenSave">Save</button></div></div>';
+    document.body.appendChild(dialog);
+    const close=()=>{dialog.hidden=true;};
+    $("wsOpenCancel").addEventListener("click",close);
+    dialog.addEventListener("click",e=>{if(e.target===dialog)close();});
+    dialog.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();close();}});
+    $("wsOpenSave").addEventListener("click",async()=>{
+      const raw=$("wsOpenAmount").value.trim(),amount=raw===""?0:wholesalerMoney(raw);
+      if(!Number.isFinite(amount)||amount<0){$("wsOpenError").textContent="Enter a valid amount.";return;}
+      const next=JSON.parse(JSON.stringify(businessData));
+      if(amount>0){next.wholesalerOpening={amount,date:$("wsOpenDate").value||"",note:$("wsOpenNote").value.trim()};}
+      else{
+        if(!next.wholesalerOpening){close();return;}
+        if(!await showAppConfirm("Remove the opening balance? The amount owed will go down by this amount."))return;
+        delete next.wholesalerOpening;
+      }
+      if(!saveBusinessData(next))return;
+      close();renderWholesalerAccount();setStatus(amount>0?"Opening balance saved.":"Opening balance removed.");
+    });
+  }
+  const cur=businessData.wholesalerOpening;
+  $("wsOpenAmount").value=cur&&Number(cur.amount)>0?String(cur.amount):"";$("wsOpenDate").value=cur&&cur.date?cur.date:"";$("wsOpenNote").value=cur&&cur.note?cur.note:"";$("wsOpenError").textContent="";
+  dialog.hidden=false;$("wsOpenAmount").focus();
+}
+function acknowledgeWholesalerChanges(){
+  const m=buildWholesalerAccount(businessData,localDateText());
+  if(!m.changes.length)return;
+  const next=JSON.parse(JSON.stringify(businessData));
+  next.wholesalerAck=next.wholesalerAck||{};
+  const at=new Date().toISOString();
+  m.changes.forEach(c=>{next.wholesalerAck[c.id]={amount:c.now,at};});
+  if(saveBusinessData(next))renderWholesalerAccount();
+}
+async function shareWholesalerStatement(){
+  if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
+  const today=localDateText(),st=buildWholesalerStatement(businessData,today),money=historyPdfMoney;
+  if(!st.entries.length&&!st.payments.length){showAppAlert("There is nothing to share yet.");return;}
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+  doc.setProperties({title:"Wholesaler Statement",subject:"Wholesaler account",creator:"Product Scanner"});
+  const dateText=v=>v&&!Number.isNaN(new Date(v).getTime())?formatCustomerDate(v):"";
+  let y=0;
+  const header=()=>{doc.setFont("helvetica","bold");doc.setFontSize(15);doc.setTextColor(22,122,69);doc.text("WHOLESALER STATEMENT",10,16);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(75,91,81);doc.text("As on "+formatCustomerDate(today),200,16,{align:"right"});y=24;};
+  const ensure=h=>{if(y+h>284){doc.addPage();header();}};
+  header();
+  doc.setTextColor(20,30,24);
+  st.summary.forEach(([label,value])=>{doc.setFont("helvetica",label==="Owed to wholesaler"?"bold":"normal");doc.setFontSize(10);doc.text(label,10,y);doc.text(money(value),90,y,{align:"right"});y+=6;});
+  y+=4;
+  const cols=[["Date",10,"left"],["Entry",32,"left"],["Stock Value",108,"right"],["Free items",132,"right"],["Stock Amount",158,"right"],["Paid",180,"right"],["Due",200,"right"]];
+  const tableHead=()=>{doc.setFont("helvetica","bold");doc.setFontSize(7.5);cols.forEach(c=>doc.text(c[0],c[1],y,{align:c[2]}));y+=2;doc.line(10,y,200,y);y+=4.5;};
+  ensure(20);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text("Stock entries (oldest first)",10,y);y+=6;tableHead();
+  doc.setFont("helvetica","normal");doc.setFontSize(7.5);
+  st.entries.forEach(e=>{ensure(8);const row=[dateText(e.date),String(e.name).slice(0,30),money(e.stockValue),"-"+money(e.free),money(e.stockAmount),money(e.paid),money(e.due)];doc.setFont("helvetica","normal");doc.setFontSize(7.5);cols.forEach((c,i)=>doc.text(row[i],c[1],y,{align:c[2]}));y+=5.5;});
+  y+=4;ensure(24);
+  doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text("Payments made",10,y);y+=6;
+  if(!st.payments.length){doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.text("No payments recorded.",10,y);y+=6;}
+  else{doc.setFont("helvetica","bold");doc.setFontSize(7.5);doc.text("Date",10,y);doc.text("Amount",60,y,{align:"right"});doc.text("Paid by",66,y);doc.text("Note",92,y);y+=2;doc.line(10,y,200,y);y+=4.5;
+    st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
+  await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
 function catalogueProductFor(row){
   const key=normalizeText(row.name);
@@ -3661,12 +3777,13 @@ function formatLocalDateTimeInput(value){
 function normalizeBusinessData(data){
   const copy=JSON.parse(JSON.stringify(data));
   copy.stockClears=Array.isArray(copy.stockClears)?copy.stockClears:[];
-  if(copy.wholesalerPayments!==undefined)copy.wholesalerPayments=(Array.isArray(copy.wholesalerPayments)?copy.wholesalerPayments:[]).filter(p=>p&&Number(p.amount)>0).map(p=>({id:String(p.id||makeRecordId()),date:String(p.date||""),amount:Number(p.amount),createdAt:String(p.createdAt||p.date||"")}));
+  if(copy.wholesalerPayments!==undefined)copy.wholesalerPayments=(Array.isArray(copy.wholesalerPayments)?copy.wholesalerPayments:[]).filter(p=>p&&Number(p.amount)>0).map(p=>{const row={id:String(p.id||makeRecordId()),date:String(p.date||""),amount:Number(p.amount),createdAt:String(p.createdAt||p.date||"")};if(p.mode)row.mode=String(p.mode);if(p.note)row.note=String(p.note);if(p.amounts&&typeof p.amounts==="object")row.amounts=p.amounts;return row;});
+  if(copy.wholesalerOpening!==undefined&&!(copy.wholesalerOpening&&Number(copy.wholesalerOpening.amount)>0))delete copy.wholesalerOpening;
   copy.sales=(copy.sales||[]).map(s=>{const saleDate=s.saleDate||s.createdAt,total=Math.max(0,Number(s.total)||0),oldStatus=s.paymentStatus;let entries=Array.isArray(s.paymentEntries)?s.paymentEntries.map(p=>({date:String(p.date||saleDate),amount:Number(p.amount)||0})):[];if(!entries.length)entries=[{date:saleDate,amount:oldStatus==="paid"?total:0}];const paid=entries.reduce((sum,p)=>sum+p.amount,0),balance=total-paid;const paymentStatus=balance<0?"adjustment":balance===0?"paid":paid>0?"partial":(oldStatus==="unknown"||!oldStatus)?"unknown":"unpaid";const n={...s,saleType:s.saleType==="record"?"record":"actual",saleDate,paymentEntries:entries,paymentStatus};delete n.payments;delete n.refunds;return n;});
   return copy;
 }
 function validBusinessData(d){
-  if(!d||d.schemaVersion!==1||!d.inventory||typeof d.inventory!=="object"||Array.isArray(d.inventory)||!Array.isArray(d.stockIns)||!Array.isArray(d.sales)||(d.stockClears!==undefined&&!Array.isArray(d.stockClears))||(d.wholesalerPayments!==undefined&&!(Array.isArray(d.wholesalerPayments)&&d.wholesalerPayments.every(p=>p&&Number.isFinite(Number(p.amount))&&Number(p.amount)>0&&typeof p.date=="string"))))return false;
+  if(!d||d.schemaVersion!==1||!d.inventory||typeof d.inventory!=="object"||Array.isArray(d.inventory)||!Array.isArray(d.stockIns)||!Array.isArray(d.sales)||(d.stockClears!==undefined&&!Array.isArray(d.stockClears))||(d.wholesalerPayments!==undefined&&!(Array.isArray(d.wholesalerPayments)&&d.wholesalerPayments.every(p=>p&&Number.isFinite(Number(p.amount))&&Number(p.amount)>0&&typeof p.date=="string")))||(d.wholesalerOpening!==undefined&&!(d.wholesalerOpening&&typeof d.wholesalerOpening==="object"&&!Array.isArray(d.wholesalerOpening)&&Number.isFinite(Number(d.wholesalerOpening.amount))&&Number(d.wholesalerOpening.amount)>=0))||(d.wholesalerAck!==undefined&&!(d.wholesalerAck&&typeof d.wholesalerAck==="object"&&!Array.isArray(d.wholesalerAck))))return false;
   const vp=p=>p&&typeof p.name==="string"&&Number.isFinite(Number(p.MRP))&&Number.isFinite(Number(p.DP))&&Number.isFinite(Number(p.pv));
   const vl=i=>i&&typeof i.key==="string"&&vp(i.product),vq=q=>Number.isFinite(Number(q))&&Number(q)>=0;
   if(!Object.values(d.inventory).every(i=>i&&vp(i.product)&&vq(i.quantity)))return false;
@@ -4517,21 +4634,24 @@ function buildTopSellers(sales,limit=10){
   }
   return [...map.values()].filter(r=>r.sold>0).sort((a,b)=>b.sold-a.sold||b.free-a.free||a.name.localeCompare(b.name,"en",{sensitivity:"base"})).slice(0,Math.max(0,limit));
 }
-// WHOLESALER ACCOUNT (read-only calculation; payments are the only new saved data).
+// WHOLESALER ACCOUNT (read-only calculation; payments, an optional opening balance and "got it" notes are the only saved data).
 // Stock Value = DP value of a stock-in (reference only). Stock Amount = Stock Value minus the actual DP of free units
 // given from that stock-in; it is what the wholesaler is paid. Sold units use up the oldest stock-in of that product first
 // (paid units first, then free units); Clear Stock empties all lots. Payments settle the oldest unpaid Stock Amount first.
+// An opening balance (money owed from before the app was used) is the oldest entry of all.
 function wholesalerMoney(value){return Math.round((Number(value)||0)*100)/100;}
 function buildWholesalerAccount(data,todayText){
   const stockIns=(data&&data.stockIns)||[],sales=(data&&data.sales)||[],clears=(data&&data.stockClears)||[];
   const payments=((data&&data.wholesalerPayments)||[]).filter(p=>p&&Number(p.amount)>0);
+  const opening=data&&data.wholesalerOpening&&Number(data.wholesalerOpening.amount)>0?data.wholesalerOpening:null;
+  const ack=(data&&data.wholesalerAck)||{};
   const time=v=>{const t=new Date(v).getTime();return Number.isNaN(t)?0:t;};
   const events=[];
   stockIns.forEach((r,i)=>events.push({t:time(r.createdAt),order:0,i,type:"in",rec:r}));
   sales.forEach((r,i)=>{if((r.saleType||"actual")==="actual"||r.stockDeducted===true)events.push({t:time(r.createdAt),order:1,i,type:"sale",rec:r});});
   clears.forEach((r,i)=>events.push({t:time(r&&r.createdAt),order:2,i,type:"clear"}));
   events.sort((a,b)=>a.t-b.t||a.order-b.order||a.i-b.i);
-  let lots={};const credit={};let unmatchedFree=0;
+  let lots={};const credit={},freeLines={};let unmatchedFree=0;
   const consume=(key,units,isFree)=>{
     let need=Math.max(0,Number(units)||0);
     for(const lot of (lots[key]||[])){
@@ -4539,19 +4659,25 @@ function buildWholesalerAccount(data,todayText){
       const take=Math.min(lot.left,need);
       if(take<=0)continue;
       lot.left-=take;need-=take;
-      if(isFree)credit[lot.entryId]=(credit[lot.entryId]||0)+take*lot.dp;
+      if(isFree){
+        credit[lot.entryId]=(credit[lot.entryId]||0)+take*lot.dp;
+        const lines=(freeLines[lot.entryId]=freeLines[lot.entryId]||{}),row=(lines[key]=lines[key]||{name:lot.name,dp:lot.dp,units:0});
+        row.units+=take;
+      }
     }
     if(need>0&&isFree)unmatchedFree+=need;
   };
   for(const ev of events){
-    if(ev.type==="in"){for(const item of (ev.rec.items||[])){const q=Math.max(0,Number(item.quantity)||0);if(q>0)(lots[item.key]=lots[item.key]||[]).push({entryId:ev.rec.id,dp:numericValue(item.product&&item.product.DP),left:q});}}
+    if(ev.type==="in"){for(const item of (ev.rec.items||[])){const q=Math.max(0,Number(item.quantity)||0);if(q>0)(lots[item.key]=lots[item.key]||[]).push({entryId:ev.rec.id,name:String(item.product&&item.product.name||item.key),dp:numericValue(item.product&&item.product.DP),left:q});}}
     else if(ev.type==="clear")lots={};
     else{for(const item of (ev.rec.items||[])){consume(item.key,item.quantity,false);}for(const item of (ev.rec.items||[])){consume(item.key,item.freeQuantity,true);}}
   }
   const entries=[...stockIns].sort((a,b)=>time(a.createdAt)-time(b.createdAt)).map(r=>{
     const stockValue=wholesalerMoney(stockEntryTotalDP(r)),freeCredit=Math.min(stockValue,wholesalerMoney(credit[r.id]||0));
-    return {id:r.id,name:r.name||"Stock-in",createdAt:r.createdAt,stockValue,freeCredit,stockAmount:wholesalerMoney(stockValue-freeCredit),paid:0,due:0,status:"paid"};
+    const lines=Object.values(freeLines[r.id]||{}).map(l=>({name:l.name,units:l.units,dp:l.dp,amount:wholesalerMoney(l.units*l.dp)})).sort((x,y)=>x.name.localeCompare(y.name,"en",{sensitivity:"base"}));
+    return {id:r.id,name:r.name||"Stock-in",createdAt:r.createdAt,stockValue,freeCredit,freeLines:lines,stockAmount:wholesalerMoney(stockValue-freeCredit),paid:0,due:0,status:"paid",isOpening:false};
   });
+  if(opening){const amount=wholesalerMoney(opening.amount);entries.unshift({id:"opening",name:"Opening balance",createdAt:opening.date||"",note:String(opening.note||""),stockValue:amount,freeCredit:0,freeLines:[],stockAmount:amount,paid:0,due:0,status:"paid",isOpening:true});}
   const totalPaid=wholesalerMoney(payments.reduce((sum,p)=>sum+Number(p.amount),0));
   let pool=totalPaid;
   for(const e of entries){
@@ -4559,10 +4685,20 @@ function buildWholesalerAccount(data,todayText){
     e.due=wholesalerMoney(e.stockAmount-e.paid);
     e.status=e.due<=0.004?"paid":(e.paid>0?"part":"unpaid");
   }
+  // Warning: the Stock Amount of an entry changed after you last paid (or last tapped "Got it") for it.
+  const changes=[];
+  for(const e of entries){
+    let base=null,baseAt=-1;
+    for(const p of payments){const snap=p.amounts&&p.amounts[e.id];if(snap!==undefined&&time(p.createdAt)>=baseAt){base=Number(snap);baseAt=time(p.createdAt);}}
+    const k=ack[e.id];if(k&&Number.isFinite(Number(k.amount))&&time(k.at)>=baseAt){base=Number(k.amount);baseAt=time(k.at);}
+    if(base!==null&&e.paid>0&&Math.abs(wholesalerMoney(e.stockAmount)-wholesalerMoney(base))>0.009)changes.push({id:e.id,name:e.name,createdAt:e.createdAt,was:wholesalerMoney(base),now:e.stockAmount});
+  }
   const stockAmountTotal=wholesalerMoney(entries.reduce((sum,e)=>sum+e.stockAmount,0));
   const month=String(todayText||"").slice(0,7);
   const paidThisMonth=wholesalerMoney(payments.filter(p=>month&&String(p.date||"").slice(0,7)===month).reduce((sum,p)=>sum+Number(p.amount),0));
-  return {entries,stockAmountTotal,totalPaid,owed:wholesalerMoney(Math.max(0,stockAmountTotal-totalPaid)),advance:pool,paidThisMonth,unmatchedFree};
+  const owed=wholesalerMoney(Math.max(0,stockAmountTotal-totalPaid));
+  let customersOwe=0;try{customersOwe=wholesalerMoney(buildCustomerIndex(sales).reduce((sum,c)=>sum+Math.max(0,Number(c.due)||0),0));}catch(error){customersOwe=0;}
+  return {entries,stockAmountTotal,totalPaid,owed,advance:pool,paidThisMonth,unmatchedFree,changes,customersOwe,net:wholesalerMoney(customersOwe-owed)};
 }
 function previewWholesalerPayment(model,amount){
   let left=wholesalerMoney(amount);const lines=[];
@@ -4574,6 +4710,17 @@ function previewWholesalerPayment(model,amount){
     left=wholesalerMoney(left-apply);
   }
   return {lines,extra:left};
+}
+// Rows for the wholesaler statement PDF and the Overview Excel sheets (plain values, no layout).
+function buildWholesalerStatement(data,todayText){
+  const m=buildWholesalerAccount(data,todayText);
+  const payments=[...((data&&data.wholesalerPayments)||[])].filter(p=>p&&Number(p.amount)>0).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
+  return {
+    model:m,
+    summary:[["Total Stock Amount",m.stockAmountTotal],["Paid so far",m.totalPaid],["Owed to wholesaler",m.owed]].concat(m.advance>0?[["Advance paid",m.advance]]:[]),
+    entries:m.entries.map(e=>({date:e.createdAt,name:e.name,stockValue:e.stockValue,free:e.freeCredit,stockAmount:e.stockAmount,paid:e.paid,due:e.due})),
+    payments:payments.map(p=>({date:p.date,amount:Number(p.amount),mode:String(p.mode||""),note:String(p.note||"")}))
+  };
 }
 function saleEditable(sale){
   return Date.now()-new Date(sale?.createdAt).getTime()<=7*86400000||salePaymentStatus(sale)!=="paid";
@@ -4666,6 +4813,8 @@ function buildOverviewSheets(data,generatedAt){
   const cr=[H("Customer","Sales","Total sold","Total paid","Balance due","Open sales","Last sale")];
   buildCustomerIndex(data.sales||[]).sort((a,b)=>a.name.localeCompare(b.name,"en",{sensitivity:"base"})).forEach(c=>cr.push([T(c.name),N(c.sales.length),$(c.sold),$(c.paid),$(c.due),N(c.openCount),D(new Date(c.lastDate).toISOString())]));
   sheets.push({name:"Customers",freeze:true,filter:true,rows:cr},{name:"Sale Edits",freeze:true,filter:true,rows:edits});
+  const W=buildWholesalerStatement(data,new Date().toISOString().slice(0,10));
+  sheets.push({name:"Wholesaler",freeze:true,filter:true,rows:[H("Date","Entry","Stock Value (DP, reference)","Free items given (DP)","Stock Amount (payable)","Paid","Still to pay"),...W.entries.map(e=>[D(e.date),T(e.name),$(e.stockValue),$(e.free),$(e.stockAmount),$(e.paid),$(e.due)])]},{name:"Wholesaler Payments",freeze:true,filter:true,rows:[H("Date","Amount","Paid by","Note"),...W.payments.map(p=>[D(p.date),$(p.amount),T(wholesalerModeLabel(p.mode)),T(p.note)])]});
   return sheets;
 }
 function xlsxEsc(v){return String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
