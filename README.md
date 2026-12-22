@@ -252,9 +252,9 @@ The Customers panel stores nothing of its own. It is calculated from the existin
 
 **Import is a replacement, not a merge.** It replaces the current stock, stock-in history, sales history, active cart, and saved-cart compatibility data with the contents of the selected backup. Export the current state first if you may need it later.
 
-### Combine stock-in entries (Stock-in history, "Combine entries" button)
+### Combined stock-in entries
 
-Tick two or more stock-ins and combine them into one entry (for example opening stock that was entered in pieces). The combined entry is dated like the oldest one, sums the quantities per product, and keeps the oldest "Stock before" and newest "Stock after" values. Stock quantities, sales and customer payments are not changed, and the card says "Combined from N entries". It refuses if the same product has different DP, MRP or PV in the chosen entries, or if Clear Stock was used between them. A backup file can be downloaded first (ticked by default). It cannot be undone, but the original entries' names, dates and DP are kept inside the new record.
+The temporary "Combine entries" tool was removed after it was used once for the opening stock. A stock-in that was combined keeps its "Combined from N entries" note; nothing else changed.
 
 ### Wholesaler account (Stock tab, "Wholesaler account" button)
 
