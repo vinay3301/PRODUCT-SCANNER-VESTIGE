@@ -252,6 +252,17 @@ The Customers panel stores nothing of its own. It is calculated from the existin
 
 **Import is a replacement, not a merge.** It replaces the current stock, stock-in history, sales history, active cart, and saved-cart compatibility data with the contents of the selected backup. Export the current state first if you may need it later.
 
+### Wholesaler account (Stock tab, "Wholesaler account" button)
+
+| Item | What it does |
+|---|---|
+| **Stock Value** | DP value of a stock-in. Reference only; never changes. |
+| **Stock Amount** | Stock Value minus the actual DP of free units given from that stock-in. This is what the wholesaler is paid. |
+| **Pay wholesaler** | Enter an amount and date. The app settles the oldest unpaid Stock Amount first and previews how the payment is applied. Extra money is kept as "Advance paid". |
+| **Owed now** | Total Stock Amount minus total paid, with Paid so far, Paid this month, unpaid entries (oldest first), settled entries and the list of payments (each can be deleted after confirmation). |
+
+Sold and free units use up the oldest stock-in of that product first (paid units first, then free units). Clear Stock closes older stock. Payments are saved as `wholesalerPayments` in the business data; stock quantities, sales and customer payments are never changed. Everything else is calculated, so edited sales and stock-ins are picked up automatically. Payments are not yet in the Overview Excel export.
+
 ### Top 10 button (next to product search)
 
 | Button | What it does |

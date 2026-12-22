@@ -770,3 +770,13 @@ or live D1 state; verify those independently.
 - Ranking = paid units across all saved sales (free shown separately); DP = getRecordSaleDP
   of the latest sale line. Read-only (buildTopSellers). Deleted sales are not counted.
 - The old toggle and its psv-search-language key are gone; search results show English.
+
+## Wholesaler account (user-approved)
+- Stock tab > "Wholesaler account". One wholesaler only. Stock Value = stock-in DP total (reference).
+  Stock Amount = Stock Value minus ACTUAL DP of free units given from that stock-in; only Stock Amount is paid.
+- Only new saved data: businessData.wholesalerPayments [{id, date, amount, createdAt}]. Optional key: old data
+  without it is valid. Never touches inventory, stockIns, sales or customer payments.
+- Everything else is calculated by buildWholesalerAccount (oldest stock-in first, paid units then free units,
+  Clear Stock empties lots, record sales that did not deduct stock are skipped). Free units with no matching
+  stock-in are reported, not charged. Payments settle the oldest unpaid Stock Amount first; extra = advance.
+- Keep wholesalerPayments in validBusinessData/normalizeBusinessData so backup import and cloud sync keep it.

@@ -1520,6 +1520,65 @@ test("Theme button cycles through 12 themes in a circle and every theme has styl
   assert.ok(html.includes('id="themeToggleBtn"') && html.includes('aria-label="Theme"'));
 });
 
+test("Wholesaler account: Stock Amount deducts free items at DP, oldest stock first, payments settle oldest first", () => {
+  const x = createHarness();
+  const prod = (name, dp) => ({ name, DP: dp, MRP: dp + 50, pv: 1 });
+  const line = (key, dp, quantity, freeQuantity = 0) => ({ key, product: prod(key, dp), quantity, freeQuantity });
+  const data = {
+    schemaVersion: 1, inventory: {}, stockClears: [],
+    stockIns: [
+      { id: "A", name: "Stock-in", createdAt: "2026-11-01T10:00:00Z", items: [line("p1", 100, 10), line("p2", 200, 5)] },
+      { id: "B", name: "Stock-in", createdAt: "2026-11-10T10:00:00Z", items: [line("p1", 100, 10)] }
+    ],
+    sales: [
+      { id: "s1", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", items: [line("p1", 100, 4, 1), line("p2", 200, 2)] },
+      { id: "s2", saleType: "actual", createdAt: "2026-11-12T10:00:00Z", items: [line("p1", 100, 6, 2)] },
+      { id: "s3", saleType: "record", stockDeducted: false, createdAt: "2026-11-13T10:00:00Z", items: [line("p1", 100, 1, 3)] }
+    ],
+    wholesalerPayments: [{ id: "w1", date: "2026-12-05", amount: 1500 }]
+  };
+  const before = JSON.stringify(data);
+  const m = x.context.buildWholesalerAccount(data, "2026-12-21");
+  assert.equal(JSON.stringify(data), before, "calculation must not change data");
+  const [a, b] = m.entries;
+  assert.deepStrictEqual([a.stockValue, a.freeCredit, a.stockAmount], [2000, 100, 1900]);
+  assert.deepStrictEqual([b.stockValue, b.freeCredit, b.stockAmount], [1000, 200, 800]);
+  assert.deepStrictEqual([a.paid, a.due, a.status], [1500, 400, "part"]);
+  assert.deepStrictEqual([b.paid, b.due, b.status], [0, 800, "unpaid"]);
+  assert.equal(m.stockAmountTotal, 2700);
+  assert.equal(m.owed, 1200);
+  assert.equal(m.paidThisMonth, 1500);
+  assert.equal(m.advance, 0);
+  const pv = x.context.previewWholesalerPayment(m, 1000);
+  assert.equal(pv.lines.length, 2);
+  assert.deepStrictEqual([pv.lines[0].apply, pv.lines[0].dueAfter, pv.lines[1].apply, pv.lines[1].dueAfter], [400, 0, 600, 200]);
+  assert.equal(x.context.previewWholesalerPayment(m, 1500).extra, 300);
+  const over = x.context.buildWholesalerAccount(Object.assign({}, data, { wholesalerPayments: [{ id: "w", date: "2026-12-05", amount: 3000 }] }), "2026-12-21");
+  assert.deepStrictEqual([over.owed, over.advance, over.entries[0].status, over.entries[1].status], [0, 300, "paid", "paid"]);
+  const none = x.context.buildWholesalerAccount({ stockIns: [], sales: [] }, "2026-12-21");
+  assert.deepStrictEqual([none.owed, none.entries.length], [0, 0]);
+});
+
+test("Wholesaler account: Clear Stock closes older stock so later free units are unmatched", () => {
+  const x = createHarness();
+  const line = (quantity, freeQuantity = 0) => ({ key: "p1", product: { name: "P1", DP: 100, MRP: 150, pv: 1 }, quantity, freeQuantity });
+  const m = x.context.buildWholesalerAccount({
+    stockIns: [{ id: "A", createdAt: "2026-11-01T10:00:00Z", items: [line(10)] }],
+    stockClears: [{ createdAt: "2026-11-02T10:00:00Z" }],
+    sales: [{ id: "s", saleType: "actual", createdAt: "2026-11-03T10:00:00Z", items: [line(0, 1)] }]
+  }, "2026-12-21");
+  assert.equal(m.entries[0].freeCredit, 0);
+  assert.equal(m.unmatchedFree, 1);
+});
+
+test("Wholesaler payments are validated, normalised and wired to the Stock tab", () => {
+  assert.ok(html.includes("d.wholesalerPayments!==undefined"));
+  assert.ok(html.includes("copy.wholesalerPayments=") );
+  assert.ok(html.includes('id="toggleWholesalerBtn"') && html.includes('id="wholesalerPanel"'));
+  assert.ok(html.includes("Delete this wholesaler payment?"));
+  assert.ok(html.includes("function openWholesalerPayDialog()"));
+});
+
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {
