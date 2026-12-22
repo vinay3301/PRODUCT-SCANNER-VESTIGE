@@ -780,3 +780,11 @@ or live D1 state; verify those independently.
   Clear Stock empties lots, record sales that did not deduct stock are skipped). Free units with no matching
   stock-in are reported, not charged. Payments settle the oldest unpaid Stock Amount first; extra = advance.
 - Keep wholesalerPayments in validBusinessData/normalizeBusinessData so backup import and cloud sync keep it.
+
+## Wholesaler account extras (user-approved)
+- New optional saved keys: wholesalerOpening {amount,date,note}, wholesalerAck {entryId:{amount,at}}, and extra fields on
+  wholesalerPayments (mode, note, amounts snapshot of every entry's Stock Amount at payment time). All optional, so old data stays valid.
+- The opening balance is the oldest entry (id "opening"); the change warning only compares against a payment snapshot or a
+  "Got it" note, so legacy payments never warn. "Got it" only writes wholesalerAck; it never changes payments.
+- Net = customers' total due minus wholesaler owed. The statement PDF and the Overview "Wholesaler" sheets read buildWholesalerStatement.
+- Still never modifies inventory, stockIns, sales or customer payments.
