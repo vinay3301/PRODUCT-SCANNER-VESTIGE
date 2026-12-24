@@ -796,6 +796,10 @@ or live D1 state; verify those independently.
 - Wholesaler payment snapshots (amounts) are remapped to the kept id; acknowledged notes for merged ids are dropped.
 - It rewrites saved stock-in history and cannot be undone: keep the confirmation and the default-on backup download.
 
-## Combine entries tool restored (user-approved)
-- The Combine entries button, dialog and mergeStockIns are back exactly as in the earlier approved version (see the earlier
-  "Combine stock-in entries" section for the rules). The "removed" note above no longer applies.
+## Combine entries tool removed (user-approved)
+- The Combine entries button, dialog and mergeStockIns were removed. Already-combined stock-ins are ordinary records that
+  may carry mergedFrom [{id,name,createdAt,totalDP}]; keep showing "Combined from N entries" and never strip mergedFrom.
+
+## Combine entries tool removed again (user-approved)
+- The Combine entries button, dialog and mergeStockIns are removed (again). Combined stock-ins keep their mergedFrom data and
+  the "Combined from N entries" note; never strip mergedFrom. Earlier notes about restoring the tool no longer apply.
