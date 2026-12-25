@@ -3,24 +3,8 @@ name: Dealer Business Logic Tests
 on:
   push:
     branches:
-      - feature/dealer-inventory-sales
-    paths:
-      - "index.html"
-      - "worker.js"
-      - "tests/**"
-      - "docs/**"
-      - "migrations/**"
-      - "wrangler.api.jsonc"
-      - ".github/workflows/dealer-business-tests.yml"
+      - main
   pull_request:
-    paths:
-      - "index.html"
-      - "worker.js"
-      - "tests/**"
-      - "docs/**"
-      - "migrations/**"
-      - "wrangler.api.jsonc"
-      - ".github/workflows/dealer-business-tests.yml"
   workflow_dispatch:
 
 permissions:
@@ -49,3 +33,9 @@ jobs:
         run: node tests/worker-auth.test.cjs
       - name: Validate dealer login UI and local storage isolation
         run: node tests/dealer-login-ui.test.cjs
+      - name: Install browser for smoke test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Browser smoke test (real page in headless Chromium)
+        run: node tests/browser-smoke.test.cjs

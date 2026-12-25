@@ -441,6 +441,14 @@ A duplicate click listener had been attached to the theme button. One click coul
 
 ---
 
+## Reliability tools
+
+- **Check my data** (Backup section): a read-only check that compares stock with the stock-in and sale history, and looks for duplicate records, payments above a sale total, empty sale lines, future-dated records and unmatched free units on the wholesaler account. It never changes data.
+- **Cloud storage meter** (Backup section, registered dealers): shows how full the cloud copy is against the Worker limit. It turns amber at 70% and red at 90%, and the sync message warns from 85%.
+- **Slow or offline network**: the PDF (jsPDF) and OCR (Tesseract) libraries no longer block the page. They load on demand, are prefetched a few seconds after start-up, and are cached by the service worker (`sw.js`, now registered) after the first successful load. A first-ever load still needs one online visit.
+- **App version**: shown at the bottom of the page. `APP_VERSION` in `index.html` is bumped by hand in each PR.
+- **Browser smoke test**: `node tests/browser-smoke.test.cjs` loads the real page in headless Chromium (needs `npm install --no-save playwright`; skipped if missing) and runs on every push to `main` and every pull request.
+
 ## Important operating notes
 
 - A working internet connection is required to load the product catalogue and external OCR library.
