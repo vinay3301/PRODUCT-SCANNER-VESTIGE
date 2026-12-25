@@ -12,8 +12,7 @@ catch(error) { document.documentElement.dataset.theme="light"; document.document
 <link rel="manifest" href="manifest.webmanifest">
 <title>Product Scanner</title>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<!-- PDF and OCR libraries load on demand (see loadExternalLib) so a slow network never blocks the app. -->
 
 <style>
 :root {
@@ -457,6 +456,21 @@ main {
 .ws-bar{height:7px;border-radius:99px;background:var(--secondary-bg);margin:8px 0 4px;overflow:hidden}
 .ws-bar i{display:block;height:100%;background:var(--green)}
 .ws-note{margin:0;color:var(--muted);font-size:12px}
+.check-data-btn{width:100%;min-height:40px;margin-top:8px}
+.cloud-usage{margin-top:10px;font-size:13px}
+.cu-row{display:flex;justify-content:space-between;margin-bottom:4px}
+.cu-bar{height:7px;border-radius:99px;background:var(--secondary-bg);overflow:hidden;margin-bottom:4px}
+.cu-bar i{display:block;height:100%;background:var(--green)}
+.cu-bar i.cu-warn{background:#d9892b}.cu-bar i.cu-error{background:var(--danger-text)}
+.cu-row b.cu-warn{color:#b9702a}.cu-row b.cu-error{color:var(--danger-text)}
+.cu-note{color:var(--muted)}
+.chk-summary{font-weight:800;margin:4px 0 8px}.chk-summary.chk-ok{color:var(--green)}.chk-summary.chk-warn{color:#b9702a}.chk-summary.chk-error{color:var(--danger-text)}
+.chk-list{max-height:46vh;overflow:auto;display:grid;gap:8px;margin-bottom:8px}
+.chk-item{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--raised)}
+.chk-item strong{display:block;font-size:14px}.chk-item small{display:block;color:var(--muted);margin-top:2px;font-size:12px}
+.chk-icon{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--secondary-bg);color:var(--text)}
+.chk-ok .chk-icon{background:var(--green);color:var(--primary-text)}.chk-warn .chk-icon{background:#d9892b;color:#fff}.chk-error .chk-icon{background:var(--danger-text);color:#fff}
+.app-version{margin-top:0;opacity:.8}
 .ws-divider{border-top:1px solid var(--line);margin:8px 0}
 .ws-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .ws-two button{min-height:42px;font-size:13px}
@@ -1552,6 +1566,8 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
     <h2>Backup</h2>
     <div class="business-muted">Registered dealer data syncs to your account when online. Export backups as an extra recovery copy; Guest data stays on this device.</div>
     <div class="backup-actions"><button type="button" id="exportBackupBtn">Export backup</button><button type="button" id="importBackupBtn">Import backup</button><button type="button" id="overviewBtn">Overview</button></div>
+    <button type="button" id="checkDataBtn" class="secondary check-data-btn">Check my data</button>
+    <div id="cloudUsageBox" class="cloud-usage"></div>
     <input id="backupFile" type="file" accept="application/json,.json">
   </section>
 
@@ -1560,6 +1576,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
     high-resolution capture and intelligent product matching.
     Dealer carts sync with your account when signed in; Guest carts remain in this browser.
   </p>
+  <p class="foot app-version" id="appVersion"></p>
 
 </main>
 
@@ -1842,6 +1859,8 @@ async function flushDealerCloudSync(){
       if(localStorage.getItem(dealerCloudPendingKey())===serialized)localStorage.removeItem(dealerCloudPendingKey());
     }
     clearCloudSyncDiagnostic();setCloudStatus("All changes synced to your account.","success");
+    {const usage=cloudUsage(cloudDataBytes()||0);renderCloudUsage();
+      if(usage.percent>=85)setCloudStatus("All changes synced, but cloud storage is "+usage.percent+"% full. Export a backup and tell your developer.","warning");}
   }catch(error){
     recordCloudSyncDiagnostic(error.status===409?"Cloud version conflict":"Uploading dealer changes",error);
     if(error.status===409){cloudSyncConflict=true;setCloudStatus("Sync conflict: cloud data changed in another browser. Your local changes are preserved on this device. Do not clear browser data; export a backup before switching devices.","error");}
@@ -1872,6 +1891,14 @@ async function initializeAppForIdentity(){
     syncBadge.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openCloudSyncDiagnostic();}});
   }
   $("topSellersBtn").addEventListener("click",showTopSellers);
+  $("checkDataBtn").addEventListener("click",openDataCheckDialog);
+  $("appVersion").textContent="App version "+APP_VERSION;
+  renderCloudUsage();
+  setTimeout(()=>{if(navigator.onLine!==false){ensurePdfLibrary();ensureOcrLibrary();}},4000);
+  if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+    const registerWorker=()=>{navigator.serviceWorker.register("sw.js").catch(error=>console.warn("Service worker not registered:",error));};
+    if(document.readyState==="complete")registerWorker();else window.addEventListener("load",registerWorker);
+  }
   $("toggleWholesalerBtn").addEventListener("click",()=>{const panel=$("wholesalerPanel"),opening=panel.classList.contains("hidden");panel.classList.toggle("hidden",!opening);$("toggleWholesalerBtn").classList.toggle("active",opening);$("toggleWholesalerBtn").setAttribute("aria-expanded",String(opening));renderWholesalerAccount();});
   $("wholesalerPanel").addEventListener("click",async event=>{
     if(event.target.closest("#wholesalerPayBtn")){openWholesalerPayDialog();return;}
@@ -3509,7 +3536,7 @@ function acknowledgeWholesalerChanges(){
   if(saveBusinessData(next))renderWholesalerAccount();
 }
 async function shareWholesalerStatement(){
-  if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
+  if(!await ensurePdfLibrary()){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
   const today=localDateText(),st=buildWholesalerStatement(businessData,today),money=historyPdfMoney;
   if(!st.entries.length&&!st.payments.length){showAppAlert("There is nothing to share yet.");return;}
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
@@ -3533,6 +3560,54 @@ async function shareWholesalerStatement(){
   else{doc.setFont("helvetica","bold");doc.setFontSize(7.5);doc.text("Date",10,y);doc.text("Amount",60,y,{align:"right"});doc.text("Paid by",66,y);doc.text("Note",92,y);y+=2;doc.line(10,y,200,y);y+=4.5;
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
+}
+const APP_VERSION="2026.12.24-1";
+const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
+const externalLibLoads={};
+function loadExternalLib(name){
+  if(externalLibLoads[name])return externalLibLoads[name];
+  const promise=new Promise(resolve=>{
+    const tag=document.createElement("script");
+    const done=ok=>{clearTimeout(timer);if(!ok){tag.remove();delete externalLibLoads[name];}resolve(ok);};
+    const timer=setTimeout(()=>done(false),20000);
+    tag.src=EXTERNAL_LIBS[name];tag.async=true;
+    tag.onload=()=>done(true);tag.onerror=()=>done(false);
+    document.head.appendChild(tag);
+  });
+  externalLibLoads[name]=promise;
+  return promise;
+}
+async function ensurePdfLibrary(){
+  if(window.jspdf&&window.jspdf.jsPDF)return true;
+  return (await loadExternalLib("pdf"))&&!!(window.jspdf&&window.jspdf.jsPDF);
+}
+async function ensureOcrLibrary(){
+  if(typeof Tesseract!=="undefined")return true;
+  return (await loadExternalLib("ocr"))&&typeof Tesseract!=="undefined";
+}
+function cloudDataBytes(){
+  try{return new TextEncoder().encode(JSON.stringify(collectDealerCloudData())).length;}catch(error){return null;}
+}
+function formatKb(bytes){return (bytes/1024).toFixed(bytes>=102400?0:1)+" KB";}
+function renderCloudUsage(){
+  const box=$("cloudUsageBox");if(!box)return;
+  if(authIdentity.type!=="dealer"){box.innerHTML='<span class="cu-note">Guest data is stored on this device only. Export backups to keep a copy.</span>';return;}
+  const bytes=cloudDataBytes();if(bytes===null){box.innerHTML="";return;}
+  const u=cloudUsage(bytes);
+  box.innerHTML='<div class="cu-row"><span>Cloud storage</span><b class="cu-'+u.level+'">'+u.percent+'% used</b></div><div class="cu-bar"><i class="cu-'+u.level+'" style="width:'+Math.min(100,u.percent)+'%"></i></div><span class="cu-note">'+formatKb(u.bytes)+' of '+formatKb(u.limit)+(u.level==="ok"?"":". Export a backup and tell your developer before it fills up.")+'</span>';
+}
+function openDataCheckDialog(){
+  const result=runDataChecks(businessData,{cloudBytes:authIdentity.type==="dealer"?cloudDataBytes():null});
+  let dialog=$("dataCheckDialog");
+  if(!dialog){dialog=document.createElement("div");dialog.id="dataCheckDialog";dialog.className="history-share-dialog";dialog.hidden=true;document.body.appendChild(dialog);}
+  const icon={ok:"✓",info:"i",warn:"!",error:"✕"};
+  const summary=result.errors?result.errors+" problem(s) found":result.warnings?result.warnings+" thing(s) to review":"Everything looks consistent";
+  dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="chkTitle"><h3 id="chkTitle">Check my data</h3><p class="chk-summary chk-'+(result.errors?"error":result.warnings?"warn":"ok")+'">'+escapeHtml(summary)+'</p><div class="chk-list">'+result.items.map(i=>'<div class="chk-item chk-'+i.level+'"><span class="chk-icon" aria-hidden="true">'+icon[i.level]+'</span><div><strong>'+escapeHtml(i.title)+'</strong>'+(i.detail?'<small>'+escapeHtml(i.detail)+'</small>':'')+'</div></div>').join("")+'</div><p class="ws-note">This only reads your data. Nothing was changed.</p><div class="app-dialog-actions"><button type="button" class="app-dialog-confirm" id="chkClose">Close</button></div></div>';
+  const close=()=>{dialog.hidden=true;};
+  $("chkClose").addEventListener("click",close);
+  dialog.onclick=e=>{if(e.target===dialog)close();};
+  dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
+  dialog.hidden=false;$("chkClose").focus();
 }
 function catalogueProductFor(row){
   const key=normalizeText(row.name);
@@ -4024,7 +4099,7 @@ async function pdfShareOrDownload(doc,filename,title,description){
 async function shareCurrentStockPdf(){
   const entries=Object.entries(businessData.inventory||{}).filter(([,row])=>Number(row.quantity)>0).sort(compareProductEntriesByName);
   if(!entries.length){showAppAlert("There is no stock quantity to share.");return;}
-  if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
+  if(!await ensurePdfLibrary()){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"}),stamp=pdfDateStamp();
   doc.setProperties({title:"Current Stock",subject:"Current stock inventory",creator:"Product Scanner"});
   const items=entries.map(([key,row])=>({key,product:row.product,quantity:Number(row.quantity||0),freeQuantity:0}));
@@ -4254,7 +4329,7 @@ async function shareHistoryPdf(type,id=null,range=null,calculationMode="actual",
   const statementCustomer=customerKey&&isSale?buildCustomerIndex().find(c=>c.key===customerKey):null;
   if(range)records=records.filter(r=>{const d=historyRecordDate(r,type);return d&&historyLocalDate(d)>=range.from&&historyLocalDate(d)<=range.to;});
   if(!records.length){showAppAlert("No history records found for the selected date range.");return;}
-  if(!window.jspdf?.jsPDF){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
+  if(!await ensurePdfLibrary()){showAppAlert("PDF generator could not load. Check your internet connection and try again.");return;}
   records.sort((a,b)=>statementCustomer?(historyRecordDate(a,type)?.getTime()||0)-(historyRecordDate(b,type)?.getTime()||0):(historyRecordDate(b,type)?.getTime()||0)-(historyRecordDate(a,type)?.getTime()||0));
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
   const saleCalculationMode=isSale?(calculationMode==="record"?"record":"actual"):null;
@@ -4721,6 +4796,53 @@ function buildWholesalerStatement(data,todayText){
     entries:m.entries.map(e=>({date:e.createdAt,name:e.name,stockValue:e.stockValue,free:e.freeCredit,stockAmount:e.stockAmount,paid:e.paid,due:e.due})),
     payments:payments.map(p=>({date:p.date,amount:Number(p.amount),mode:String(p.mode||""),note:String(p.note||"")}))
   };
+}
+// DATA CHECKS and CLOUD USAGE (read-only).
+const CLOUD_DATA_LIMIT_BYTES=899744;// worker.js MAX_DATA_BODY_BYTES (900000) minus its 256-byte margin
+function cloudUsage(bytes){
+  const used=Math.max(0,Number(bytes)||0),percent=Math.min(999,Math.round(used/CLOUD_DATA_LIMIT_BYTES*1000)/10);
+  return {bytes:used,limit:CLOUD_DATA_LIMIT_BYTES,percent,level:percent>=90?"error":percent>=70?"warn":"ok"};
+}
+function runDataChecks(data,opts){
+  opts=opts||{};
+  const items=[],add=(level,title,detail)=>items.push({level,title,detail:detail||""});
+  if(!validBusinessData(data)){
+    add("error","Saved data format","The saved data is not in the expected format. Export a backup before making any change.");
+    return {items,errors:1,warnings:0,ok:0};
+  }
+  const nowMs=opts.nowMs||Date.now(),today=opts.todayText||new Date(nowMs).toISOString().slice(0,10);
+  const sales=data.sales||[],stockIns=data.stockIns||[];
+  const list=(arr,n)=>arr.slice(0,n).join("; ")+(arr.length>n?"; and "+(arr.length-n)+" more":"");
+  // 1 stock against history
+  const M=buildOverviewModel(data),mismatches=M.products.filter(p=>p.diff!==0),negatives=M.products.filter(p=>p.app<0);
+  if(mismatches.length)add("error","Stock differs from history for "+mismatches.length+" product(s)","Expected = stock-ins since the last clear minus paid and free units sold. "+list(mismatches.map(p=>(p.name||p.key)+": app "+p.app+", history "+p.expected),5));
+  else add("ok","Stock matches history",M.products.length+" product(s) checked since "+(M.lastClear?"the last Clear Stock":"the start")+".");
+  if(negatives.length)add("error","Negative stock",list(negatives.map(p=>(p.name||p.key)+" ("+p.app+")"),5));
+  // 2 duplicate ids
+  const dupes=arr=>{const seen=new Set(),d=new Set();for(const r of arr){if(seen.has(r.id))d.add(r.id);seen.add(r.id);}return [...d];};
+  const dupSales=dupes(sales),dupIns=dupes(stockIns);
+  if(dupSales.length||dupIns.length)add("error","Duplicate records",(dupSales.length?dupSales.length+" duplicate sale id(s). ":"")+(dupIns.length?dupIns.length+" duplicate stock-in id(s).":""));
+  else add("ok","No duplicate records",sales.length+" sale(s) and "+stockIns.length+" stock-in(s) checked.");
+  // 3 payments above the sale total
+  const over=sales.filter(sale=>salePaidAmount(sale)>Number(sale.total||0)+0.009);
+  if(over.length)add("warn",over.length+" sale(s) with more paid than the sale total",list(over.map(sale=>(sale.customerName||"No name")+" "+String(sale.saleDate||sale.createdAt||"").slice(0,10)),4));
+  else add("ok","Customer payments are within sale totals");
+  // 4 sale lines and dates
+  const badLines=sales.filter(sale=>(sale.items||[]).some(i=>!String(i&&i.product&&i.product.name||"").trim()||(Number(i.quantity)||0)+(Number(i.freeQuantity)||0)<=0));
+  if(badLines.length)add("warn",badLines.length+" sale(s) with an empty or zero-quantity line","Open these sales and check their products.");
+  const future=[...sales,...stockIns].filter(r=>new Date(r.createdAt).getTime()>nowMs+36*3600*1000);
+  if(future.length)add("warn",future.length+" record(s) dated in the future","Check the phone date and time.");
+  // 5 wholesaler account
+  const W=buildWholesalerAccount(data,today);
+  if(W.unmatchedFree>0)add("warn",W.unmatchedFree+" free unit(s) not matched to any stock-in","No amount was deducted from the wholesaler account for them.");
+  if(W.advance>0)add("info","Wholesaler: advance paid",""+W.advance.toFixed(2)+" paid above the amount owed.");
+  // 6 cloud storage
+  if(opts.cloudBytes!==undefined&&opts.cloudBytes!==null){
+    const u=cloudUsage(opts.cloudBytes);
+    add(u.level,"Cloud storage "+u.percent+"% used",u.level==="ok"?"Plenty of room left.":"Your data is getting close to the cloud limit. Export a backup and tell your developer before it fills up.");
+  }
+  const count=l=>items.filter(i=>i.level===l).length;
+  return {items,errors:count("error"),warnings:count("warn"),ok:count("ok")};
 }
 function saleEditable(sale){
   return Date.now()-new Date(sale?.createdAt).getTime()<=7*86400000||salePaymentStatus(sale)!=="paid";
@@ -5712,7 +5834,7 @@ async function startCamera() {
       throw new Error("Camera access unavailable. Use HTTPS.");
     }
 
-    if (typeof Tesseract === "undefined") {
+    if (!(await ensureOcrLibrary())) {
       throw new Error(
         "Tesseract OCR could not be loaded. Check your internet connection."
       );

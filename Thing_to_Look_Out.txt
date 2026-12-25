@@ -803,3 +803,14 @@ or live D1 state; verify those independently.
 ## Combine entries tool removed again (user-approved)
 - The Combine entries button, dialog and mergeStockIns are removed (again). Combined stock-ins keep their mergedFrom data and
   the "Combined from N entries" note; never strip mergedFrom. Earlier notes about restoring the tool no longer apply.
+
+## Reliability tools (Check my data, cloud meter, on-demand libraries, version, smoke test)
+- Check my data (runDataChecks) and the cloud meter (cloudUsage) are read-only. Keep CLOUD_DATA_LIMIT_BYTES in step with
+  worker.js MAX_DATA_BODY_BYTES minus its 256-byte margin (899744).
+- jsPDF and Tesseract are NOT in the page head any more. Use ensurePdfLibrary() / ensureOcrLibrary() before using them.
+- sw.js: same-origin files are network-first with a cached fallback; the CDN library hosts are cache-first. Bump CACHE in
+  sw.js whenever its logic changes. The cloud API is never intercepted. The service worker is registered right away if the
+  page has already loaded (init runs after the guest/login choice, so waiting for "load" would never fire).
+- Bump APP_VERSION in index.html in every PR.
+- CI now also runs tests/browser-smoke.test.cjs (Playwright, external requests blocked). The workflow runs on push to main
+  and on all pull requests. Enable "Require status checks" on main in GitHub settings to make it block merges (manual setting).

@@ -1638,6 +1638,68 @@ test("Combine entries tool is removed but combined entries still show their note
   assert.ok(html.includes("Combined from "));
 });
 
+test("Cloud usage meter uses the Worker limit with 70% and 90% thresholds", () => {
+  const x = createHarness(), L = x.context.cloudUsage(0).limit;
+  assert.equal(L, 899744);
+  assert.equal(x.context.cloudUsage(0).level, "ok");
+  assert.equal(x.context.cloudUsage(Math.floor(L * 0.69)).level, "ok");
+  assert.equal(x.context.cloudUsage(Math.ceil(L * 0.7)).level, "warn");
+  assert.equal(x.context.cloudUsage(Math.ceil(L * 0.9)).level, "error");
+  assert.equal(x.context.cloudUsage(L / 2).percent, 50);
+  assert.equal(x.context.cloudUsage("bad").bytes, 0);
+});
+
+function checkFixture() {
+  const prod = (name, dp) => ({ name, DP: dp, MRP: dp + 50, pv: 1 });
+  const line = (key, dp, quantity, freeQuantity = 0) => ({ key, product: prod(key, dp), quantity, freeQuantity });
+  return {
+    schemaVersion: 1, stockClears: [],
+    inventory: { p1: { product: prod("p1", 100), quantity: 5 } },
+    stockIns: [{ id: "A", name: "Stock-in", createdAt: "2026-11-01T10:00:00Z", items: [line("p1", 100, 10)] }],
+    sales: [{ id: "s1", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", total: 400, payments: [], items: [line("p1", 100, 4, 1)] }]
+  };
+}
+
+test("Data check: consistent data reports no errors and does not change the data", () => {
+  const x = createHarness(), data = checkFixture(), before = JSON.stringify(data);
+  const r = x.context.runDataChecks(data, { nowMs: Date.parse("2026-12-01T00:00:00Z"), todayText: "2026-12-01" });
+  assert.equal(JSON.stringify(data), before);
+  assert.equal(r.errors, 0);
+  assert.ok(r.ok >= 2);
+});
+
+test("Data check: tampered stock, duplicate ids, overpaid sale and bad format are reported", () => {
+  const x = createHarness(), opts = { nowMs: Date.parse("2026-12-01T00:00:00Z"), todayText: "2026-12-01" };
+  const tampered = checkFixture(); tampered.inventory.p1.quantity = 9;
+  assert.ok(x.context.runDataChecks(tampered, opts).items.some(i => i.level === "error" && /differs from history/.test(i.title)));
+  const dup = checkFixture(); dup.sales.push(JSON.parse(JSON.stringify(dup.sales[0])));
+  assert.ok(x.context.runDataChecks(dup, opts).items.some(i => i.level === "error" && /Duplicate/.test(i.title)));
+  const over = checkFixture(); over.sales[0].paymentEntries = [{ id: "p", amount: 99999, date: "2026-11-06" }];
+  assert.ok(x.context.runDataChecks(over, opts).warnings >= 1);
+  const bad = x.context.runDataChecks({ nope: true }, opts);
+  assert.equal(bad.errors, 1);
+});
+
+test("Data check: cloud usage is reported only when a size is given", () => {
+  const x = createHarness(), opts = { nowMs: Date.parse("2026-12-01T00:00:00Z"), todayText: "2026-12-01" };
+  assert.ok(!x.context.runDataChecks(checkFixture(), opts).items.some(i => /Cloud storage/.test(i.title)));
+  const hi = x.context.runDataChecks(checkFixture(), Object.assign({ cloudBytes: 850000 }, opts));
+  assert.ok(hi.items.some(i => i.level === "error" && /Cloud storage/.test(i.title)));
+});
+
+test("Reliability: libraries load on demand, service worker is registered, version and check button exist", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const head = html.slice(0, html.indexOf("</head>"));
+  assert.ok(!/<script[^>]+src=["']https?:\/\/cdn\.jsdelivr/.test(head), "no blocking CDN script in head");
+  assert.ok(html.includes("ensurePdfLibrary") && html.includes("ensureOcrLibrary"));
+  assert.ok(!/typeof window\.jspdf\s*===\s*["']undefined["']/.test(html));
+  assert.ok(html.includes('serviceWorker.register("sw.js")'));
+  for (const id of ['id="checkDataBtn"', 'id="cloudUsageBox"', 'id="appVersion"']) assert.ok(html.includes(id), id);
+  assert.match(html, /const APP_VERSION="\d{4}\.\d{2}\.\d{2}-\d+"/);
+  const sw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+  assert.ok(sw.includes("cdn.jsdelivr.net") && sw.includes("product-scanner-v3"));
+});
+
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {
