@@ -478,7 +478,11 @@ main {
 .edit-lines{display:grid;gap:4px;margin-top:6px}
 .edit-line{display:block;width:100%;text-align:left;font-size:12px;font-weight:600;padding:6px 9px;border-radius:9px;background:var(--secondary-bg);color:var(--subtle-text);border:1px solid var(--line);min-height:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .edit-head{display:flex;justify-content:space-between;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--subtle-text);padding:0 2px 4px;border-bottom:1px solid var(--line)}
-.edit-rows{max-height:50vh;overflow:auto;margin-bottom:10px}
+.edit-rows{max-height:34vh;overflow:auto;margin-bottom:10px}
+.edit-changes{margin-bottom:6px}
+.edit-head-final{margin-top:12px}
+.edit-none{font-size:13px;padding:6px 2px}
+.edit-created{font-size:12px;font-weight:600;color:var(--subtle-text);padding:2px 2px 0}
 .edit-row{font-size:13px;padding:6px 2px;border-bottom:1px solid var(--line)}
 .edit-row em{font-style:normal;font-size:11px;font-weight:700;color:var(--subtle-text)}
 .edit-row.edit-same{opacity:.6}
@@ -3580,7 +3584,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.26-3";
+const APP_VERSION="2026.12.27-1";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -3631,10 +3635,11 @@ function openDataCheckDialog(){
 function saleEditLines(sale){
   const revs=Array.isArray(sale&&sale.revisions)?sale.revisions:[];
   if(!revs.length)return "";
-  return '<div class="edit-lines">'+revs.map((v,i)=>{
+  const made=new Date(sale.createdAt),madeText=Number.isNaN(made.getTime())?"":made.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}),firstCount=(revs[0].previousItems||[]).length;
+  return '<div class="edit-lines"><div class="edit-created">Created '+escapeHtml(madeText)+" · "+firstCount+" product"+(firstCount===1?"":"s")+'</div>'+revs.map((v,i)=>{
     const d=diffSaleRevision(sale,i),when=new Date(v.revisedAt),stamp=Number.isNaN(when.getTime())?"":when.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
     const n=d.changes.length,total="";
-    return '<button type="button" class="edit-line" data-edit-sale="'+escapeHtml(sale.id)+'" data-edit-index="'+i+'"><span aria-hidden="true">✎</span> Edited '+escapeHtml(stamp)+" · "+n+" change"+(n===1?"":"s")+escapeHtml(total)+'</button>';
+    return '<button type="button" class="edit-line" data-edit-sale="'+escapeHtml(sale.id)+'" data-edit-index="'+i+'"><span aria-hidden="true">✎</span> Edited '+escapeHtml(stamp)+" · "+(n?n+" change"+(n===1?"":"s"):"no product changes")+escapeHtml(total)+'</button>';
   }).join("")+'</div>';
 }
 function openSaleEditDialog(saleId,index){
@@ -3646,17 +3651,17 @@ function openSaleEditDialog(saleId,index){
   const pair=(b,a)=>b+" → "+a;
   const both=(pb,pa,fb,fa)=>pair(pb,pa)+((fb||fa)?" · free "+pair(fb,fa):"");
   const row=(name,right,tag,cls)=>'<div class="history-product-row edit-row '+cls+'"><span>'+escapeHtml(name)+(tag?' <em>'+tag+'</em>':'')+'</span><span class="stock-ba">'+right+'</span></div>';
-  const rows=d.changes.map(c=>{
+  const changeRows=d.changes.map(c=>{
     if(c.type==="added")return row(c.name,both("—",c.paidAfter,0,c.freeAfter),"added","edit-added");
     if(c.type==="removed")return row(c.name,both(c.paidBefore,"removed",c.freeBefore,0),"removed","edit-removed");
     return row(c.name,both(c.paidBefore,c.paidAfter,c.freeBefore,c.freeAfter),"changed","edit-changed");
-  }).join("")+(d.same||[]).map(c=>row(c.name,both(c.paid,c.paid,c.free,c.free),"","edit-same")).join("");
-  const body=rows||'<div class="business-muted">No products in this sale.</div>';
+  }).join("")||'<div class="business-muted edit-none">No product changes in this edit.</div>';
+  const finalRows=(d.afterList||[]).map(c=>'<div class="history-product-row edit-row"><span>'+escapeHtml(c.name)+" × "+(c.paid||c.free)+'</span>'+(c.paid===0&&c.free?'<span class="stock-ba">free</span>':(c.free?'<span class="stock-ba">+ '+c.free+' free</span>':""))+'</div>').join("")||'<div class="business-muted">No products.</div>';
   const extra=[];
   if(d.totalBefore!==d.totalAfter)extra.push("Sale total: "+formatCartMoney(d.totalBefore)+" → "+formatCartMoney(d.totalAfter));
   if(d.typeBefore!==d.typeAfter)extra.push("Sale type: "+d.typeBefore+" → "+d.typeAfter);
   if(d.dateBefore&&d.dateAfter&&String(d.dateBefore)!==String(d.dateAfter))extra.push("Sale date: "+formatCustomerDate(d.dateBefore)+" → "+formatCustomerDate(d.dateAfter));
-  dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="seTitle"><h3 id="seTitle">What was edited</h3><p class="ws-note">'+escapeHtml((sale.customerName||"Sale")+" · edited "+stamp)+'</p><div class="edit-head"><span>Product</span><span>Before → After</span></div><div class="edit-rows">'+body+'</div>'+(extra.length?'<p class="edit-extra">'+extra.map(escapeHtml).join("<br>")+'</p>':"")+'<div class="app-dialog-actions"><button type="button" class="app-dialog-confirm" id="seClose">Close</button></div></div>';
+  dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="seTitle"><h3 id="seTitle">What was edited</h3><p class="ws-note">'+escapeHtml((sale.customerName||"Sale")+" · edited "+stamp)+'</p><div class="edit-head"><span>Changes in this edit</span><span>Before → After</span></div><div class="edit-changes">'+changeRows+'</div>'+(extra.length?'<p class="edit-extra">'+extra.map(escapeHtml).join("<br>")+'</p>':"")+'<div class="edit-head edit-head-final"><span>Products after this edit</span><span>'+(d.isLast?"Same as sale card":"")+'</span></div><div class="edit-rows">'+finalRows+'</div><div class="app-dialog-actions"><button type="button" class="app-dialog-confirm" id="seClose">Close</button></div></div>';
   const close=()=>{dialog.hidden=true;};
   $("seClose").addEventListener("click",close);
   dialog.onclick=e=>{if(e.target===dialog)close();};
@@ -4944,7 +4949,7 @@ function diffSaleRevision(sale,index){
   for(const [k,bi] of b){const ai=a.get(k);if(ai&&(Number(ai.quantity)||0)===(Number(bi.quantity)||0)&&(Number(ai.freeQuantity)||0)===(Number(bi.freeQuantity)||0))same.push({name:nm(ai),paid:Number(ai.quantity)||0,free:Number(ai.freeQuantity)||0});}
   const byName=(x,y)=>x.name.localeCompare(y.name,"en",{sensitivity:"base"});
   changes.sort(byName);same.sort(byName);
-  return {revisedAt:v.revisedAt,totalBefore:Number(v.previousTotal)||0,totalAfter:Number(afterTotal)||0,typeBefore:v.previousSaleType||"actual",typeAfter:afterType||"actual",dateBefore:v.previousSaleDate||"",dateAfter:afterDate||"",changes,same};
+  return {revisedAt:v.revisedAt,totalBefore:Number(v.previousTotal)||0,totalAfter:Number(afterTotal)||0,typeBefore:v.previousSaleType||"actual",typeAfter:afterType||"actual",dateBefore:v.previousSaleDate||"",dateAfter:afterDate||"",changes,same,afterList:(afterItems||[]).map(i=>({name:nm(i),paid:Number(i.quantity)||0,free:Number(i.freeQuantity)||0})).sort(byName),beforeCount:(v.previousItems||[]).length,isLast:!next};
 }
 function saleEditable(sale){
   return Date.now()-new Date(sale?.createdAt).getTime()<=7*86400000||salePaymentStatus(sale)!=="paid";

@@ -1744,6 +1744,10 @@ test("Sale edit diff: added, removed, changed lines, and later edits use the nex
   assert.deepStrictEqual(d1.changes.map(c => c.type + ":" + c.name), ["changed:A"]);
   assert.deepStrictEqual(d0.same.map(c => c.name), [], "no unchanged lines in edit 0");
   assert.deepStrictEqual(d1.same.map(c => c.name), ["C"], "unchanged lines are listed so the popup shows the whole sale");
+  const names = d => JSON.parse(JSON.stringify(d.afterList)).map(i => i.name + ":" + i.paid + "/" + i.free);
+  assert.deepStrictEqual(names(d0), ["A:2/1", "C:2/0"], "edit 0 result equals the next edit's starting list");
+  assert.deepStrictEqual(names(d1), ["A:1/0", "C:2/0"], "last edit result equals the sale card items");
+  assert.equal(d0.isLast, false); assert.equal(d1.isLast, true); assert.equal(d0.beforeCount, 2);
   assert.equal(x.context.diffSaleRevision(sale, 5), null);
   assert.equal(x.context.diffSaleRevision({ id: "n" }, 0), null);
 });
