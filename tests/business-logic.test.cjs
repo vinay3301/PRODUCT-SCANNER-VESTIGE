@@ -1700,7 +1700,7 @@ test("Reliability: libraries load on demand, service worker is registered, versi
   assert.ok(sw.includes("cdn.jsdelivr.net") && sw.includes("product-scanner-v3"));
 });
 
-test("Stock trail: stored 'before' is exact, older entries are replayed as approximate, clears reset", () => {
+test("Stock trail: stored 'before' is exact, only a product's oldest entry is approximate, later ones are exact", () => {
   const x = createHarness();
   const prod = n => ({ name: n, DP: 100, MRP: 150, pv: 1 });
   const line = (key, quantity, freeQuantity = 0, before) => Object.assign({ key, product: prod(key), quantity, freeQuantity }, before === undefined ? {} : { before });
@@ -1719,7 +1719,11 @@ test("Stock trail: stored 'before' is exact, older entries are replayed as appro
   assert.equal(JSON.stringify(data), before);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(t.A.p1)), { before: 0, after: 10, approx: true });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(t.B.p1)), { before: 4, after: 9, approx: false }, "10-4-2=4 matches stored before");
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(t.C.p1)), { before: 0, after: 3, approx: true }, "clear resets to zero");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(t.C.p1)), { before: 0, after: 3, approx: false }, "clear resets to zero, so it is known");
+  const later = x.context.buildStockTrail({ schemaVersion: 1, stockClears: [], sales: [], stockIns: [
+    { id: "X", createdAt: "2026-11-01T10:00:00Z", items: [line("p9", 6)] }, { id: "Y", createdAt: "2026-11-02T10:00:00Z", items: [line("p9", 2)] }] });
+  assert.equal(later.X.p9.approx, true, "oldest entry of a product has no record before it");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(later.Y.p9)), { before: 6, after: 8, approx: false }, "later entries are exact from the records");
 });
 
 test("Sale edit diff: added, removed, changed lines, and later edits use the next revision as 'after'", () => {
