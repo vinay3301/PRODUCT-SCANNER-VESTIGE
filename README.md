@@ -449,6 +449,11 @@ A duplicate click listener had been attached to the theme button. One click coul
 - **App version**: shown at the bottom of the page. `APP_VERSION` in `index.html` is bumped by hand in each PR.
 - **Browser smoke test**: `node tests/browser-smoke.test.cjs` loads the real page in headless Chromium (needs `npm install --no-save playwright`; skipped if missing) and runs on every push to `main` and every pull request.
 
+## Stock before/after and sale edit history
+
+- Every product line in a saved stock-in shows the stock before and after that entry, for example `4 → 7`. New entries store the exact "before" quantity; older entries are rebuilt by replaying stock-ins, sales and Clear Stock in date order and shown lighter with a `~` because they are estimates. The Stock-in Cart shows the same preview live (`5 → 9`) before you save.
+- Each edit of a sale is one line ("Edited 6 Nov 2026, 3:30 pm · 3 changes") in the Customers panel and in Sale History. Tapping it opens a popup listing what was added, removed or changed (paid and free quantities), plus total, type or date changes. Both features are read-only views of data the app already keeps.
+
 ## Important operating notes
 
 - A working internet connection is required to load the product catalogue and external OCR library.

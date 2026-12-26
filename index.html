@@ -471,6 +471,16 @@ main {
 .chk-icon{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--secondary-bg);color:var(--text)}
 .chk-ok .chk-icon{background:var(--green);color:var(--primary-text)}.chk-warn .chk-icon{background:#d9892b;color:#fff}.chk-error .chk-icon{background:var(--danger-text);color:#fff}
 .app-version{margin-top:0;opacity:.8}
+.stock-ba{margin-left:auto;font-weight:700;color:var(--green);white-space:nowrap;font-variant-numeric:tabular-nums}
+.stock-ba.approx{font-weight:600;color:var(--subtle-text)}
+.history-product-row{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.cart-item-prices .stock-ba{margin-left:0}
+.edit-lines{display:grid;gap:4px;margin-top:6px}
+.edit-line{display:block;width:100%;text-align:left;font-size:12px;font-weight:600;padding:6px 9px;border-radius:9px;background:var(--secondary-bg);color:var(--subtle-text);border:1px solid var(--line);min-height:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edit-change{padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:var(--secondary-bg);display:grid;gap:2px}
+.edit-change small{color:var(--subtle-text)}
+.edit-added strong{color:var(--green)}.edit-removed strong{color:#b3261e}
+.edit-extra{font-size:13px;font-weight:650;margin:10px 0 0}
 .ws-divider{border-top:1px solid var(--line);margin:8px 0}
 .ws-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .ws-two button{min-height:42px;font-size:13px}
@@ -1892,6 +1902,7 @@ async function initializeAppForIdentity(){
   }
   $("topSellersBtn").addEventListener("click",showTopSellers);
   $("checkDataBtn").addEventListener("click",openDataCheckDialog);
+  document.addEventListener("click",event=>{const b=event.target.closest("[data-edit-sale]");if(b){event.stopPropagation();openSaleEditDialog(b.dataset.editSale,Number(b.dataset.editIndex));}},true);
   $("appVersion").textContent="App version "+APP_VERSION;
   renderCloudUsage();
   setTimeout(()=>{if(navigator.onLine!==false){ensurePdfLibrary();ensureOcrLibrary();}},4000);
@@ -2879,6 +2890,10 @@ function renderSavedCarts() {
 // ==========================================
 
 const freeModeKeys=new Set();
+function stockCartBefore(key){
+  if(editingStockInId){const rec=businessData.stockIns.find(r=>r.id===editingStockInId),t=rec&&buildStockTrail(businessData)[rec.id];if(t&&t[key])return t[key].before;}
+  return Number(businessData.inventory&&businessData.inventory[key]&&businessData.inventory[key].quantity)||0;
+}
 function legacyRenderCart() {
 
   const list = $("cartList");
@@ -2914,7 +2929,7 @@ function legacyRenderCart() {
         <div class="cart-item-prices">
           <span>DP: ${escapeHtml(formatMoney(getCartDP(item)))}</span>
           <span>PV: ${escapeHtml(product.pv ?? "—")}</span>
-          ${cartMode==="selling" ? '<span style="color:var(--accent-soft)">Available: '+Math.max(0,getSaleStockLimit(item.key)-quantity)+'</span>' : ''}
+          ${cartMode==="selling" ? '<span style="color:var(--accent-soft)">Available: '+Math.max(0,getSaleStockLimit(item.key)-quantity)+'</span>' : '<span class="stock-ba">'+stockCartBefore(item.key)+' → '+(stockCartBefore(item.key)+quantity)+'</span>'}
         </div>
         ${cartMode==="selling" && freeQuantity>0 ? '<div class="business-muted cart-paid-free">Paid: '+paidQuantity+' · Free: '+freeQuantity+'</div>' : ''}
 
@@ -3561,7 +3576,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.24-1";
+const APP_VERSION="2026.12.26-1";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -3608,6 +3623,40 @@ function openDataCheckDialog(){
   dialog.onclick=e=>{if(e.target===dialog)close();};
   dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
   dialog.hidden=false;$("chkClose").focus();
+}
+function saleEditLines(sale){
+  const revs=Array.isArray(sale&&sale.revisions)?sale.revisions:[];
+  if(!revs.length)return "";
+  return '<div class="edit-lines">'+revs.map((v,i)=>{
+    const d=diffSaleRevision(sale,i),when=new Date(v.revisedAt),stamp=Number.isNaN(when.getTime())?"":when.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
+    const n=d.changes.length,total="";
+    return '<button type="button" class="edit-line" data-edit-sale="'+escapeHtml(sale.id)+'" data-edit-index="'+i+'"><span aria-hidden="true">✎</span> Edited '+escapeHtml(stamp)+" · "+n+" change"+(n===1?"":"s")+escapeHtml(total)+'</button>';
+  }).join("")+'</div>';
+}
+function openSaleEditDialog(saleId,index){
+  const sale=(businessData.sales||[]).find(x=>x.id===saleId),d=sale&&diffSaleRevision(sale,index);
+  if(!d)return;
+  let dialog=$("saleEditDialog");
+  if(!dialog){dialog=document.createElement("div");dialog.id="saleEditDialog";dialog.className="history-share-dialog";dialog.hidden=true;document.body.appendChild(dialog);}
+  const when=new Date(d.revisedAt),stamp=Number.isNaN(when.getTime())?"":when.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
+  const q=(label,b,a)=>b===a?label+" "+a:label+" "+b+" → "+a;
+  const rows=d.changes.map(c=>{
+    let text;
+    if(c.type==="added")text="Added · paid "+c.paidAfter+(c.freeAfter?" · free "+c.freeAfter:"");
+    else if(c.type==="removed")text="Removed · was paid "+c.paidBefore+(c.freeBefore?" · free "+c.freeBefore:"");
+    else text=q("paid",c.paidBefore,c.paidAfter)+(c.freeBefore||c.freeAfter?" · "+q("free",c.freeBefore,c.freeAfter):"");
+    return '<div class="edit-change edit-'+c.type+'"><strong>'+escapeHtml(c.name)+'</strong><small>'+escapeHtml(text)+'</small></div>';
+  }).join("")||'<div class="business-muted">No product quantities changed.</div>';
+  const extra=[];
+  if(d.totalBefore!==d.totalAfter)extra.push("Sale total: "+formatCartMoney(d.totalBefore)+" → "+formatCartMoney(d.totalAfter));
+  if(d.typeBefore!==d.typeAfter)extra.push("Sale type: "+d.typeBefore+" → "+d.typeAfter);
+  if(d.dateBefore&&d.dateAfter&&String(d.dateBefore)!==String(d.dateAfter))extra.push("Sale date: "+formatCustomerDate(d.dateBefore)+" → "+formatCustomerDate(d.dateAfter));
+  dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="seTitle"><h3 id="seTitle">What was edited</h3><p class="ws-note">'+escapeHtml((sale.customerName||"Sale")+" · edited "+stamp)+'</p><div class="chk-list">'+rows+'</div>'+(extra.length?'<p class="edit-extra">'+extra.map(escapeHtml).join("<br>")+'</p>':"")+'<div class="app-dialog-actions"><button type="button" class="app-dialog-confirm" id="seClose">Close</button></div></div>';
+  const close=()=>{dialog.hidden=true;};
+  $("seClose").addEventListener("click",close);
+  dialog.onclick=e=>{if(e.target===dialog)close();};
+  dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
+  dialog.hidden=false;$("seClose").focus();
 }
 function catalogueProductFor(row){
   const key=normalizeText(row.name);
@@ -3700,6 +3749,7 @@ function renderStockHistory(){
   const query=String($("stockHistorySearch")?.value||"").normalize("NFKC").toLocaleLowerCase("en").replace(/\s+/g," ").trim();
   const all=[...(businessData.stockIns||[])].sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime());
   let lastMonth="",shown=0;
+  const trail=buildStockTrail(businessData);
   const html=all.map((r,index)=>{
     const d=new Date(r.createdAt),valid=!Number.isNaN(d.getTime()),items=[...(r.items||[])].sort((a,b)=>String(a?.product?.name||"").localeCompare(String(b?.product?.name||""),"en",{sensitivity:"base"}));
     const dateText=valid?formatCustomerDate(d):"";
@@ -3708,7 +3758,7 @@ function renderStockHistory(){
     const qty=items.reduce((sum,i)=>sum+Number(i.quantity||0),0);
     const month=valid?d.toLocaleDateString("en-IN",{month:"long",year:"numeric"}):"";
     const heading=month&&month!==lastMonth?'<div class="stock-month">'+escapeHtml(month)+'</div>':"";lastMonth=month||lastMonth;
-    const lines=items.map(i=>'<div class="history-product-row">'+escapeHtml(i.product.name)+" × "+Number(i.quantity||0)+'</div>').join("");
+    const lines=items.map(i=>{const t=trail[r.id]&&trail[r.id][i.key];return '<div class="history-product-row"><span>'+escapeHtml(i.product.name)+" × "+Number(i.quantity||0)+'</span>'+(t?'<span class="stock-ba'+(t.approx?' approx':'')+'" title="Stock before → after this entry'+(t.approx?' (estimated)':'')+'">'+(t.approx?"~":"")+t.before+' → '+t.after+'</span>':"")+'</div>';}).join("");
     const stockLine=(hasStockValueSnapshot(r.stockValueBefore)&&hasStockValueSnapshot(r.stockValueAfter)?'<small>Stock '+formatCartMoney(r.stockValueBefore)+' → '+formatCartMoney(r.stockValueAfter)+'</small>':"")+(Array.isArray(r.mergedFrom)&&r.mergedFrom.length?'<small>Combined from '+r.mergedFrom.length+' entries</small>':"");
     const detailsId="stock-history-details-"+index,id=escapeHtml(r.id);
     const icons='<div class="icon-row">'+iconButton("share","Share this stock-in PDF",'data-history-share="stock" data-history-id="'+id+'"')+iconButton("pen","Edit stock-in",'data-stock-action="edit" data-stock-id="'+id+'"')+'</div>';
@@ -3720,6 +3770,8 @@ function renderStockHistory(){
 function postStockIn(){
   const items=cart.filter(i=>Number(i.quantity)>0);if(!items.length){showAppAlert("Add at least one product with a positive quantity.");return;}
   const now=new Date().toISOString(),next=JSON.parse(JSON.stringify(businessData)),snapshot=items.map(i=>({...productSnapshot(i),quantity:Number(i.quantity)}));
+  if(editingStockInId){const prev=(businessData.stockIns.find(r=>r.id===editingStockInId)||{}).items||[];snapshot.forEach(i=>{const o=prev.find(x=>x.key===i.key);if(o&&o.before!==undefined&&o.before!==null)i.before=o.before;});}
+  else snapshot.forEach(i=>{i.before=Number(next.inventory[i.key]?.quantity)||0;});
   const totalDP=snapshot.reduce((a,i)=>a+i.product.DP*i.quantity,0),totalMRP=snapshot.reduce((a,i)=>a+i.product.MRP*i.quantity,0),totalPV=snapshot.reduce((a,i)=>a+i.product.pv*i.quantity,0);
   let record;
   if(editingStockInId){
@@ -4272,12 +4324,12 @@ function renderSalesHistory(){
     const d=new Date(r.saleDate||r.createdAt),canEdit=saleEditable(r),items=r.items||[],qty=items.reduce((sum,i)=>sum+Number(i.quantity||0)+Number(i.freeQuantity||0),0),pv=items.reduce((sum,i)=>sum+numericValue(i.product?.pv)*Number(i.quantity||0),0),type=(r.saleType||"actual")==="record"?"Record Sale":"Actual Sale";
     const status=salePaymentStatus(r),balance=saleBalance(r),label=status==="paid"?"PAID":status==="partial"?"PARTIALLY PAID":status==="adjustment"?"ADJUSTMENT NEEDED":status==="unpaid"?"UNPAID":"NOT PROVIDED";
     const lines=sortedByProductName(items).map(i=>'<div class="history-product-row">'+escapeHtml(i.product.name)+" · paid "+Number(i.quantity||0)+" · free "+Number(i.freeQuantity||0)+'</div>').join("");
-    const revisions=(r.revisions||[]).map(v=>"Sale edited "+escapeHtml(new Date(v.revisedAt).toLocaleString("en-IN"))+" · previous total "+formatCartMoney(v.previousTotal)).join("<br>"),stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN"),detailsId="sale-history-details-"+index,border=status==="paid"?"#9bc9a8":status==="partial"||status==="adjustment"?"#d6b36a":"#e0a5a0";
-    const extraDetails='<small>'+items.length+' product types · '+qty+' total quantity · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small><small>Amount given: '+formatCartMoney(salePaidAmount(r))+' · Balance: '+formatCartMoney(balance)+'</small>'+(revisions?'<small>'+revisions+'</small>':'');
+    const revisions=saleEditLines(r),stamp=Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN"),detailsId="sale-history-details-"+index,border=status==="paid"?"#9bc9a8":status==="partial"||status==="adjustment"?"#d6b36a":"#e0a5a0";
+    const extraDetails='<small>'+items.length+' product types · '+qty+' total quantity · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small><small>Amount given: '+formatCartMoney(salePaidAmount(r))+' · Balance: '+formatCartMoney(balance)+'</small>'+revisions;
     const actions='<div class="business-actions"><button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button>'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button type="button" data-sale-action="track" data-sale-id="'+escapeHtml(r.id)+'">Track Amount</button><button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div>';
     const paidCompact=status==="paid";
-    const summary=paidCompact?'<span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+'</small><small>'+type+' · Payment: '+label+'</small><small>Sale Amount: '+formatCartMoney(r.total)+'</small></span>':'<span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+' · '+type+' · Payment: '+label+'</small><small>'+items.length+' product types · '+qty+' total quantity · Amount sold: '+formatCartMoney(r.total)+' · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small><small>Amount given: '+formatCartMoney(salePaidAmount(r))+' · Balance: '+formatCartMoney(balance)+'</small>'+(revisions?'<small>'+revisions+'</small>':'')+'</span>';
-    const expandedContent=paidCompact?extraDetails+lines+actions:lines;
+    const summary=paidCompact?'<span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+'</small><small>'+type+' · Payment: '+label+'</small><small>Sale Amount: '+formatCartMoney(r.total)+'</small></span>':'<span><strong>'+escapeHtml(r.customerName||"Sale")+'</strong><small>'+escapeHtml(stamp)+' · '+type+' · Payment: '+label+'</small><small>'+items.length+' product types · '+qty+' total quantity · Amount sold: '+formatCartMoney(r.total)+' · Total PV: '+pv.toLocaleString("en-IN",{maximumFractionDigits:2})+'</small><small>Amount given: '+formatCartMoney(salePaidAmount(r))+' · Balance: '+formatCartMoney(balance)+'</small></span>';
+    const expandedContent=paidCompact?extraDetails+lines+actions:lines+revisions;
     return '<article class="history-card" data-payment-status="'+status+'" style="border:2.5px solid '+border+'"><button type="button" class="history-summary-toggle" data-history-toggle aria-expanded="false" aria-controls="'+detailsId+'">'+summary+'<span class="history-chevron" aria-hidden="true">＋</span></button><div class="history-detail" id="'+detailsId+'" hidden>'+expandedContent+'</div>'+(paidCompact?'': '<button type="button" class="secondary history-share-button" data-history-share="sale" data-history-id="'+escapeHtml(r.id)+'">Share this Sale PDF</button><div class="business-actions">'+(canEdit?'<button data-sale-action="edit" data-sale-id="'+escapeHtml(r.id)+'">Edit / Return</button>':'')+'<button type="button" data-sale-action="track" data-sale-id="'+escapeHtml(r.id)+'">Track Amount</button><button class="danger-action" data-sale-action="delete" data-sale-id="'+escapeHtml(r.id)+'">Delete</button></div>')+'</article>';
   }).join(""):'<div class="business-muted">No sales recorded yet.</div>';
   limitListToThreeHistoryCards(el);
@@ -4536,7 +4588,7 @@ function customerSaleBlock(sale){
     +(canEdit?iconButton("pen","Edit or return sale",'data-sale-action="edit" data-sale-id="'+id+'"'):"")
     +iconButton("trash","Delete sale",'data-sale-action="delete" data-sale-id="'+id+'"',"danger")+'</div>';
   return '<div class="customer-sale" data-payment-status="'+status+'" data-sale-key="'+id+'"><div class="customer-sale-head"><button type="button" class="customer-sale-toggle" data-sale-toggle aria-expanded="'+open+'"><span class="customer-sale-date">'+escapeHtml(formatCustomerDate(sale.saleDate||sale.createdAt))+'</span> <span class="customer-badge" data-payment-status="'+status+'">'+salePaymentLabel(status)+'</span><span class="customer-sale-amount">'+formatCartMoney(sale.total)+'</span></button>'+actions+'</div>'
-    +'<div class="customer-sale-body"'+(open?"":" hidden")+'>'+lines+'<small class="customer-line-meta">Paid '+formatCartMoney(salePaidAmount(sale))+' · Due '+formatCartMoney(Math.max(0,balance))+'</small>'+(entries?'<small class="customer-line-meta">Payments: '+entries+'</small>':'')+'</div></div>';
+    +'<div class="customer-sale-body"'+(open?"":" hidden")+'>'+lines+'<small class="customer-line-meta">Paid '+formatCartMoney(salePaidAmount(sale))+' · Due '+formatCartMoney(Math.max(0,balance))+'</small>'+(entries?'<small class="customer-line-meta">Payments: '+entries+'</small>':'')+saleEditLines(sale)+'</div></div>';
 }
 function renderCustomers(){
   const el=$("customersList");if(!el)return;
@@ -4843,6 +4895,45 @@ function runDataChecks(data,opts){
   }
   const count=l=>items.filter(i=>i.level===l).length;
   return {items,errors:count("error"),warnings:count("warn"),ok:count("ok")};
+}
+// STOCK TRAIL (before -> after per stock-in line) and SALE EDIT DIFFS (read-only).
+function buildStockTrail(data){
+  const events=[];
+  for(const r of data.stockIns||[])events.push({t:new Date(r.createdAt).getTime()||0,o:0,type:"in",r});
+  for(const c of data.stockClears||[])events.push({t:new Date(c.createdAt).getTime()||0,o:1,type:"clear"});
+  for(const sl of data.sales||[])if((sl.saleType||"actual")==="actual"||sl.stockDeducted===true)events.push({t:new Date(sl.createdAt).getTime()||0,o:2,type:"out",r:sl});
+  events.sort((a,b)=>a.t-b.t||a.o-b.o);
+  const run={},trail={};
+  for(const e of events){
+    if(e.type==="clear"){for(const k of Object.keys(run))run[k]=0;continue;}
+    if(e.type==="out"){for(const i of e.r.items||[])run[i.key]=(run[i.key]||0)-((Number(i.quantity)||0)+(Number(i.freeQuantity)||0));continue;}
+    const rec={};
+    for(const i of e.r.items||[]){
+      const q=Number(i.quantity)||0,exact=i.before!==undefined&&i.before!==null&&Number.isFinite(Number(i.before));
+      const before=exact?Number(i.before):(run[i.key]||0);
+      rec[i.key]={before,after:before+q,approx:!exact};
+      run[i.key]=before+q;
+    }
+    trail[e.r.id]=rec;
+  }
+  return trail;
+}
+function diffSaleRevision(sale,index){
+  const revs=Array.isArray(sale&&sale.revisions)?sale.revisions:[],v=revs[index];
+  if(!v)return null;
+  const next=revs[index+1],afterItems=next?next.previousItems:sale.items,afterTotal=next?next.previousTotal:sale.total;
+  const afterType=next?next.previousSaleType:sale.saleType,afterDate=next?next.previousSaleDate:(sale.saleDate||sale.createdAt);
+  const map=arr=>{const m=new Map();for(const i of arr||[])m.set(i.key,i);return m;};
+  const b=map(v.previousItems),a=map(afterItems),changes=[];
+  const nm=i=>String(i&&i.product&&i.product.name||i&&i.key||"");
+  for(const [k,bi] of b){
+    const ai=a.get(k),bp=Number(bi.quantity)||0,bf=Number(bi.freeQuantity)||0;
+    if(!ai)changes.push({type:"removed",name:nm(bi),paidBefore:bp,freeBefore:bf});
+    else{const ap=Number(ai.quantity)||0,af=Number(ai.freeQuantity)||0;if(ap!==bp||af!==bf)changes.push({type:"changed",name:nm(ai),paidBefore:bp,paidAfter:ap,freeBefore:bf,freeAfter:af});}
+  }
+  for(const [k,ai] of a)if(!b.has(k))changes.push({type:"added",name:nm(ai),paidAfter:Number(ai.quantity)||0,freeAfter:Number(ai.freeQuantity)||0});
+  changes.sort((x,y)=>x.name.localeCompare(y.name,"en",{sensitivity:"base"}));
+  return {revisedAt:v.revisedAt,totalBefore:Number(v.previousTotal)||0,totalAfter:Number(afterTotal)||0,typeBefore:v.previousSaleType||"actual",typeAfter:afterType||"actual",dateBefore:v.previousSaleDate||"",dateAfter:afterDate||"",changes};
 }
 function saleEditable(sale){
   return Date.now()-new Date(sale?.createdAt).getTime()<=7*86400000||salePaymentStatus(sale)!=="paid";
