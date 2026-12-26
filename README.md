@@ -452,7 +452,7 @@ A duplicate click listener had been attached to the theme button. One click coul
 ## Stock before/after and sale edit history
 
 - Every product line in a saved stock-in shows the stock before and after that entry, for example `4 → 7`. New entries store the exact "before" quantity; entries without a stored value are rebuilt from the records by replaying stock-ins, sales and Clear Stock in date order. Only the oldest entry of each product (nothing recorded before it) is shown with a `~` as an estimate; everything after it is calculated exactly from the records. The Stock-in Cart shows the same preview live (`5 → 9`) before you save.
-- Each edit of a sale is one line ("Edited 6 Nov 2026, 3:30 pm · 3 changes") in the Customers panel and in Sale History. Tapping it opens a compact Product / Before → After list of the whole sale in the same size as stock entry lines: changed products first (marked changed, added or removed, with paid and free shown separately), unchanged products dimmed, then any total, type or date change. Both features are read-only views of data the app already keeps.
+- Each edit of a sale is one line ("Edited 6 Nov 2026, 3:30 pm · 3 changes") in the Customers panel and in Sale History. Tapping it opens a popup with the changes made in that edit (added, removed or changed products, paid and free shown separately, plus any total, type or date change) followed by the full product list after that edit. Each edit starts from the previous edit's list and the last edit's list is the same as the sale card. A "Created … · N products" line above the edit lines shows the starting point.
 
 ## Important operating notes
 

@@ -826,3 +826,8 @@ or live D1 state; verify those independently.
 ## Edit popup (updated)
 - The "What was edited" popup lists every product of the sale (changed lines first, unchanged ones dimmed) as "before -> after" in the same compact
   row style as stock entries. Free quantities show as "free 0 -> 1". diffSaleRevision returns `same` (unchanged lines) besides `changes`. APP_VERSION 2026.12.26-3.
+
+## Edit popup v3 (changes + final list)
+- Popup = "Changes in this edit" (before -> after rows) + "Products after this edit" (full list; the last edit is labelled "Same as sale card").
+  diffSaleRevision.afterList for edit N equals revisions[N+1].previousItems, or sale.items for the last edit. The card shows a "Created ... · N products" line
+  (N = revisions[0].previousItems). When changing the dialog, edit inside openSaleEditDialog only: other dialogs use similar innerHTML lines. APP_VERSION 2026.12.27-1.
