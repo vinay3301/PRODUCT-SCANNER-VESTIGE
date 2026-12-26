@@ -1700,6 +1700,54 @@ test("Reliability: libraries load on demand, service worker is registered, versi
   assert.ok(sw.includes("cdn.jsdelivr.net") && sw.includes("product-scanner-v3"));
 });
 
+test("Stock trail: stored 'before' is exact, older entries are replayed as approximate, clears reset", () => {
+  const x = createHarness();
+  const prod = n => ({ name: n, DP: 100, MRP: 150, pv: 1 });
+  const line = (key, quantity, freeQuantity = 0, before) => Object.assign({ key, product: prod(key), quantity, freeQuantity }, before === undefined ? {} : { before });
+  const data = {
+    schemaVersion: 1, inventory: {},
+    stockIns: [
+      { id: "A", createdAt: "2026-11-01T10:00:00Z", items: [line("p1", 10)] },
+      { id: "B", createdAt: "2026-11-10T10:00:00Z", items: [line("p1", 5, 0, 4)] },
+      { id: "C", createdAt: "2026-11-20T10:00:00Z", items: [line("p1", 3)] }
+    ],
+    sales: [{ id: "s1", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", items: [line("p1", 4, 2)] },
+            { id: "s2", saleType: "record", stockDeducted: false, createdAt: "2026-11-06T10:00:00Z", items: [line("p1", 99)] }],
+    stockClears: [{ id: "c", createdAt: "2026-11-15T10:00:00Z" }]
+  };
+  const before = JSON.stringify(data), t = x.context.buildStockTrail(data);
+  assert.equal(JSON.stringify(data), before);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(t.A.p1)), { before: 0, after: 10, approx: true });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(t.B.p1)), { before: 4, after: 9, approx: false }, "10-4-2=4 matches stored before");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(t.C.p1)), { before: 0, after: 3, approx: true }, "clear resets to zero");
+});
+
+test("Sale edit diff: added, removed, changed lines, and later edits use the next revision as 'after'", () => {
+  const x = createHarness();
+  const it = (key, q, f = 0) => ({ key, product: { name: key.toUpperCase() }, quantity: q, freeQuantity: f });
+  const sale = {
+    id: "s", total: 500, saleType: "actual", saleDate: "2026-11-05", items: [it("a", 1), it("c", 2)],
+    revisions: [
+      { revisedAt: "2026-11-06T10:00:00Z", previousTotal: 300, previousItems: [it("a", 3), it("b", 1)], previousSaleType: "actual", previousSaleDate: "2026-11-05" },
+      { revisedAt: "2026-11-07T10:00:00Z", previousTotal: 450, previousItems: [it("a", 2, 1), it("c", 2)], previousSaleType: "actual", previousSaleDate: "2026-11-05" }
+    ]
+  };
+  const d0 = JSON.parse(JSON.stringify(x.context.diffSaleRevision(sale, 0)));
+  assert.equal(d0.totalBefore, 300); assert.equal(d0.totalAfter, 450);
+  assert.deepStrictEqual(d0.changes.map(c => c.type + ":" + c.name), ["changed:A", "removed:B", "added:C"]);
+  const d1 = JSON.parse(JSON.stringify(x.context.diffSaleRevision(sale, 1)));
+  assert.equal(d1.totalAfter, 500);
+  assert.deepStrictEqual(d1.changes.map(c => c.type + ":" + c.name), ["changed:A"]);
+  assert.equal(x.context.diffSaleRevision(sale, 5), null);
+  assert.equal(x.context.diffSaleRevision({ id: "n" }, 0), null);
+});
+
+test("Stock before/after and edit history UI hooks exist", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const needle of ["buildStockTrail(businessData)", "stockCartBefore(", 'class="stock-ba', "saleEditLines(", "data-edit-sale", 'id="saleEditDialog"'.replace('id="', '').replace('"', '')]) assert.ok(html.includes(needle), needle);
+  assert.ok(/i\.before=Number\(next\.inventory\[i\.key\]\?\.quantity\)\|\|0/.test(html), "new stock-in stores before");
+});
+
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {
