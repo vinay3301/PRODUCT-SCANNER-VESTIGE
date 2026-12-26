@@ -477,9 +477,13 @@ main {
 .cart-item-prices .stock-ba{margin-left:0}
 .edit-lines{display:grid;gap:4px;margin-top:6px}
 .edit-line{display:block;width:100%;text-align:left;font-size:12px;font-weight:600;padding:6px 9px;border-radius:9px;background:var(--secondary-bg);color:var(--subtle-text);border:1px solid var(--line);min-height:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.edit-change{padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:var(--secondary-bg);display:grid;gap:2px}
-.edit-change small{color:var(--subtle-text)}
-.edit-added strong{color:var(--green)}.edit-removed strong{color:#b3261e}
+.edit-head{display:flex;justify-content:space-between;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--subtle-text);padding:0 2px 4px;border-bottom:1px solid var(--line)}
+.edit-rows{max-height:50vh;overflow:auto;margin-bottom:10px}
+.edit-row{font-size:13px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.edit-row em{font-style:normal;font-size:11px;font-weight:700;color:var(--subtle-text)}
+.edit-row.edit-same{opacity:.6}
+.edit-row.edit-added .stock-ba{color:var(--green)}
+.edit-row.edit-removed .stock-ba{color:#b3261e}
 .edit-extra{font-size:13px;font-weight:650;margin:10px 0 0}
 .ws-divider{border-top:1px solid var(--line);margin:8px 0}
 .ws-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
@@ -3576,7 +3580,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.26-2";
+const APP_VERSION="2026.12.26-3";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -3639,19 +3643,20 @@ function openSaleEditDialog(saleId,index){
   let dialog=$("saleEditDialog");
   if(!dialog){dialog=document.createElement("div");dialog.id="saleEditDialog";dialog.className="history-share-dialog";dialog.hidden=true;document.body.appendChild(dialog);}
   const when=new Date(d.revisedAt),stamp=Number.isNaN(when.getTime())?"":when.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
-  const q=(label,b,a)=>b===a?label+" "+a:label+" "+b+" → "+a;
+  const pair=(b,a)=>b+" → "+a;
+  const both=(pb,pa,fb,fa)=>pair(pb,pa)+((fb||fa)?" · free "+pair(fb,fa):"");
+  const row=(name,right,tag,cls)=>'<div class="history-product-row edit-row '+cls+'"><span>'+escapeHtml(name)+(tag?' <em>'+tag+'</em>':'')+'</span><span class="stock-ba">'+right+'</span></div>';
   const rows=d.changes.map(c=>{
-    let text;
-    if(c.type==="added")text="Added · paid "+c.paidAfter+(c.freeAfter?" · free "+c.freeAfter:"");
-    else if(c.type==="removed")text="Removed · was paid "+c.paidBefore+(c.freeBefore?" · free "+c.freeBefore:"");
-    else text=q("paid",c.paidBefore,c.paidAfter)+(c.freeBefore||c.freeAfter?" · "+q("free",c.freeBefore,c.freeAfter):"");
-    return '<div class="edit-change edit-'+c.type+'"><strong>'+escapeHtml(c.name)+'</strong><small>'+escapeHtml(text)+'</small></div>';
-  }).join("")||'<div class="business-muted">No product quantities changed.</div>';
+    if(c.type==="added")return row(c.name,both("—",c.paidAfter,0,c.freeAfter),"added","edit-added");
+    if(c.type==="removed")return row(c.name,both(c.paidBefore,"removed",c.freeBefore,0),"removed","edit-removed");
+    return row(c.name,both(c.paidBefore,c.paidAfter,c.freeBefore,c.freeAfter),"changed","edit-changed");
+  }).join("")+(d.same||[]).map(c=>row(c.name,both(c.paid,c.paid,c.free,c.free),"","edit-same")).join("");
+  const body=rows||'<div class="business-muted">No products in this sale.</div>';
   const extra=[];
   if(d.totalBefore!==d.totalAfter)extra.push("Sale total: "+formatCartMoney(d.totalBefore)+" → "+formatCartMoney(d.totalAfter));
   if(d.typeBefore!==d.typeAfter)extra.push("Sale type: "+d.typeBefore+" → "+d.typeAfter);
   if(d.dateBefore&&d.dateAfter&&String(d.dateBefore)!==String(d.dateAfter))extra.push("Sale date: "+formatCustomerDate(d.dateBefore)+" → "+formatCustomerDate(d.dateAfter));
-  dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="seTitle"><h3 id="seTitle">What was edited</h3><p class="ws-note">'+escapeHtml((sale.customerName||"Sale")+" · edited "+stamp)+'</p><div class="chk-list">'+rows+'</div>'+(extra.length?'<p class="edit-extra">'+extra.map(escapeHtml).join("<br>")+'</p>':"")+'<div class="app-dialog-actions"><button type="button" class="app-dialog-confirm" id="seClose">Close</button></div></div>';
+  dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="seTitle"><h3 id="seTitle">What was edited</h3><p class="ws-note">'+escapeHtml((sale.customerName||"Sale")+" · edited "+stamp)+'</p><div class="edit-head"><span>Product</span><span>Before → After</span></div><div class="edit-rows">'+body+'</div>'+(extra.length?'<p class="edit-extra">'+extra.map(escapeHtml).join("<br>")+'</p>':"")+'<div class="app-dialog-actions"><button type="button" class="app-dialog-confirm" id="seClose">Close</button></div></div>';
   const close=()=>{dialog.hidden=true;};
   $("seClose").addEventListener("click",close);
   dialog.onclick=e=>{if(e.target===dialog)close();};
@@ -4935,8 +4940,11 @@ function diffSaleRevision(sale,index){
     else{const ap=Number(ai.quantity)||0,af=Number(ai.freeQuantity)||0;if(ap!==bp||af!==bf)changes.push({type:"changed",name:nm(ai),paidBefore:bp,paidAfter:ap,freeBefore:bf,freeAfter:af});}
   }
   for(const [k,ai] of a)if(!b.has(k))changes.push({type:"added",name:nm(ai),paidAfter:Number(ai.quantity)||0,freeAfter:Number(ai.freeQuantity)||0});
-  changes.sort((x,y)=>x.name.localeCompare(y.name,"en",{sensitivity:"base"}));
-  return {revisedAt:v.revisedAt,totalBefore:Number(v.previousTotal)||0,totalAfter:Number(afterTotal)||0,typeBefore:v.previousSaleType||"actual",typeAfter:afterType||"actual",dateBefore:v.previousSaleDate||"",dateAfter:afterDate||"",changes};
+  const same=[];
+  for(const [k,bi] of b){const ai=a.get(k);if(ai&&(Number(ai.quantity)||0)===(Number(bi.quantity)||0)&&(Number(ai.freeQuantity)||0)===(Number(bi.freeQuantity)||0))same.push({name:nm(ai),paid:Number(ai.quantity)||0,free:Number(ai.freeQuantity)||0});}
+  const byName=(x,y)=>x.name.localeCompare(y.name,"en",{sensitivity:"base"});
+  changes.sort(byName);same.sort(byName);
+  return {revisedAt:v.revisedAt,totalBefore:Number(v.previousTotal)||0,totalAfter:Number(afterTotal)||0,typeBefore:v.previousSaleType||"actual",typeAfter:afterType||"actual",dateBefore:v.previousSaleDate||"",dateAfter:afterDate||"",changes,same};
 }
 function saleEditable(sale){
   return Date.now()-new Date(sale?.createdAt).getTime()<=7*86400000||salePaymentStatus(sale)!=="paid";

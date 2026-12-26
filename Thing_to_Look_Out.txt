@@ -822,3 +822,7 @@ or live D1 state; verify those independently.
 - Sale edit lines come from sale.revisions (revisedAt, previousTotal, previousItems, previousSaleType, previousSaleDate). diffSaleRevision uses the
   next revision's previous* values (or the current sale) as the "after" side, so keep writing all of those fields when a sale is edited.
 - The click handler for [data-edit-sale] is registered once in the init block (capture phase); APP_VERSION bumped to 2026.12.26-1.
+
+## Edit popup (updated)
+- The "What was edited" popup lists every product of the sale (changed lines first, unchanged ones dimmed) as "before -> after" in the same compact
+  row style as stock entries. Free quantities show as "free 0 -> 1". diffSaleRevision returns `same` (unchanged lines) besides `changes`. APP_VERSION 2026.12.26-3.
