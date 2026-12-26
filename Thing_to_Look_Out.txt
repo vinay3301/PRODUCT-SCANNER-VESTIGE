@@ -818,7 +818,7 @@ or live D1 state; verify those independently.
 ## Stock before/after and sale edit history
 - New stock-in lines store `before` (stock quantity before the entry). Never strip it. Editing a stock-in keeps each line's old `before`;
   later entries are not shifted, so after an edit of an old entry a later entry's stored "before" can differ from the true figure.
-- Lines without `before` are estimated by buildStockTrail (replay of stock-ins, deducting sales and Clear Stock) and shown with "~".
+- Lines without `before` are calculated by buildStockTrail (replay of stock-ins, deducting sales and Clear Stock). Only a product's first entry before any Clear Stock has an unknown opening quantity and is shown with "~"; later ones are exact.
 - Sale edit lines come from sale.revisions (revisedAt, previousTotal, previousItems, previousSaleType, previousSaleDate). diffSaleRevision uses the
   next revision's previous* values (or the current sale) as the "after" side, so keep writing all of those fields when a sale is edited.
 - The click handler for [data-edit-sale] is registered once in the init block (capture phase); APP_VERSION bumped to 2026.12.26-1.

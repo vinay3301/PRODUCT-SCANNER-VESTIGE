@@ -3576,7 +3576,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.26-1";
+const APP_VERSION="2026.12.26-2";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -4903,15 +4903,18 @@ function buildStockTrail(data){
   for(const c of data.stockClears||[])events.push({t:new Date(c.createdAt).getTime()||0,o:1,type:"clear"});
   for(const sl of data.sales||[])if((sl.saleType||"actual")==="actual"||sl.stockDeducted===true)events.push({t:new Date(sl.createdAt).getTime()||0,o:2,type:"out",r:sl});
   events.sort((a,b)=>a.t-b.t||a.o-b.o);
-  const run={},trail={};
+  const run={},trail={},known=new Set();let cleared=false;
   for(const e of events){
-    if(e.type==="clear"){for(const k of Object.keys(run))run[k]=0;continue;}
+    if(e.type==="clear"){for(const k of Object.keys(run))run[k]=0;cleared=true;continue;}
     if(e.type==="out"){for(const i of e.r.items||[])run[i.key]=(run[i.key]||0)-((Number(i.quantity)||0)+(Number(i.freeQuantity)||0));continue;}
     const rec={};
     for(const i of e.r.items||[]){
       const q=Number(i.quantity)||0,exact=i.before!==undefined&&i.before!==null&&Number.isFinite(Number(i.before));
       const before=exact?Number(i.before):(run[i.key]||0);
-      rec[i.key]={before,after:before+q,approx:!exact};
+      // Only the first ever entry of a product (no earlier record, no Clear Stock) has an unknown opening quantity.
+      const approx=!exact&&!known.has(i.key)&&!cleared;
+      known.add(i.key);
+      rec[i.key]={before,after:before+q,approx};
       run[i.key]=before+q;
     }
     trail[e.r.id]=rec;
