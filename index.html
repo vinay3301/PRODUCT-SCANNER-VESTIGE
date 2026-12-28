@@ -489,6 +489,13 @@ main {
 .edit-row.edit-added .stock-ba{color:var(--green)}
 .edit-row.edit-removed .stock-ba{color:#b3261e}
 .edit-extra{font-size:13px;font-weight:650;margin:10px 0 0}
+.stock-row-btn{width:100%;text-align:left;font:inherit;color:inherit;background:var(--secondary-bg);border:1px solid var(--line);cursor:pointer}
+.pt-count{display:flex;gap:10px;align-items:center;margin:6px 0}.pt-count label{margin:0;font-size:13px;font-weight:700;white-space:nowrap}.pt-count input{margin:0;min-width:0;flex:1}
+.pt-diff{font-size:13px;font-weight:700;margin:4px 0 8px;min-height:1em}.pt-diff.ok{color:var(--green)}.pt-diff.bad{color:#b3261e}
+.pt-note{font-size:12px;font-weight:600;color:#b3261e;margin:0 0 8px}
+.pt-rows{max-height:42vh}.pt-row small{display:block;font-size:11px;color:var(--subtle-text);font-weight:500}
+.pt-row.pt-edit span:first-child,.pt-row.pt-clear span:first-child{font-weight:600}
+.pt-row .stock-ba{color:var(--green)}.pt-row.pt-sale .stock-ba,.pt-row.pt-clear .stock-ba{color:#b3261e}
 .ws-divider{border-top:1px solid var(--line);margin:8px 0}
 .ws-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .ws-two button{min-height:42px;font-size:13px}
@@ -1910,6 +1917,7 @@ async function initializeAppForIdentity(){
   }
   $("topSellersBtn").addEventListener("click",showTopSellers);
   $("checkDataBtn").addEventListener("click",openDataCheckDialog);
+  document.addEventListener("click",event=>{const b=event.target.closest("[data-trail-key]");if(b)openProductTrailDialog(b.dataset.trailKey);});
   document.addEventListener("click",event=>{const b=event.target.closest("[data-edit-sale]");if(b){event.stopPropagation();openSaleEditDialog(b.dataset.editSale,Number(b.dataset.editIndex));}},true);
   $("appVersion").textContent="App version "+APP_VERSION;
   renderCloudUsage();
@@ -3584,7 +3592,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.27-1";
+const APP_VERSION="2026.12.28-1";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -3667,6 +3675,29 @@ function openSaleEditDialog(saleId,index){
   dialog.onclick=e=>{if(e.target===dialog)close();};
   dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
   dialog.hidden=false;$("seClose").focus();
+}
+function openProductTrailDialog(key){
+  const tr=buildProductTrail(businessData,key);
+  let dialog=$("productTrailDialog");
+  if(!dialog){dialog=document.createElement("div");dialog.id="productTrailDialog";dialog.className="history-share-dialog";dialog.hidden=true;document.body.appendChild(dialog);}
+  const fmt=t=>{const d=new Date(t);return Number.isNaN(d.getTime())||!t?"":d.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});};
+  const rows=tr.rows.map(r=>'<div class="history-product-row edit-row pt-row pt-'+r.kind+'"><span>'+escapeHtml(r.label)+'<small>'+escapeHtml(fmt(r.time)+(r.note?" · "+r.note:"")+(r.flag&&r.flag!=="edit"?" · "+r.flag:""))+'</small></span><span class="stock-ba">'+(r.delta>0?"+":"")+r.delta+' → '+r.balance+'</span></div>').join("")||'<div class="business-muted">No movements recorded for this product.</div>';
+  const notes=[];
+  if(!tr.matches)notes.push("Records add up to "+tr.recordsQty+" but the app shows "+tr.appQty+". Something changed this product without a record.");
+  if(tr.untracked)notes.push("Stock was last changed on "+fmt(tr.untracked)+" with no sale or stock-in on record (for example a sale that was deleted).");
+  dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="ptTitle"><h3 id="ptTitle">'+escapeHtml(tr.name)+'</h3><p class="ws-note">App stock: <strong>'+tr.appQty+'</strong></p><div class="pt-count"><label for="ptCount">Physical count</label><input id="ptCount" type="number" inputmode="numeric" min="0" placeholder="Enter count"></div><p class="pt-diff" id="ptDiff"></p>'+(notes.length?'<p class="pt-note">'+notes.map(escapeHtml).join("<br>")+'</p>':"")+'<div class="edit-head"><span>Movement</span><span>Change → Balance</span></div><div class="edit-rows pt-rows">'+rows+'</div><div class="app-dialog-actions"><button type="button" class="app-dialog-confirm" id="ptClose">Close</button></div></div>';
+  const close=()=>{dialog.hidden=true;};
+  $("ptClose").addEventListener("click",close);
+  $("ptCount").addEventListener("input",()=>{
+    const raw=$("ptCount").value,box=$("ptDiff");
+    if(raw===""){box.textContent="";box.className="pt-diff";return;}
+    const diff=Number(raw)-tr.appQty;
+    box.className="pt-diff "+(diff===0?"ok":"bad");
+    box.textContent=diff===0?"Matches the app.":"Difference: "+(diff>0?"+":"")+diff+" ("+(diff<0?"shelf has "+(-diff)+" fewer than the app":"shelf has "+diff+" more than the app")+")";
+  });
+  dialog.onclick=e=>{if(e.target===dialog)close();};
+  dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
+  dialog.hidden=false;
 }
 function catalogueProductFor(row){
   const key=normalizeText(row.name);
@@ -4023,7 +4054,7 @@ function renderInventory(){
   const t=getInventoryTotals();$("stockDpValue").textContent=formatCartMoney(t.dp);$("stockPvValue").textContent=t.pv.toLocaleString("en-IN",{maximumFractionDigits:2});
   const el=$("stockList");if(el&&!el.classList.contains("hidden")){
     const rows=Object.entries(businessData.inventory).filter(([,v])=>Number(v.quantity)>0).sort(compareProductEntriesByName);
-    el.innerHTML=rows.length?rows.map(([k,v])=>'<div class="business-row"><div><strong>'+escapeHtml(v.product.name)+'</strong><small>DP '+escapeHtml(formatMoney(v.product.DP))+' · PV '+escapeHtml(v.product.pv??0)+'</small></div><strong class="stock-quantity-value">Qty '+Number(v.quantity)+'</strong></div>').join(""):'<div class="business-muted">No products are currently in stock.</div>';
+    el.innerHTML=rows.length?rows.map(([k,v])=>'<button type="button" class="business-row stock-row-btn" data-trail-key="'+escapeHtml(k)+'" aria-label="Show movements of '+escapeHtml(v.product.name)+'"><div><strong>'+escapeHtml(v.product.name)+'</strong><small>DP '+escapeHtml(formatMoney(v.product.DP))+' · PV '+escapeHtml(v.product.pv??0)+'</small></div><strong class="stock-quantity-value">Qty '+Number(v.quantity)+'</strong></button>').join(""):'<div class="business-muted">No products are currently in stock.</div>';
     limitListToTen(el);
   }renderSaleProductOptions();updateCheckoutButton();
 }
@@ -4950,6 +4981,41 @@ function diffSaleRevision(sale,index){
   const byName=(x,y)=>x.name.localeCompare(y.name,"en",{sensitivity:"base"});
   changes.sort(byName);same.sort(byName);
   return {revisedAt:v.revisedAt,totalBefore:Number(v.previousTotal)||0,totalAfter:Number(afterTotal)||0,typeBefore:v.previousSaleType||"actual",typeAfter:afterType||"actual",dateBefore:v.previousSaleDate||"",dateAfter:afterDate||"",changes,same,afterList:(afterItems||[]).map(i=>({name:nm(i),paid:Number(i.quantity)||0,free:Number(i.freeQuantity)||0})).sort(byName),beforeCount:(v.previousItems||[]).length,isLast:!next};
+}
+// PRODUCT TRAIL: every stock movement of one product, in date order, with a running balance (read-only).
+function buildProductTrail(data,key){
+  const units=i=>(Number(i&&i.quantity)||0)+(Number(i&&i.freeQuantity)||0);
+  const sumOf=(items)=>(items||[]).filter(i=>i.key===key).reduce((n,i)=>n+units(i),0);
+  const freeOf=(items)=>(items||[]).filter(i=>i.key===key).reduce((n,i)=>n+(Number(i.freeQuantity)||0),0);
+  const ms=v=>new Date(v).getTime()||0,events=[];
+  for(const r of data.stockIns||[]){
+    const q=(r.items||[]).filter(i=>i.key===key).reduce((n,i)=>n+(Number(i.quantity)||0),0);
+    if(!q)continue;
+    const edited=r.updatedAt&&ms(r.updatedAt)-ms(r.createdAt)>60000;
+    events.push({t:ms(r.createdAt),o:0,kind:"in",label:"Stock-in: "+(r.name||"entry"),delta:q,flag:edited?"entry edited later":"",combined:Array.isArray(r.mergedFrom)&&r.mergedFrom.length>0});
+  }
+  for(const c of data.stockClears||[])events.push({t:ms(c.createdAt),o:1,kind:"clear",label:"Clear Stock",delta:null});
+  for(const s of data.sales||[]){
+    if(!((s.saleType||"actual")==="actual"||s.stockDeducted===true))continue;
+    const revs=(Array.isArray(s.revisions)?s.revisions:[]).slice().sort((a,b)=>ms(a.revisedAt)-ms(b.revisedAt));
+    const who=s.customerName||"Customer";
+    const first=revs.length?revs[0].previousItems:s.items,u0=sumOf(first);
+    if(u0)events.push({t:ms(s.createdAt),o:2,kind:"sale",label:"Sale: "+who,delta:-u0,note:freeOf(first)?"incl. "+freeOf(first)+" free":"",saleId:s.id});
+    revs.forEach((r,j)=>{
+      const after=j+1<revs.length?revs[j+1].previousItems:s.items,d=sumOf(after)-sumOf(r.previousItems);
+      if(d)events.push({t:ms(r.revisedAt),o:3,kind:"edit",label:"Sale edited: "+who,delta:-d,note:d<0?"returned "+(-d)+" to stock":"took "+d+" more",flag:"edit",saleId:s.id});
+    });
+  }
+  events.sort((a,b)=>a.t-b.t||a.o-b.o);
+  let bal=0;const rows=[];
+  for(const e of events){
+    if(e.kind==="clear"){if(bal===0)continue;e.delta=-bal;}
+    bal+=e.delta;rows.push({time:e.t,kind:e.kind,label:e.label,delta:e.delta,balance:bal,note:e.note||"",flag:e.flag||"",combined:!!e.combined});
+  }
+  const inv=data.inventory&&data.inventory[key],appQty=Number(inv&&inv.quantity)||0;
+  let untracked=null;
+  if(inv&&inv.updatedAt){const t=ms(inv.updatedAt);if(!events.some(e=>Math.abs(e.t-t)<=5000)&&!(data.sales||[]).some(s=>Math.abs(ms(s.updatedAt)-t)<=5000||(s.revisions||[]).some(r=>Math.abs(ms(r.revisedAt)-t)<=5000))&&!(data.stockIns||[]).some(r=>Math.abs(ms(r.updatedAt)-t)<=5000))untracked=t;}
+  return {name:inv&&inv.product&&inv.product.name||key,appQty,recordsQty:bal,matches:bal===appQty,rows,untracked};
 }
 function saleEditable(sale){
   return Date.now()-new Date(sale?.createdAt).getTime()<=7*86400000||salePaymentStatus(sale)!=="paid";

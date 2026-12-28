@@ -1758,6 +1758,57 @@ test("Stock before/after and edit history UI hooks exist", () => {
   assert.ok(/i\.before=Number\(next\.inventory\[i\.key\]\?\.quantity\)\|\|0/.test(html), "new stock-in stores before");
 });
 
+test("Product trail: stock-ins, sales, sale edits and Clear Stock give a running balance that matches the app", () => {
+  const x = createHarness();
+  const prod = n => ({ name: n, DP: 100, MRP: 150, pv: 1 });
+  const it = (q, f = 0) => ({ key: "p1", product: prod("p1"), quantity: q, freeQuantity: f });
+  const data = {
+    schemaVersion: 1,
+    inventory: { p1: { product: prod("p1"), quantity: 7, updatedAt: "2026-11-25T10:00:00Z" } },
+    stockIns: [
+      { id: "A", name: "First", createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-01T10:00:00Z", items: [it(10)] },
+      { id: "B", name: "Second", createdAt: "2026-11-20T10:00:00Z", updatedAt: "2026-11-25T10:00:00Z", items: [it(6)] }
+    ],
+    sales: [
+      { id: "s1", customerName: "Ravi", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", updatedAt: "2026-11-07T10:00:00Z", items: [it(2, 1)],
+        revisions: [{ revisedAt: "2026-11-07T10:00:00Z", previousItems: [it(4, 1)] }] },
+      { id: "s2", customerName: "Rec", saleType: "record", stockDeducted: false, createdAt: "2026-11-06T10:00:00Z", items: [it(50)] }
+    ],
+    stockClears: []
+  };
+  const before = JSON.stringify(data), t = JSON.parse(JSON.stringify(x.context.buildProductTrail(data, "p1")));
+  assert.equal(JSON.stringify(data), before);
+  assert.deepStrictEqual(t.rows.map(r => r.delta + ">" + r.balance), ["10>10", "-5>5", "2>7", "6>13"].map(v => v).slice(0, 0).concat(["10>10", "-5>5", "2>7", "6>13"]));
+  assert.equal(t.rows[1].note, "incl. 1 free");
+  assert.equal(t.rows[2].note, "returned 2 to stock");
+  assert.equal(t.recordsQty, 13);
+  assert.equal(t.matches, false, "app says 7 but records say 13");
+  data.inventory.p1.quantity = 13;
+  assert.equal(x.context.buildProductTrail(data, "p1").matches, true);
+  assert.equal(x.context.buildProductTrail(data, "missing").rows.length, 0);
+});
+
+test("Product trail: Clear Stock zeroes the balance and an unexplained stock change is flagged", () => {
+  const x = createHarness(), prod = { name: "p1", DP: 100, MRP: 150, pv: 1 };
+  const data = {
+    schemaVersion: 1, sales: [],
+    inventory: { p1: { product: prod, quantity: 3, updatedAt: "2026-12-07T17:15:06.179Z" } },
+    stockIns: [{ id: "A", name: "A", createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-01T10:00:00Z", items: [{ key: "p1", product: prod, quantity: 3 }] }],
+    stockClears: []
+  };
+  const t = JSON.parse(JSON.stringify(x.context.buildProductTrail(data, "p1")));
+  assert.ok(t.untracked > 0, "last change has no event behind it");
+  data.stockClears = [{ createdAt: "2026-11-10T10:00:00Z" }];
+  const c = JSON.parse(JSON.stringify(x.context.buildProductTrail(data, "p1")));
+  assert.deepStrictEqual(c.rows.map(r => r.kind + ":" + r.delta + ">" + r.balance), ["in:3>3", "clear:-3>0"]);
+});
+
+test("Product trail UI: stock rows open the popup, no extra panel is added", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const needle of ["data-trail-key", "openProductTrailDialog", "buildProductTrail(businessData,key)", 'id="ptCount"']) assert.ok(html.includes(needle), needle);
+  assert.ok(!/id="productTrail(Panel|Section)"/.test(html));
+});
+
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {
