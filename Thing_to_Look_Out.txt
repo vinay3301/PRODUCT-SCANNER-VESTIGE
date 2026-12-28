@@ -831,3 +831,9 @@ or live D1 state; verify those independently.
 - Popup = "Changes in this edit" (before -> after rows) + "Products after this edit" (full list; the last edit is labelled "Same as sale card").
   diffSaleRevision.afterList for edit N equals revisions[N+1].previousItems, or sale.items for the last edit. The card shows a "Created ... · N products" line
   (N = revisions[0].previousItems). When changing the dialog, edit inside openSaleEditDialog only: other dialogs use similar innerHTML lines. APP_VERSION 2026.12.27-1.
+
+## Product trail popup
+- buildProductTrail(data,key) replays stock-ins, deducting sales (actual or stockDeducted), sale edits (from revisions) and Clear Stock. It must stay in step with
+  how stock is really deducted; if it ever disagrees with inventory for a product, trust inventory and look for a missing record.
+- "untracked" compares inventory.updatedAt with all events (+/-5 s): keep updating updatedAt on every stock change, and keep sale.revisions / stockIn.updatedAt written.
+- Stock rows are buttons ([data-trail-key]); a single delegated click listener in the init block opens the popup. APP_VERSION 2026.12.28-1.

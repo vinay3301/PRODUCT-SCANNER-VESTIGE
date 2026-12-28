@@ -454,6 +454,13 @@ A duplicate click listener had been attached to the theme button. One click coul
 - Every product line in a saved stock-in shows the stock before and after that entry, for example `4 → 7`. New entries store the exact "before" quantity; entries without a stored value are rebuilt from the records by replaying stock-ins, sales and Clear Stock in date order. Only the oldest entry of each product (nothing recorded before it) is shown with a `~` as an estimate; everything after it is calculated exactly from the records. The Stock-in Cart shows the same preview live (`5 → 9`) before you save.
 - Each edit of a sale is one line ("Edited 6 Nov 2026, 3:30 pm · 3 changes") in the Customers panel and in Sale History. Tapping it opens a popup with the changes made in that edit (added, removed or changed products, paid and free shown separately, plus any total, type or date change) followed by the full product list after that edit. Each edit starts from the previous edit's list and the last edit's list is the same as the sale card. A "Created … · N products" line above the edit lines shows the starting point.
 
+## Product trail (tap a product in the stock list)
+
+- Open **View stock list** and tap any product. A popup shows every movement of that product in date order with a running balance: stock-ins, sales (with free units noted), sale edits ("returned 1 to stock" / "took 1 more") and Clear Stock. Entries that were edited after saving are marked.
+- Type your **Physical count** in the popup to see the difference from the app straight away. The count is not saved.
+- The popup warns when the records add up to a different number than the app shows, and when a product's stock was last changed with no sale or stock-in behind it (for example a deleted sale).
+- It only reads existing data and adds no new panel to the page.
+
 ## Important operating notes
 
 - A working internet connection is required to load the product catalogue and external OCR library.
