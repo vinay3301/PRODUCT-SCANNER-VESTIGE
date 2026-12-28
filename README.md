@@ -456,7 +456,7 @@ A duplicate click listener had been attached to the theme button. One click coul
 
 ## Product trail (tap a product in the stock list)
 
-- Open **View stock list** and tap any product. A popup shows every movement of that product in date order with a running balance: stock-ins, sales (with free units noted), sale edits ("returned 1 to stock" / "took 1 more") and Clear Stock. Entries that were edited after saving are marked.
+- Open **View stock list** and tap any product. Products that are now out of stock are listed after the in-stock ones (dimmed, Qty 0) and open the same popup. It shows every movement of that product with a running balance, newest first: stock-ins, sales (with free units noted), sale edits ("returned 1 to stock" / "took 1 more") and Clear Stock. Entries that were edited after saving are marked.
 - Type your **Physical count** in the popup to see the difference from the app straight away. The count is not saved.
 - The popup warns when the records add up to a different number than the app shows, and when a product's stock was last changed with no sale or stock-in behind it (for example a deleted sale).
 - It only reads existing data and adds no new panel to the page.

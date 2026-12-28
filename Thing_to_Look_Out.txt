@@ -837,3 +837,7 @@ or live D1 state; verify those independently.
   how stock is really deducted; if it ever disagrees with inventory for a product, trust inventory and look for a missing record.
 - "untracked" compares inventory.updatedAt with all events (+/-5 s): keep updating updatedAt on every stock change, and keep sale.revisions / stockIn.updatedAt written.
 - Stock rows are buttons ([data-trail-key]); a single delegated click listener in the init block opens the popup. APP_VERSION 2026.12.28-1.
+
+## Product trail: out-of-stock and order
+- The stock list now also lists inventory rows with quantity 0 (dimmed, after the in-stock rows). Do not filter them out again: they are the tap target for the trail of sold-out products.
+- buildProductTrail returns rows oldest first; only the popup reverses them (newest first). APP_VERSION 2026.12.28-2.

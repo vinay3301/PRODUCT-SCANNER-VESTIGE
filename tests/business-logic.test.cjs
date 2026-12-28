@@ -487,12 +487,14 @@ test("Overselling is rejected for Actual Sale without changing stock or history"
   assert.match(x.alerts.at(-1), /Insufficient stock/);
 });
 
-test("Stock List shows only positive quantities and has no direct quantity controls", () => {
+test("Stock List lists in-stock products first, then dimmed out-of-stock ones, with no direct quantity controls", () => {
   const start = html.indexOf("function renderInventory()");
   const end = html.indexOf("\nasync function clearAllStock()", start);
   assert.ok(start >= 0 && end > start, "Could not locate Stock List renderer");
   const source = html.slice(start, end);
-  assert.match(source, /Object\.entries\(businessData\.inventory\)\.filter\(\(\[,v\]\)=>Number\(v\.quantity\)>0\)/);
+  assert.match(source, /filter\(\(\[,v\]\)=>Number\(v\.quantity\)>0\)/);
+  assert.match(source, /filter\(\(\[,v\]\)=>Number\(v\.quantity\)<=0&&v\.product\)/);
+  assert.match(source, /out-of-stock/);
   assert.match(source, /No products are currently in stock/);
   assert.doesNotMatch(source, /data-stock-key|data-stock-delta/);
   assert.doesNotMatch(html, /function adjustStockQuantity\(/);
@@ -1805,7 +1807,7 @@ test("Product trail: Clear Stock zeroes the balance and an unexplained stock cha
 
 test("Product trail UI: stock rows open the popup, no extra panel is added", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  for (const needle of ["data-trail-key", "openProductTrailDialog", "buildProductTrail(businessData,key)", 'id="ptCount"']) assert.ok(html.includes(needle), needle);
+  for (const needle of ["data-trail-key", "openProductTrailDialog", "out-of-stock", "tr.rows.slice().reverse()", "buildProductTrail(businessData,key)", 'id="ptCount"']) assert.ok(html.includes(needle), needle);
   assert.ok(!/id="productTrail(Panel|Section)"/.test(html));
 });
 
