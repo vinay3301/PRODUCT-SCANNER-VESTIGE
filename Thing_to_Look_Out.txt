@@ -841,3 +841,7 @@ or live D1 state; verify those independently.
 ## Product trail: out-of-stock and order
 - The stock list now also lists inventory rows with quantity 0 (dimmed, after the in-stock rows). Do not filter them out again: they are the tap target for the trail of sold-out products.
 - buildProductTrail returns rows oldest first; only the popup reverses them (newest first). APP_VERSION 2026.12.28-2.
+
+## Wholesaler card wording
+- The Owed card reads: big owed number, Bought from wholesaler, - Paid so far, then "Your position" (customers owe +, you owe -, short/ahead line + note). The Excel "Wholesaler" sheet keeps
+  its own labels (Total Stock Amount / Paid so far / Owed to wholesaler); tests pin those. APP_VERSION 2026.12.29-1.
