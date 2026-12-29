@@ -501,10 +501,6 @@ main {
 .ws-sub{margin:4px 0 2px}
 .ws-net{border-top:1px solid var(--line);padding-top:8px;margin-top:4px;font-weight:800}
 .ws-net-note{margin:2px 0 8px}
-.ws-old-dues-btn{width:100%;margin:6px 0}
-.cod-recv{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.cod-recv input,.cod-recv button{margin:0;min-width:0}.cod-recv button{grid-column:1 / -1}
-.cod-left{margin-top:8px}
-.cod-del{padding:4px 10px;min-height:0;font-size:12px}
 .ws-divider{border-top:1px solid var(--line);margin:8px 0}
 .ws-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .ws-two button{min-height:42px;font-size:13px}
@@ -1940,7 +1936,6 @@ async function initializeAppForIdentity(){
     if(event.target.closest("#wholesalerPayBtn")){openWholesalerPayDialog();return;}
     if(event.target.closest("#wholesalerStatementBtn")){shareWholesalerStatement();return;}
     if(event.target.closest("#wholesalerOpeningBtn")){openWholesalerOpeningDialog();return;}
-    if(event.target.closest("#customerOldDuesBtn")){openCustomerOldDuesDialog();return;}
     if(event.target.closest("#wholesalerAckBtn")){acknowledgeWholesalerChanges();return;}
     const edit=event.target.closest("button[data-ws-edit]");
     if(edit){openWholesalerPayDialog(edit.dataset.wsEdit);return;}
@@ -3467,12 +3462,11 @@ function renderWholesalerAccount(){
     (m.advance>0?'<div class="ws-row"><span>Advance paid</span><b>'+money(m.advance)+'</b></div>':'')+
     '<div class="ws-divider"></div>'+
     '<div class="ws-heading ws-sub">Your position</div>'+
-    '<div class="ws-row"><span>Customers owe you'+(m.oldDues>0?'<small>includes '+money(m.oldDues)+' old dues from before the app</small>':'')+'</span><b class="ws-pos">+ '+money(m.customersOwe)+'</b></div>'+
+    '<div class="ws-row"><span>Customers owe you</span><b class="ws-pos">+ '+money(m.customersOwe)+'</b></div>'+
     '<div class="ws-row"><span>You owe wholesaler</span><b class="ws-neg">− '+money(m.owed)+'</b></div>'+
     '<div class="ws-row ws-net"><span>'+(m.net<0?"You are short by":"You are ahead by")+'</span><b class="'+netClass+'">'+money(Math.abs(m.net))+'</b></div>'+
     '<p class="ws-note ws-net-note">'+(m.net<0?"Even if every customer pays you, you would still be short by this amount.":"If every customer pays you, you would have this much left after paying the wholesaler.")+'</p>'+
     '<button type="button" class="ws-pay-btn" id="wholesalerPayBtn">PAY WHOLESALER</button>'+
-    '<button type="button" class="secondary ws-old-dues-btn" id="customerOldDuesBtn">'+(m.oldDues>0?"Customers' old dues · "+money(m.oldDues)+" left":"Customers' old dues (before the app)")+'</button>'+
     '<div class="ws-two"><button type="button" class="secondary" id="wholesalerStatementBtn">Statement PDF</button><button type="button" class="secondary" id="wholesalerOpeningBtn">Opening balance</button></div></div>';
   if(m.unmatchedFree>0)html+='<p class="ws-note">'+m.unmatchedFree+' free unit(s) could not be matched to any stock-in, so no amount was deducted for them.</p>';
   if(!m.entries.length)html+='<p class="ws-note">No stock-ins yet.</p>';
@@ -3541,60 +3535,6 @@ function updateWholesalerPayPreview(){
   if(pv.extra>0)parts.push(formatCartMoney(pv.extra)+" extra will be kept as advance.");
   box.textContent="Applied oldest first: "+(parts.length?parts.join(" · "):"nothing is due, so the whole amount is kept as advance.");
 }
-function openCustomerOldDuesDialog(){
-  let dialog=$("customerOldDuesDialog");
-  if(!dialog){dialog=document.createElement("div");dialog.id="customerOldDuesDialog";dialog.className="history-share-dialog";dialog.hidden=true;document.body.appendChild(dialog);}
-  const money=formatCartMoney,cur=businessData.customerOpening;
-  const got=cur?(cur.received||[]).reduce((n,r)=>n+(Number(r.amount)||0),0):0,left=customerOldDuesRemaining(businessData);
-  const log=cur&&(cur.received||[]).length?'<div class="edit-head"><span>Received so far</span><span>'+money(got)+'</span></div><div class="edit-rows">'+(cur.received||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.createdAt).localeCompare(String(a.createdAt))).map(r=>'<div class="history-product-row edit-row"><span>'+escapeHtml(r.date?formatCustomerDate(r.date):"")+' · <b>'+money(r.amount)+'</b></span><button type="button" class="secondary cod-del" data-cod-del="'+escapeHtml(r.id)+'" aria-label="Delete this received entry">Delete</button></div>').join("")+'</div>':"";
-  dialog.innerHTML='<div class="history-share-panel" role="dialog" aria-modal="true" aria-labelledby="codTitle"><h3 id="codTitle">Customers\' old dues</h3><p class="ws-note">Money customers owed you before you started using the app (sales made offline). It is one entry: edit the amount any time, and record payments with Received. It counts in "Customers owe you".</p>'+
-    '<label for="codAmount">Amount they owed at the start</label><input id="codAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">'+
-    '<label for="codDate">Date (optional)</label><input id="codDate" type="date">'+
-    '<label for="codNote">Note (optional)</label><input id="codNote" type="text" maxlength="80" placeholder="e.g. offline sales before the app">'+
-    '<p class="ws-note pt-diff" id="codError"></p>'+
-    (cur?'<div class="ws-row cod-left"><span>Still to receive</span><b class="ws-pos">'+money(left)+'</b></div><div class="cod-recv"><input id="codRecvAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount received"><input id="codRecvDate" type="date"><button type="button" id="codRecvBtn">Received</button></div>'+log:'')+
-    '<div class="app-dialog-actions"><button type="button" class="secondary" id="codCancel">Close</button><button type="button" class="app-dialog-confirm" id="codSave">Save</button></div></div>';
-  const close=()=>{dialog.hidden=true;},err=t=>{$("codError").textContent=t;};
-  $("codAmount").value=cur?String(cur.amount):"";$("codDate").value=cur&&cur.date?cur.date:"";$("codNote").value=cur&&cur.note?cur.note:"";
-  if(cur)$("codRecvDate").value=localDateText();
-  $("codCancel").addEventListener("click",close);
-  dialog.onclick=e=>{if(e.target===dialog)close();};
-  dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
-  const commit=(next,msg)=>{if(!saveBusinessData(next))return;renderWholesalerAccount();setStatus(msg);openCustomerOldDuesDialog();};
-  $("codSave").addEventListener("click",async()=>{
-    const raw=$("codAmount").value.trim(),amount=raw===""?0:wholesalerMoney(raw);
-    if(!Number.isFinite(amount)||amount<0){err("Enter a valid amount.");return;}
-    const next=JSON.parse(JSON.stringify(businessData));
-    if(amount>0){
-      const received=cur?(cur.received||[]):[];
-      if(received.reduce((n,r)=>n+(Number(r.amount)||0),0)>amount+0.004){err("The amount is less than what you already received ("+money(got)+"). Delete a received entry first.");return;}
-      next.customerOpening={amount,date:$("codDate").value||"",note:$("codNote").value.trim(),received};
-      if(!saveBusinessData(next))return;close();renderWholesalerAccount();setStatus("Old dues saved.");return;
-    }
-    if(!cur){close();return;}
-    if(!await showAppConfirm("Remove the old dues entry and its received list? Customers owe you will go down by the amount still to receive."))return;
-    delete next.customerOpening;
-    if(!saveBusinessData(next))return;close();renderWholesalerAccount();setStatus("Old dues removed.");
-  });
-  if(cur){
-    $("codRecvBtn").addEventListener("click",()=>{
-      const amount=wholesalerMoney($("codRecvAmount").value);
-      if(!Number.isFinite(amount)||!(amount>0)){err("Enter the amount received.");return;}
-      if(amount>left+0.004){err("That is more than the "+money(left)+" still to receive.");return;}
-      const next=JSON.parse(JSON.stringify(businessData));
-      next.customerOpening.received=next.customerOpening.received||[];
-      next.customerOpening.received.push({id:makeRecordId(),date:$("codRecvDate").value||localDateText(),amount,createdAt:new Date().toISOString()});
-      commit(next,"Received "+money(amount)+" recorded.");
-    });
-    dialog.querySelectorAll("[data-cod-del]").forEach(b=>b.addEventListener("click",async()=>{
-      if(!await showAppConfirm("Delete this received entry? The amount will be added back to what is still to receive."))return;
-      const next=JSON.parse(JSON.stringify(businessData));
-      next.customerOpening.received=(next.customerOpening.received||[]).filter(r=>r.id!==b.dataset.codDel);
-      commit(next,"Received entry deleted.");
-    }));
-  }
-  dialog.hidden=false;
-}
 async function openWholesalerOpeningDialog(){
   let dialog=$("wholesalerOpeningDialog");
   if(!dialog){
@@ -3658,7 +3598,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.29-2";
+const APP_VERSION="2026.12.29-1";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -4013,16 +3953,11 @@ function normalizeBusinessData(data){
   copy.stockClears=Array.isArray(copy.stockClears)?copy.stockClears:[];
   if(copy.wholesalerPayments!==undefined)copy.wholesalerPayments=(Array.isArray(copy.wholesalerPayments)?copy.wholesalerPayments:[]).filter(p=>p&&Number(p.amount)>0).map(p=>{const row={id:String(p.id||makeRecordId()),date:String(p.date||""),amount:Number(p.amount),createdAt:String(p.createdAt||p.date||"")};if(p.mode)row.mode=String(p.mode);if(p.note)row.note=String(p.note);if(p.amounts&&typeof p.amounts==="object")row.amounts=p.amounts;return row;});
   if(copy.wholesalerOpening!==undefined&&!(copy.wholesalerOpening&&Number(copy.wholesalerOpening.amount)>0))delete copy.wholesalerOpening;
-  if(copy.customerOpening!==undefined){
-    const c=copy.customerOpening;
-    if(!(c&&Number(c.amount)>0))delete copy.customerOpening;
-    else copy.customerOpening={amount:Number(c.amount),date:String(c.date||""),note:String(c.note||""),received:(Array.isArray(c.received)?c.received:[]).filter(r=>r&&Number(r.amount)>0).map(r=>({id:String(r.id||makeRecordId()),date:String(r.date||""),amount:Number(r.amount),createdAt:String(r.createdAt||r.date||"")}))};
-  }
   copy.sales=(copy.sales||[]).map(s=>{const saleDate=s.saleDate||s.createdAt,total=Math.max(0,Number(s.total)||0),oldStatus=s.paymentStatus;let entries=Array.isArray(s.paymentEntries)?s.paymentEntries.map(p=>({date:String(p.date||saleDate),amount:Number(p.amount)||0})):[];if(!entries.length)entries=[{date:saleDate,amount:oldStatus==="paid"?total:0}];const paid=entries.reduce((sum,p)=>sum+p.amount,0),balance=total-paid;const paymentStatus=balance<0?"adjustment":balance===0?"paid":paid>0?"partial":(oldStatus==="unknown"||!oldStatus)?"unknown":"unpaid";const n={...s,saleType:s.saleType==="record"?"record":"actual",saleDate,paymentEntries:entries,paymentStatus};delete n.payments;delete n.refunds;return n;});
   return copy;
 }
 function validBusinessData(d){
-  if(!d||d.schemaVersion!==1||!d.inventory||typeof d.inventory!=="object"||Array.isArray(d.inventory)||!Array.isArray(d.stockIns)||!Array.isArray(d.sales)||(d.stockClears!==undefined&&!Array.isArray(d.stockClears))||(d.wholesalerPayments!==undefined&&!(Array.isArray(d.wholesalerPayments)&&d.wholesalerPayments.every(p=>p&&Number.isFinite(Number(p.amount))&&Number(p.amount)>0&&typeof p.date=="string")))||(d.wholesalerOpening!==undefined&&!(d.wholesalerOpening&&typeof d.wholesalerOpening==="object"&&!Array.isArray(d.wholesalerOpening)&&Number.isFinite(Number(d.wholesalerOpening.amount))&&Number(d.wholesalerOpening.amount)>=0))||(d.customerOpening!==undefined&&!(d.customerOpening&&typeof d.customerOpening==="object"&&!Array.isArray(d.customerOpening)&&Number.isFinite(Number(d.customerOpening.amount))&&Number(d.customerOpening.amount)>=0&&(d.customerOpening.received===undefined||Array.isArray(d.customerOpening.received))))||(d.wholesalerAck!==undefined&&!(d.wholesalerAck&&typeof d.wholesalerAck==="object"&&!Array.isArray(d.wholesalerAck))))return false;
+  if(!d||d.schemaVersion!==1||!d.inventory||typeof d.inventory!=="object"||Array.isArray(d.inventory)||!Array.isArray(d.stockIns)||!Array.isArray(d.sales)||(d.stockClears!==undefined&&!Array.isArray(d.stockClears))||(d.wholesalerPayments!==undefined&&!(Array.isArray(d.wholesalerPayments)&&d.wholesalerPayments.every(p=>p&&Number.isFinite(Number(p.amount))&&Number(p.amount)>0&&typeof p.date=="string")))||(d.wholesalerOpening!==undefined&&!(d.wholesalerOpening&&typeof d.wholesalerOpening==="object"&&!Array.isArray(d.wholesalerOpening)&&Number.isFinite(Number(d.wholesalerOpening.amount))&&Number(d.wholesalerOpening.amount)>=0))||(d.wholesalerAck!==undefined&&!(d.wholesalerAck&&typeof d.wholesalerAck==="object"&&!Array.isArray(d.wholesalerAck))))return false;
   const vp=p=>p&&typeof p.name==="string"&&Number.isFinite(Number(p.MRP))&&Number.isFinite(Number(p.DP))&&Number.isFinite(Number(p.pv));
   const vl=i=>i&&typeof i.key==="string"&&vp(i.product),vq=q=>Number.isFinite(Number(q))&&Number(q)>=0;
   if(!Object.values(d.inventory).every(i=>i&&vp(i.product)&&vq(i.quantity)))return false;
@@ -4880,12 +4815,6 @@ function buildTopSellers(sales,limit=10){
 // (paid units first, then free units); Clear Stock empties all lots. Payments settle the oldest unpaid Stock Amount first.
 // An opening balance (money owed from before the app was used) is the oldest entry of all.
 function wholesalerMoney(value){return Math.round((Number(value)||0)*100)/100;}
-function customerOldDuesRemaining(data){
-  const c=data&&data.customerOpening,amount=Number(c&&c.amount)||0;
-  if(!(amount>0))return 0;
-  const got=(Array.isArray(c.received)?c.received:[]).reduce((n,r)=>n+(Number(r&&r.amount)||0),0);
-  return Math.max(0,Math.round((amount-got)*100)/100);
-}
 function buildWholesalerAccount(data,todayText){
   const stockIns=(data&&data.stockIns)||[],sales=(data&&data.sales)||[],clears=(data&&data.stockClears)||[];
   const payments=((data&&data.wholesalerPayments)||[]).filter(p=>p&&Number(p.amount)>0);
@@ -4944,9 +4873,7 @@ function buildWholesalerAccount(data,todayText){
   const paidThisMonth=wholesalerMoney(payments.filter(p=>month&&String(p.date||"").slice(0,7)===month).reduce((sum,p)=>sum+Number(p.amount),0));
   const owed=wholesalerMoney(Math.max(0,stockAmountTotal-totalPaid));
   let customersOwe=0;try{customersOwe=wholesalerMoney(buildCustomerIndex(sales).reduce((sum,c)=>sum+Math.max(0,Number(c.due)||0),0));}catch(error){customersOwe=0;}
-  const oldDues=customerOldDuesRemaining(data),appCustomersOwe=customersOwe;
-  customersOwe=wholesalerMoney(customersOwe+oldDues);
-  return {entries,stockAmountTotal,totalPaid,owed,advance:pool,paidThisMonth,unmatchedFree,changes,customersOwe,appCustomersOwe,oldDues,net:wholesalerMoney(customersOwe-owed)};
+  return {entries,stockAmountTotal,totalPaid,owed,advance:pool,paidThisMonth,unmatchedFree,changes,customersOwe,net:wholesalerMoney(customersOwe-owed)};
 }
 function previewWholesalerPayment(model,amount){
   let left=wholesalerMoney(amount);const lines=[];
