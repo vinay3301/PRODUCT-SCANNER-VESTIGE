@@ -850,3 +850,9 @@ or live D1 state; verify those independently.
 - Stored as businessData.customerOpening {amount,date,note,received:[{id,date,amount,createdAt}]}. Never strip it. Remaining = amount - sum(received), floor 0 (customerOldDuesRemaining).
 - It only feeds the Wholesaler card (customersOwe/net via buildWholesalerAccount); the per-customer panel, Excel overview and statement PDF do not include it.
 - Validated in validBusinessData and sanitised in normalizeBusinessData (removed when amount is 0). The Worker stores unknown keys, so no Worker change is needed. APP_VERSION 2026.12.29-2.
+
+## Old customer paid -> deducts from wholesaler dues (replaces the separate Received log)
+- Tapping the owed amount opens openCustomerOldDuesDialog. "Deduct from wholesaler dues" saves a normal wholesaler payment with source:"oldCustomers"
+  (note "Collected from old customers"). customerOldDuesRemaining = customerOpening.amount - legacy received - payments with that source. So deleting/editing that payment
+  in Payments made automatically restores/adjusts the old dues. normalizeBusinessData must keep `source`. APP_VERSION 2026.12.29-3.
+- customerOpening.received only holds entries made with the earlier Received button (#104); they are still counted and can be deleted in the popup.

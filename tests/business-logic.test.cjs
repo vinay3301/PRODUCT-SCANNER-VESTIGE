@@ -1823,6 +1823,12 @@ test("Customers' old dues: remaining amount counts in Customers owe you and the 
   assert.equal(m.oldDues, 3800);
   assert.equal(m.customersOwe, none.customersOwe + 3800);
   assert.equal(m.net, none.net + 3800 - 0);
+  d.wholesalerPayments = [{ id: "w1", date: "2026-12-03", amount: 800, createdAt: "2026-12-03T10:00:00Z", source: "oldCustomers" }, { id: "w2", date: "2026-12-04", amount: 700, createdAt: "2026-12-04T10:00:00Z" }];
+  assert.equal(x.context.customerOldDuesRemaining(d), 3000, "only wholesaler payments marked from old customers reduce the old dues");
+  const m2 = x.context.buildWholesalerAccount(d, "2026-12-29");
+  assert.equal(m2.owed, none.owed - 1500 < 0 ? 0 : none.owed - 1500, "any payment reduces owed (floored at zero when nothing is due)");
+  assert.equal(m2.oldDues, 3000);
+  delete d.wholesalerPayments;
   d.customerOpening.received.push({ id: "r2", date: "2026-12-02", amount: 9999 });
   assert.equal(x.context.customerOldDuesRemaining(d), 0, "never negative");
   assert.equal(x.context.customerOldDuesRemaining({}), 0);
@@ -1835,6 +1841,10 @@ test("Customers' old dues: kept by normalise, dropped at zero, validated on impo
   const n = JSON.parse(JSON.stringify(x.context.normalizeBusinessData(d)));
   assert.equal(n.customerOpening.amount, 500);
   assert.equal(n.customerOpening.received.length, 1);
+  const wp = base(); wp.wholesalerPayments = [{ id: "a", date: "2026-12-01", amount: 5, source: "oldCustomers" }, { id: "b", date: "2026-12-01", amount: 6, source: "other" }];
+  const wn = JSON.parse(JSON.stringify(x.context.normalizeBusinessData(wp)));
+  assert.equal(wn.wholesalerPayments[0].source, "oldCustomers");
+  assert.equal(wn.wholesalerPayments[1].source, undefined);
   assert.ok(n.customerOpening.received[0].id);
   const z = base(); z.customerOpening = { amount: 0 };
   assert.equal(x.context.normalizeBusinessData(z).customerOpening, undefined);
@@ -1847,7 +1857,7 @@ test("Customers' old dues: kept by normalise, dropped at zero, validated on impo
 
 test("Customers' old dues UI hooks exist", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  for (const needle of ['id="customerOldDuesBtn"', "openCustomerOldDuesDialog", "customerOpening", "includes '+money(m.oldDues)"]) assert.ok(html.includes(needle), needle);
+  for (const needle of ["data-old-paid", "openCustomerOldDuesDialog", "customerOpening", "includes '+money(m.oldDues)", 'source:"oldCustomers"', "Did any old customer pay you?"]) assert.ok(html.includes(needle), needle);
 });
 
 (async () => {
