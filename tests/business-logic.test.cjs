@@ -1811,6 +1811,12 @@ test("Product trail UI: stock rows open the popup, no extra panel is added", () 
   assert.ok(!/id="productTrail(Panel|Section)"/.test(html));
 });
 
+test("Search auto-shows the top result in Product Details and keeps the list", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const needle of ["previewSearchProduct(top)", "SEARCH_AUTO_SELECT_DELAY_MS", "manual-search-showing", "top-pick", "clearTimeout(searchAutoSelectTimer)"]) assert.ok(html.includes(needle), needle);
+  assert.match(html, /function selectManualProduct\(product\) \{[\s\S]*?\$\("manualProductSearch"\)\.value = "";/, "tapping a result still selects it and clears the search");
+});
+
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {

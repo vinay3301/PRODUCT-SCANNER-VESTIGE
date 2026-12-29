@@ -575,6 +575,7 @@ main {
 .manual-search-stock.out-of-stock { color:#c63830; }
 :root[data-mode="dark"] .manual-search-stock.in-stock { color:#70d69b; }
 :root[data-mode="dark"] .manual-search-stock.out-of-stock { color:#ff8178; }
+.manual-search-showing{font-size:11px;font-weight:700;color:var(--green);margin-left:8px;white-space:nowrap}
 .manual-search-result.selected {
   border-color:var(--green);
   background:var(--pill-bg);
@@ -2302,6 +2303,7 @@ function renderManualProductSearch() {
 
   const query = input.value.trim();
   results.innerHTML = "";
+  clearTimeout(searchAutoSelectTimer);
 
   if (!query) {
     results.classList.add("hidden");
@@ -2340,12 +2342,12 @@ function renderManualProductSearch() {
     return;
   }
 
-  matches.forEach(product => {
+  matches.forEach((product, index) => {
     const option = document.createElement("button");
     option.type = "button";
-    option.className = "manual-search-result";
+    option.className = "manual-search-result" + (index === 0 ? " selected top-pick" : "");
     option.setAttribute("role", "option");
-    option.setAttribute("aria-selected", "false");
+    option.setAttribute("aria-selected", index === 0 ? "true" : "false");
 
     const content = document.createElement("span");
     content.className = "manual-search-result-content";
@@ -2361,10 +2363,17 @@ function renderManualProductSearch() {
     stock.textContent = stockStatus;
 
     content.appendChild(name);
+    if (index === 0) {
+      const tag = document.createElement("span");
+      tag.className = "manual-search-showing";
+      tag.textContent = "Showing";
+      content.appendChild(tag);
+    }
     content.appendChild(stock);
     option.appendChild(content);
 
     option.addEventListener("click", () => {
+      clearTimeout(searchAutoSelectTimer);
       selectManualProduct(product);
     });
     results.appendChild(option);
@@ -2372,6 +2381,20 @@ function renderManualProductSearch() {
 
   results.classList.remove("hidden");
   limitListTo(results, 5, "auto");
+  // Auto-show the top result in Product Details a moment after typing stops.
+  const top = matches[0];
+  searchAutoSelectTimer = setTimeout(() => {
+    if (input.value.trim() !== query) return;
+    previewSearchProduct(top);
+  }, SEARCH_AUTO_SELECT_DELAY_MS);
+}
+
+let searchAutoSelectTimer = 0;
+const SEARCH_AUTO_SELECT_DELAY_MS = 250;
+function previewSearchProduct(product) {
+  if (!product) return;
+  selectProduct({ product, score: 1 }, false, "manual");
+  $("selectionNote").textContent = "Showing the top search result: " + product.name + ". Tap another result to change.";
 }
 
 function selectManualProduct(product) {
@@ -3598,7 +3621,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.29-1";
+const APP_VERSION="2026.12.30-1";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){

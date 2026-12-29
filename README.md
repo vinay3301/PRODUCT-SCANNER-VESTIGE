@@ -461,6 +461,10 @@ A duplicate click listener had been attached to the theme button. One click coul
 - The popup warns when the records add up to a different number than the app shows, and when a product's stock was last changed with no sale or stock-in behind it (for example a deleted sale).
 - It only reads existing data and adds no new panel to the page.
 
+## Search shows the top result
+
+- While you type in the product search, the top result is shown in Product Details a quarter of a second after you stop typing, and it changes as the top result changes. The result list stays visible with the shown product highlighted ("Showing"), and Add to Cart works straight away. Tapping another result selects it as before.
+
 ## Important operating notes
 
 - A working internet connection is required to load the product catalogue and external OCR library.
