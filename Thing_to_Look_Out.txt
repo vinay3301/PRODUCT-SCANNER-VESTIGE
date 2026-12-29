@@ -845,3 +845,8 @@ or live D1 state; verify those independently.
 ## Wholesaler card wording
 - The Owed card reads: big owed number, Bought from wholesaler, - Paid so far, then "Your position" (customers owe +, you owe -, short/ahead line + note). The Excel "Wholesaler" sheet keeps
   its own labels (Total Stock Amount / Paid so far / Owed to wholesaler); tests pin those. APP_VERSION 2026.12.29-1.
+
+## Customers' old dues (customerOpening)
+- Stored as businessData.customerOpening {amount,date,note,received:[{id,date,amount,createdAt}]}. Never strip it. Remaining = amount - sum(received), floor 0 (customerOldDuesRemaining).
+- It only feeds the Wholesaler card (customersOwe/net via buildWholesalerAccount); the per-customer panel, Excel overview and statement PDF do not include it.
+- Validated in validBusinessData and sanitised in normalizeBusinessData (removed when amount is 0). The Worker stores unknown keys, so no Worker change is needed. APP_VERSION 2026.12.29-2.
