@@ -845,3 +845,7 @@ or live D1 state; verify those independently.
 ## Wholesaler card wording
 - The Owed card reads: big owed number, Bought from wholesaler, - Paid so far, then "Your position" (customers owe +, you owe -, short/ahead line + note). The Excel "Wholesaler" sheet keeps
   its own labels (Total Stock Amount / Paid so far / Owed to wholesaler); tests pin those. APP_VERSION 2026.12.29-1.
+
+## Search auto-shows the top result
+- renderManualProductSearch schedules previewSearchProduct(matches[0]) after SEARCH_AUTO_SELECT_DELAY_MS (250 ms); the timer is cleared on every render and when a result is tapped.
+  Because the first result is now acted on automatically, changes to findManualProductMatches ranking directly change what gets shown. APP_VERSION 2026.12.30-1.
