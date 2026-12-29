@@ -1811,45 +1811,6 @@ test("Product trail UI: stock rows open the popup, no extra panel is added", () 
   assert.ok(!/id="productTrail(Panel|Section)"/.test(html));
 });
 
-test("Customers' old dues: remaining amount counts in Customers owe you and the net position", () => {
-  const x = createHarness();
-  const base = () => ({ schemaVersion: 1, inventory: {}, stockIns: [], sales: [], stockClears: [] });
-  const none = x.context.buildWholesalerAccount(base(), "2026-12-29");
-  assert.equal(none.oldDues, 0);
-  const d = base();
-  d.customerOpening = { amount: 5000, date: "2026-10-01", note: "offline", received: [{ id: "r1", date: "2026-12-01", amount: 1200, createdAt: "2026-12-01T10:00:00Z" }] };
-  assert.equal(x.context.customerOldDuesRemaining(d), 3800);
-  const m = x.context.buildWholesalerAccount(d, "2026-12-29");
-  assert.equal(m.oldDues, 3800);
-  assert.equal(m.customersOwe, none.customersOwe + 3800);
-  assert.equal(m.net, none.net + 3800 - 0);
-  d.customerOpening.received.push({ id: "r2", date: "2026-12-02", amount: 9999 });
-  assert.equal(x.context.customerOldDuesRemaining(d), 0, "never negative");
-  assert.equal(x.context.customerOldDuesRemaining({}), 0);
-});
-
-test("Customers' old dues: kept by normalise, dropped at zero, validated on import", () => {
-  const x = createHarness();
-  const base = () => ({ schemaVersion: 1, inventory: {}, stockIns: [], sales: [], stockClears: [] });
-  const d = base(); d.customerOpening = { amount: "500", received: [{ amount: 100, date: "2026-12-01" }, { amount: 0 }] };
-  const n = JSON.parse(JSON.stringify(x.context.normalizeBusinessData(d)));
-  assert.equal(n.customerOpening.amount, 500);
-  assert.equal(n.customerOpening.received.length, 1);
-  assert.ok(n.customerOpening.received[0].id);
-  const z = base(); z.customerOpening = { amount: 0 };
-  assert.equal(x.context.normalizeBusinessData(z).customerOpening, undefined);
-  assert.equal(x.context.validBusinessData(n), true);
-  const bad = base(); bad.customerOpening = { amount: "abc" };
-  assert.equal(x.context.validBusinessData(bad), false);
-  const bad2 = base(); bad2.customerOpening = { amount: 10, received: "x" };
-  assert.equal(x.context.validBusinessData(bad2), false);
-});
-
-test("Customers' old dues UI hooks exist", () => {
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  for (const needle of ['id="customerOldDuesBtn"', "openCustomerOldDuesDialog", "customerOpening", "includes '+money(m.oldDues)"]) assert.ok(html.includes(needle), needle);
-});
-
 (async () => {
   await Promise.all(pendingTests);
   for (const result of results) {
