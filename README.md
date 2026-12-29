@@ -268,7 +268,7 @@ The temporary "Combine entries" tool was removed after it was used once for the 
 Sold and free units use up the oldest stock-in of that product first (paid units first, then free units). Clear Stock closes older stock. Payments are saved as `wholesalerPayments` in the business data; stock quantities, sales and customer payments are never changed. Everything else is calculated, so edited sales and stock-ins are picked up automatically. Payments are not yet in the Overview Excel export.
 
 **Wholesaler account extras**
-- **Net position:** Customers owe you, You owe wholesaler, and the Net (green when positive).
+- **Net position ("Your position"):** Customers owe you (+), You owe wholesaler (−), then "You are short by" / "You are ahead by" with a one-line explanation. The card shows Bought from wholesaler − Paid so far, so the owed amount is visibly the difference; "this month" appears only when it differs from the total paid.
 - **Opening balance:** what you owed before using the app; it is the oldest entry and is settled first.
 - **Free items breakdown:** tap "Free items given" on a stock-in to see product, units, DP and amount.
 - **Payments:** each has an optional "Paid by" (Cash/UPI/Bank) and note; Edit and Delete are on each payment row.
