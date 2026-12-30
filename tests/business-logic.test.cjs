@@ -1617,11 +1617,11 @@ test("Wholesaler pays only for sold stock: shelf stock is 'pay when sold'", () =
   assert.deepStrictEqual([none.dueNow, none.payLater], [0, 30000]);
   const over = x.context.buildWholesalerAccount(Object.assign({}, data, { wholesalerPayments: [{ id: "w", date: "2026-12-01", amount: 90000, createdAt: "2026-12-01T10:00:00Z" }] }), "2026-12-21");
   assert.equal(over.dueNow, 0);
-  assert.ok(html.includes("= You owe wholesaler now") && html.includes("On the shelf, pay when sold"));
+  assert.ok(html.includes("= You owe wholesaler now") && html.includes("not owed yet, pay when sold"));
 });
 
 test("Wholesaler card: calculation is rolled up under the red number, with divider lines and coloured amounts", () => {
-  for (const needle of ['<details class="ws-roll"><summary>', "Tap to see how this adds up", ".ws-sub{margin:10px 0 2px;padding-top:10px;border-top:1px solid var(--line)}", ".ws-row.c-g b", ".ws-row.c-r b", ".ws-row.c-b b"]) assert.ok(html.includes(needle), "missing " + needle);
+  for (const needle of ['<details class="ws-roll"><summary>', "Tap to see how this adds up", ".ws-part{background:var(--secondary-bg)", ".ws-row.c-g b", ".ws-row.c-r b", ".ws-row.c-b b"]) assert.ok(html.includes(needle), "missing " + needle);
   const note = html.indexOf('class="ws-note ws-net-note"'), end = html.indexOf("</details>'+", note), pay = html.indexOf('id="wholesalerPayBtn"', note);
   assert.ok(note > 0 && end > note && pay > end, "buttons must sit after the rolled-up section");
 });

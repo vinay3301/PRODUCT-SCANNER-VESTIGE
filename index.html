@@ -498,7 +498,9 @@ main {
 .pt-row.pt-edit span:first-child,.pt-row.pt-clear span:first-child{font-weight:600}
 .pt-row .stock-ba{color:var(--green)}.pt-row.pt-sale .stock-ba,.pt-row.pt-clear .stock-ba{color:#b3261e}
 .ws-row small{display:block;font-size:11px;font-weight:500;color:var(--subtle-text)}
-.ws-sub{margin:10px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
+.ws-part{background:var(--secondary-bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
+.ws-sub{margin:0 0 4px}
+.ws-roll .ws-row,.ws-roll .ws-row b,.ws-roll .ws-net,.ws-roll .ws-tie{font-weight:400}.ws-roll .ws-net{border-top:0;padding-top:4px;margin-top:0}.ws-roll .ws-heading{font-weight:800}
 .ws-roll>summary{list-style:none;cursor:pointer}.ws-roll>summary::-webkit-details-marker{display:none}.ws-roll .ws-tap{display:block;margin-top:4px;font-size:12px;font-weight:700;color:var(--green)}.ws-roll .ws-tap::after{content:' ▾'}.ws-roll[open] .ws-tap::after{content:' ▴'}
 .ws-row.c-g b{color:var(--green)}.ws-row.c-r b{color:var(--danger-text)}.ws-row.c-w b{color:#c26a1a}.ws-row.c-b b{color:#2f7fc1}
 .ws-net{border-top:1px solid var(--line);padding-top:8px;margin-top:4px;font-weight:800}
@@ -3487,33 +3489,29 @@ function renderWholesalerAccount(){
   const entryCount=m.entries.filter(e=>!e.isOpening).length;
   const okTie=Math.abs(P.gap)<0.5&&P.unmatchedSold===0;
   html+='<div class="ws-card ws-owed"><details class="ws-roll"><summary><small>Owed to wholesaler now</small><strong>'+money(m.dueNow)+'</strong><small class="ws-later">for stock already sold'+(m.payLater>0?' · '+money(m.payLater)+' more on the shelf, pay when sold':'')+'</small><span class="ws-tap">Tap to see how this adds up</span></summary>'+
-    '<div class="ws-heading ws-sub">Total intake stock value</div>'+
+    '<div class="ws-part"><div class="ws-heading ws-sub">Total intake stock value</div>'+
     (P.openingBalance>0?row("Opening balance",money(P.openingBalance),"","sold before using the app"):"")+
     '<details class="ws-free"><summary class="ws-row"><span>Stock entries ('+entryCount+') ›</span><span>'+money(P.entriesValue)+'</span></summary>'+entryList+'</details>'+
     row("Total intake",money(P.intake),"ws-net")+
-    '<div class="ws-heading ws-sub">Where the stock went (stock value)</div>'+
+    '</div><div class="ws-part"><div class="ws-heading ws-sub">Where the stock went (stock value)</div>'+
     (P.soldBeforeApp>0?row("Sold before using the app",money(P.soldBeforeApp)):"")+
     row("Sold since the app",money(P.soldValue))+
     (P.freeValue>0?row("Free items given",money(P.freeValue),"","not paid to the wholesaler"):"")+
     (P.clearedValue>0?row("Cleared stock",money(P.clearedValue),"","removed with Clear Stock"):"")+
-    row("On the shelf now",money(P.shelfValue))+
-    row("Total",money(P.accounted),"ws-net")+
+    row("On the shelf now",money(P.shelfValue),"",m.payLater>0?"not owed yet, pay when sold":"")+
     (okTie?'<p class="ws-note ws-tie ok">✓ Matches total intake</p>':'<p class="ws-note ws-tie bad">Does not match total intake by '+money(Math.abs(P.gap))+(P.unmatchedSold>0?'; '+P.unmatchedSold+' sold unit(s) have no stock-in':'')+'. Some stock records may be missing.</p>')+
-    '<div class="ws-heading ws-sub">Wholesaler</div>'+
+    '</div><div class="ws-part"><div class="ws-heading ws-sub">Wholesaler</div>'+
     row("Sold stock to pay for",money(P.openingBalance+P.soldValue),"","opening balance + sold since the app")+
     row("− Paid so far",money(m.totalPaid),"",(m.paidThisMonth>0&&Math.abs(m.paidThisMonth-m.totalPaid)>0.004?'this month '+money(m.paidThisMonth):""))+
     (m.advance>0?row("Advance paid",money(m.advance)):"")+
     row("= You owe wholesaler now",money(m.dueNow),"ws-net")+
-    (m.payLater>0?row("On the shelf, pay when sold",money(m.payLater),"","not owed yet"):"")+
-    '<div class="ws-heading ws-sub">Customers</div>'+
+    '</div><div class="ws-part"><div class="ws-heading ws-sub">Customers</div>'+
     row("Sales made since the app",money(P.salesTotal),"","at the price customers pay")+
     row("− Received",money(P.salesReceived))+
     row("= Customers owe you",money(m.customersOwe),"ws-net")+
-    '<div class="ws-heading ws-sub">Your position</div>'+
-    '<div class="ws-row"><span>Customers owe you</span><b class="ws-pos">+ '+money(m.customersOwe)+'</b></div>'+
-    '<div class="ws-row"><span>You owe wholesaler now</span><b class="ws-neg">− '+money(m.dueNow)+'</b></div>'+
+    '</div><div class="ws-part"><div class="ws-heading ws-sub">Your position</div>'+
     '<div class="ws-row ws-net"><span>'+(m.netNow<0?"You are short by":"You are ahead by")+'</span><b class="'+netClass+'">'+money(Math.abs(m.netNow))+'</b></div>'+
-    '<p class="ws-note ws-net-note">'+(m.netNow<0?"Even if every customer pays you, you would still be short by this amount.":"If every customer pays you, you would have this much left after paying the wholesaler.")+'</p></details>'+
+    '<p class="ws-note ws-net-note">'+(m.netNow<0?"Even if every customer pays you, you would still be short by this amount.":"If every customer pays you, you would have this much left after paying the wholesaler.")+'</p></div></details>'+
     '<button type="button" class="ws-pay-btn" id="wholesalerPayBtn">PAY WHOLESALER</button>'+
     '<div class="ws-two"><button type="button" class="secondary" id="wholesalerStatementBtn">Statement PDF</button><button type="button" class="secondary" id="wholesalerOpeningBtn">Opening balance</button></div></div>';
   if(m.unmatchedFree>0)html+='<p class="ws-note">'+m.unmatchedFree+' free unit(s) could not be matched to any stock-in, so no amount was deducted for them.</p>';
@@ -3646,7 +3644,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.30-4";
+const APP_VERSION="2026.12.30-5";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
