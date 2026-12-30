@@ -271,6 +271,8 @@ Sold and free units use up the oldest stock-in of that product first (paid units
 - **Total intake stock value** = Opening balance (stock sold before using the app, still owed to the wholesaler until you pay it) + all stock entries at DP.
 - **Where the stock went** splits that same total into Sold before the app, Sold since the app, Free items given, Cleared stock (only if Clear Stock was used) and On the shelf now. A green "Matches total intake" line confirms the parts add up; otherwise a red line shows the difference.
 - **Wholesaler (you pay only when stock is sold):** Opening balance + Sold since the app − Paid so far = You owe wholesaler now. Stock still on the shelf is shown as "On the shelf, pay when sold" and is left out of the big number, "Your position" and "You are short by". Free items are never charged. The statement PDF and Excel still show the total stock amount including shelf stock. **Customers:** Sales made since the app − Received = Customers owe you (only sales entered in the app; old customer dues are not included).
+- **Customers (DP basis):** sales since the app are counted at their **DP value only**, because the wholesaler is paid DP. A Record Sale's rounded-up mark-up is your own saving and is left out here. Money received on a sale covers its DP part first. Customers owe you = DP value − received, so it can be lower than the real balance in Sale History.
+- **Sale Statistics → Saved with Record Sales:** for the selected month, Record Sale value − DP value of the same items.
 - Stock values use DP while "Sales made" uses the customer price, so the two can differ slightly. Nothing is saved; it is all calculated.
 
 **Wholesaler account extras**
