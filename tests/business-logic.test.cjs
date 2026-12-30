@@ -1598,6 +1598,28 @@ test("Wholesaler breakdown adds up to total intake (opening + entries = sold bef
   assert.equal(P.salesTotal - P.salesReceived, 20000);
 });
 
+test("Wholesaler pays only for sold stock: shelf stock is 'pay when sold'", () => {
+  const x = createHarness();
+  const line = (quantity, freeQuantity = 0) => ({ key: "p1", product: { name: "P1", DP: 100, MRP: 150, pv: 1 }, quantity, freeQuantity });
+  const data = {
+    stockIns: [{ id: "A", createdAt: "2026-11-01T10:00:00Z", items: [line(300)] }, { id: "B", createdAt: "2026-11-02T10:00:00Z", items: [line(200)] }, { id: "C", createdAt: "2026-11-03T10:00:00Z", items: [line(300)] }],
+    stockClears: [],
+    sales: [{ id: "s", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", total: 60000, paymentEntries: [{ date: "2026-11-05", amount: 40000 }], items: [line(500)] }],
+    wholesalerOpening: { amount: 20000, date: "2026-10-01" },
+    wholesalerPayments: [{ id: "w1", date: "2026-12-01", amount: 30000, createdAt: "2026-12-01T10:00:00Z" }]
+  };
+  const m = x.context.buildWholesalerAccount(data, "2026-12-21");
+  assert.equal(m.dueNow, 40000); // opening 20,000 + sold 50,000 - paid 30,000
+  assert.equal(m.payLater, 30000); // shelf stock
+  assert.equal(m.owed, 70000); // total incl. shelf (statement label unchanged)
+  assert.equal(m.netNow, -20000); // customers owe 20,000, owed now 40,000
+  const none = x.context.buildWholesalerAccount({ stockIns: [data.stockIns[0]], sales: [], wholesalerPayments: [] }, "2026-12-21");
+  assert.deepStrictEqual([none.dueNow, none.payLater], [0, 30000]);
+  const over = x.context.buildWholesalerAccount(Object.assign({}, data, { wholesalerPayments: [{ id: "w", date: "2026-12-01", amount: 90000, createdAt: "2026-12-01T10:00:00Z" }] }), "2026-12-21");
+  assert.equal(over.dueNow, 0);
+  assert.ok(html.includes("= You owe wholesaler now") && html.includes("On the shelf, pay when sold"));
+});
+
 test("Wholesaler breakdown: free items, Clear Stock and sale-before-stock-in still balance", () => {
   const x = createHarness();
   const line = (quantity, freeQuantity = 0) => ({ key: "p1", product: { name: "P1", DP: 100, MRP: 150, pv: 1 }, quantity, freeQuantity });
@@ -1620,7 +1642,7 @@ test("Wholesaler breakdown: free items, Clear Stock and sale-before-stock-in sti
 });
 
 test("Wholesaler card renders the Layout A breakdown with a tie-out line", () => {
-  for (const needle of ["Total intake stock value", "Where the stock went (stock value)", "Sold since the app", "On the shelf now", "Matches total intake", "Does not match total intake", "= You still owe wholesaler", "= Customers owe you"]) assert.ok(html.includes(needle), "missing " + needle);
+  for (const needle of ["Total intake stock value", "Where the stock went (stock value)", "Sold since the app", "On the shelf now", "Matches total intake", "Does not match total intake", "= You owe wholesaler now", "= Customers owe you"]) assert.ok(html.includes(needle), "missing " + needle);
 });
 
 test("Wholesaler payments are validated, normalised and wired to the Stock tab", () => {

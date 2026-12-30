@@ -270,7 +270,7 @@ Sold and free units use up the oldest stock-in of that product first (paid units
 **Stock breakdown (inside the Wholesaler account)**
 - **Total intake stock value** = Opening balance (stock sold before using the app, still owed to the wholesaler until you pay it) + all stock entries at DP.
 - **Where the stock went** splits that same total into Sold before the app, Sold since the app, Free items given, Cleared stock (only if Clear Stock was used) and On the shelf now. A green "Matches total intake" line confirms the parts add up; otherwise a red line shows the difference.
-- **Wholesaler:** Stock amount (intake minus free items) − Paid so far = You still owe wholesaler. **Customers:** Sales made since the app − Received = Customers owe you (only sales entered in the app; old customer dues are not included).
+- **Wholesaler (you pay only when stock is sold):** Opening balance + Sold since the app − Paid so far = You owe wholesaler now. Stock still on the shelf is shown as "On the shelf, pay when sold" and is left out of the big number, "Your position" and "You are short by". Free items are never charged. The statement PDF and Excel still show the total stock amount including shelf stock. **Customers:** Sales made since the app − Received = Customers owe you (only sales entered in the app; old customer dues are not included).
 - Stock values use DP while "Sales made" uses the customer price, so the two can differ slightly. Nothing is saved; it is all calculated.
 
 **Wholesaler account extras**
