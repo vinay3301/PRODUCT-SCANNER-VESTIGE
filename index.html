@@ -501,6 +501,7 @@ main {
 .ws-sub{margin:4px 0 2px}
 .ws-net{border-top:1px solid var(--line);padding-top:8px;margin-top:4px;font-weight:800}
 .ws-net-note{margin:2px 0 8px}
+.ws-tie{font-weight:700;margin:2px 0 6px}.ws-tie.ok{color:var(--green)}.ws-tie.bad{color:#b3261e}
 .ws-divider{border-top:1px solid var(--line);margin:8px 0}
 .ws-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .ws-two button{min-height:42px;font-size:13px}
@@ -3479,11 +3480,32 @@ function renderWholesalerAccount(){
   const netClass=m.net>=0?"ws-pos":"ws-neg";
   let html='';
   if(m.changes.length)html+='<div class="ws-card ws-warn"><b>Stock Amount changed after you paid</b>'+m.changes.map(c=>'<p class="ws-note">'+escapeHtml((c.createdAt&&!Number.isNaN(new Date(c.createdAt).getTime())?formatCustomerDate(c.createdAt)+" ":"")+c.name)+': was '+money(c.was)+', now '+money(c.now)+'</p>').join("")+'<button type="button" class="secondary" id="wholesalerAckBtn">Got it</button></div>';
+  const P=m.parts,row=(label,val,cls,small)=>'<div class="ws-row'+(cls?' '+cls:'')+'"><span>'+label+(small?'<small>'+small+'</small>':'')+'</span><b>'+val+'</b></div>';
+  const entryList=m.entries.filter(e=>!e.isOpening).map(e=>'<div class="ws-free-line"><span>'+escapeHtml((e.createdAt&&!Number.isNaN(new Date(e.createdAt).getTime())?formatCustomerDate(e.createdAt)+" · ":"")+e.name)+'</span><span>'+money(e.stockValue)+'</span></div>').join("");
+  const entryCount=m.entries.filter(e=>!e.isOpening).length;
+  const okTie=Math.abs(P.gap)<0.5&&P.unmatchedSold===0;
   html+='<div class="ws-card ws-owed"><small>Owed to wholesaler now</small><strong>'+money(m.owed)+'</strong>'+
-    '<div class="ws-row"><span>Bought from wholesaler<small>all stock entries, free items already deducted</small></span><b>'+money(m.stockAmountTotal)+'</b></div>'+
-    '<div class="ws-row"><span>− Paid so far'+(m.paidThisMonth>0&&Math.abs(m.paidThisMonth-m.totalPaid)>0.004?'<small>this month '+money(m.paidThisMonth)+'</small>':'')+'</span><b>'+money(m.totalPaid)+'</b></div>'+
-    (m.advance>0?'<div class="ws-row"><span>Advance paid</span><b>'+money(m.advance)+'</b></div>':'')+
-    '<div class="ws-divider"></div>'+
+    '<div class="ws-heading ws-sub">Total intake stock value</div>'+
+    (P.openingBalance>0?row("Opening balance",money(P.openingBalance),"","sold before using the app"):"")+
+    '<details class="ws-free"><summary class="ws-row"><span>Stock entries ('+entryCount+') ›</span><span>'+money(P.entriesValue)+'</span></summary>'+entryList+'</details>'+
+    row("Total intake",money(P.intake),"ws-net")+
+    '<div class="ws-heading ws-sub">Where the stock went (stock value)</div>'+
+    (P.soldBeforeApp>0?row("Sold before using the app",money(P.soldBeforeApp)):"")+
+    row("Sold since the app",money(P.soldValue))+
+    (P.freeValue>0?row("Free items given",money(P.freeValue),"","not paid to the wholesaler"):"")+
+    (P.clearedValue>0?row("Cleared stock",money(P.clearedValue),"","removed with Clear Stock"):"")+
+    row("On the shelf now",money(P.shelfValue))+
+    row("Total",money(P.accounted),"ws-net")+
+    (okTie?'<p class="ws-note ws-tie ok">✓ Matches total intake</p>':'<p class="ws-note ws-tie bad">Does not match total intake by '+money(Math.abs(P.gap))+(P.unmatchedSold>0?'; '+P.unmatchedSold+' sold unit(s) have no stock-in':'')+'. Some stock records may be missing.</p>')+
+    '<div class="ws-heading ws-sub">Wholesaler</div>'+
+    row("Stock amount",money(m.stockAmountTotal),"","total intake minus free items")+
+    row("− Paid so far",money(m.totalPaid),"",(m.paidThisMonth>0&&Math.abs(m.paidThisMonth-m.totalPaid)>0.004?'this month '+money(m.paidThisMonth):""))+
+    (m.advance>0?row("Advance paid",money(m.advance)):"")+
+    row("= You still owe wholesaler",money(m.owed),"ws-net")+
+    '<div class="ws-heading ws-sub">Customers</div>'+
+    row("Sales made since the app",money(P.salesTotal),"","at the price customers pay")+
+    row("− Received",money(P.salesReceived))+
+    row("= Customers owe you",money(m.customersOwe),"ws-net")+
     '<div class="ws-heading ws-sub">Your position</div>'+
     '<div class="ws-row"><span>Customers owe you</span><b class="ws-pos">+ '+money(m.customersOwe)+'</b></div>'+
     '<div class="ws-row"><span>You owe wholesaler</span><b class="ws-neg">− '+money(m.owed)+'</b></div>'+
@@ -3621,7 +3643,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.30-1";
+const APP_VERSION="2026.12.30-2";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -4849,7 +4871,7 @@ function buildWholesalerAccount(data,todayText){
   sales.forEach((r,i)=>{if((r.saleType||"actual")==="actual"||r.stockDeducted===true)events.push({t:time(r.createdAt),order:1,i,type:"sale",rec:r});});
   clears.forEach((r,i)=>events.push({t:time(r&&r.createdAt),order:2,i,type:"clear"}));
   events.sort((a,b)=>a.t-b.t||a.order-b.order||a.i-b.i);
-  let lots={};const credit={},freeLines={};let unmatchedFree=0;
+  let lots={};const credit={},freeLines={};const pendingSold={};let unmatchedFree=0,unmatchedSold=0,soldValue=0,freeValueAll=0,clearedValue=0;
   const consume=(key,units,isFree)=>{
     let need=Math.max(0,Number(units)||0);
     for(const lot of (lots[key]||[])){
@@ -4857,6 +4879,7 @@ function buildWholesalerAccount(data,todayText){
       const take=Math.min(lot.left,need);
       if(take<=0)continue;
       lot.left-=take;need-=take;
+      if(isFree)freeValueAll+=take*lot.dp;else soldValue+=take*lot.dp;
       if(isFree){
         credit[lot.entryId]=(credit[lot.entryId]||0)+take*lot.dp;
         const lines=(freeLines[lot.entryId]=freeLines[lot.entryId]||{}),row=(lines[key]=lines[key]||{name:lot.name,dp:lot.dp,units:0});
@@ -4864,10 +4887,12 @@ function buildWholesalerAccount(data,todayText){
       }
     }
     if(need>0&&isFree)unmatchedFree+=need;
+    if(need>0&&!isFree){unmatchedSold+=need;pendingSold[key]=(pendingSold[key]||0)+need;}
   };
   for(const ev of events){
-    if(ev.type==="in"){for(const item of (ev.rec.items||[])){const q=Math.max(0,Number(item.quantity)||0);if(q>0)(lots[item.key]=lots[item.key]||[]).push({entryId:ev.rec.id,name:String(item.product&&item.product.name||item.key),dp:numericValue(item.product&&item.product.DP),left:q});}}
-    else if(ev.type==="clear")lots={};
+    if(ev.type==="in"){for(const item of (ev.rec.items||[])){
+      const q=Math.max(0,Number(item.quantity)||0);if(q>0)(lots[item.key]=lots[item.key]||[]).push({entryId:ev.rec.id,name:String(item.product&&item.product.name||item.key),dp:numericValue(item.product&&item.product.DP),left:q});if(pendingSold[item.key]>0&&q>0){const was=pendingSold[item.key];pendingSold[item.key]=0;unmatchedSold-=was;consume(item.key,was,false);}}}
+    else if(ev.type==="clear"){for(const k of Object.keys(lots))for(const lot of lots[k])clearedValue+=lot.left*lot.dp;lots={};}
     else{for(const item of (ev.rec.items||[])){consume(item.key,item.quantity,false);}for(const item of (ev.rec.items||[])){consume(item.key,item.freeQuantity,true);}}
   }
   const entries=[...stockIns].sort((a,b)=>time(a.createdAt)-time(b.createdAt)).map(r=>{
@@ -4896,7 +4921,14 @@ function buildWholesalerAccount(data,todayText){
   const paidThisMonth=wholesalerMoney(payments.filter(p=>month&&String(p.date||"").slice(0,7)===month).reduce((sum,p)=>sum+Number(p.amount),0));
   const owed=wholesalerMoney(Math.max(0,stockAmountTotal-totalPaid));
   let customersOwe=0;try{customersOwe=wholesalerMoney(buildCustomerIndex(sales).reduce((sum,c)=>sum+Math.max(0,Number(c.due)||0),0));}catch(error){customersOwe=0;}
-  return {entries,stockAmountTotal,totalPaid,owed,advance:pool,paidThisMonth,unmatchedFree,changes,customersOwe,net:wholesalerMoney(customersOwe-owed)};
+  let shelfValue=0;for(const k of Object.keys(lots))for(const lot of lots[k])shelfValue+=lot.left*lot.dp;
+  const openingBalance=opening?wholesalerMoney(opening.amount):0;
+  const entriesValue=wholesalerMoney(entries.filter(e=>!e.isOpening).reduce((n,e)=>n+e.stockValue,0));
+  const salesTotal=wholesalerMoney(sales.reduce((n,x)=>n+(Number(x&&x.total)||0),0));
+  const parts={openingBalance,entriesValue,intake:wholesalerMoney(openingBalance+entriesValue),soldBeforeApp:openingBalance,soldValue:wholesalerMoney(soldValue),freeValue:wholesalerMoney(freeValueAll),clearedValue:wholesalerMoney(clearedValue),shelfValue:wholesalerMoney(shelfValue),unmatchedSold,salesTotal,salesReceived:wholesalerMoney(Math.max(0,salesTotal-customersOwe))};
+  parts.accounted=wholesalerMoney(parts.soldBeforeApp+parts.soldValue+parts.freeValue+parts.clearedValue+parts.shelfValue);
+  parts.gap=wholesalerMoney(parts.intake-parts.accounted);
+  return {entries,stockAmountTotal,totalPaid,owed,advance:pool,paidThisMonth,unmatchedFree,changes,customersOwe,net:wholesalerMoney(customersOwe-owed),parts};
 }
 function previewWholesalerPayment(model,amount){
   let left=wholesalerMoney(amount);const lines=[];

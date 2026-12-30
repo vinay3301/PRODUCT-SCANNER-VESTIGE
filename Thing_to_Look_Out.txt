@@ -781,6 +781,13 @@ or live D1 state; verify those independently.
   stock-in are reported, not charged. Payments settle the oldest unpaid Stock Amount first; extra = advance.
 - Keep wholesalerPayments in validBusinessData/normalizeBusinessData so backup import and cloud sync keep it.
 
+## Wholesaler stock breakdown (user-approved Layout A)
+- buildWholesalerAccount returns parts {openingBalance, entriesValue, intake, soldBeforeApp, soldValue, freeValue, clearedValue,
+  shelfValue, unmatchedSold, salesTotal, salesReceived, accounted, gap}. intake = accounted when records are complete (gap 0).
+- Opening balance stays OWED until paid (no auto-settling). Customers-owe uses in-app sales only.
+- Paid units sold before their stock-in existed are settled against that later stock-in (pendingSold), so they do not show as a gap.
+- Do not rename statement/Excel labels: Total Stock Amount / Paid so far / Owed to wholesaler.
+
 ## Wholesaler account extras (user-approved)
 - New optional saved keys: wholesalerOpening {amount,date,note}, wholesalerAck {entryId:{amount,at}}, and extra fields on
   wholesalerPayments (mode, note, amounts snapshot of every entry's Stock Amount at payment time). All optional, so old data stays valid.
