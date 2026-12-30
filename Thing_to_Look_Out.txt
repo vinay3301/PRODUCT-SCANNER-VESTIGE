@@ -784,8 +784,10 @@ or live D1 state; verify those independently.
 ## Wholesaler stock breakdown (user-approved Layout A)
 - buildWholesalerAccount returns parts {openingBalance, entriesValue, intake, soldBeforeApp, soldValue, freeValue, clearedValue,
   shelfValue, unmatchedSold, salesTotal, salesReceived, accounted, gap}. intake = accounted when records are complete (gap 0).
+- UI: the calculation sits in <details class="ws-roll"> under the big red number; PAY/Statement/Opening buttons stay outside it.
 - DEAL: wholesaler is paid only for SOLD stock. dueNow = opening + soldValue - paid (capped by owed); payLater = shelf part. Big number,
   pay dialog and Your position use dueNow/netNow; m.owed (total incl. shelf) is kept for statement/Excel labels.
+- UI: the calculation sits in <details class="ws-roll"> under the big red number; PAY/Statement/Opening buttons stay outside it.
 - DEAL: wholesaler is paid only for SOLD stock. dueNow = opening + soldValue - paid (capped by owed); payLater = shelf part.
   Big number, pay dialog and Your position use dueNow/netNow; m.owed (total incl. shelf) is kept for statement/Excel labels.
 - Opening balance stays OWED until paid (no auto-settling). Customers-owe uses in-app sales only.

@@ -1620,6 +1620,12 @@ test("Wholesaler pays only for sold stock: shelf stock is 'pay when sold'", () =
   assert.ok(html.includes("= You owe wholesaler now") && html.includes("On the shelf, pay when sold"));
 });
 
+test("Wholesaler card: calculation is rolled up under the red number, with divider lines and coloured amounts", () => {
+  for (const needle of ['<details class="ws-roll"><summary>', "Tap to see how this adds up", ".ws-sub{margin:10px 0 2px;padding-top:10px;border-top:1px solid var(--line)}", ".ws-row.c-g b", ".ws-row.c-r b", ".ws-row.c-b b"]) assert.ok(html.includes(needle), "missing " + needle);
+  const note = html.indexOf('class="ws-note ws-net-note"'), end = html.indexOf("</details>'+", note), pay = html.indexOf('id="wholesalerPayBtn"', note);
+  assert.ok(note > 0 && end > note && pay > end, "buttons must sit after the rolled-up section");
+});
+
 test("Wholesaler breakdown: free items, Clear Stock and sale-before-stock-in still balance", () => {
   const x = createHarness();
   const line = (quantity, freeQuantity = 0) => ({ key: "p1", product: { name: "P1", DP: 100, MRP: 150, pv: 1 }, quantity, freeQuantity });
