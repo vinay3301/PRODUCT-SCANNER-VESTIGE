@@ -1581,7 +1581,7 @@ test("Wholesaler breakdown adds up to total intake (opening + entries = sold bef
   const data = {
     stockIns: [stock("A", "2026-11-01T10:00:00Z", 300), stock("B", "2026-11-02T10:00:00Z", 200), stock("C", "2026-11-03T10:00:00Z", 300)],
     stockClears: [],
-    sales: [{ id: "s", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", saleDate: "2026-11-05", customerName: "R", total: 60000, paymentEntries: [{ date: "2026-11-05", amount: 40000 }], items: [line(500)] }],
+    sales: [{ id: "s", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", saleDate: "2026-11-05", customerName: "R", total: 50000, paymentEntries: [{ date: "2026-11-05", amount: 30000 }], items: [line(500)] }],
     wholesalerOpening: { amount: 20000, date: "2026-10-01" },
     wholesalerPayments: [{ id: "w1", date: "2026-12-01", amount: 30000, createdAt: "2026-12-01T10:00:00Z" }]
   };
@@ -1604,7 +1604,7 @@ test("Wholesaler pays only for sold stock: shelf stock is 'pay when sold'", () =
   const data = {
     stockIns: [{ id: "A", createdAt: "2026-11-01T10:00:00Z", items: [line(300)] }, { id: "B", createdAt: "2026-11-02T10:00:00Z", items: [line(200)] }, { id: "C", createdAt: "2026-11-03T10:00:00Z", items: [line(300)] }],
     stockClears: [],
-    sales: [{ id: "s", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", total: 60000, paymentEntries: [{ date: "2026-11-05", amount: 40000 }], items: [line(500)] }],
+    sales: [{ id: "s", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", total: 50000, paymentEntries: [{ date: "2026-11-05", amount: 30000 }], items: [line(500)] }],
     wholesalerOpening: { amount: 20000, date: "2026-10-01" },
     wholesalerPayments: [{ id: "w1", date: "2026-12-01", amount: 30000, createdAt: "2026-12-01T10:00:00Z" }]
   };
@@ -1624,6 +1624,29 @@ test("Wholesaler card: calculation is rolled up under the red number, with divid
   for (const needle of ['<details class="ws-roll"><summary>', "Tap to see how this adds up", ".ws-part{background:var(--secondary-bg)", ".ws-row.c-g b", ".ws-row.c-r b", ".ws-row.c-b b"]) assert.ok(html.includes(needle), "missing " + needle);
   const note = html.indexOf('class="ws-note ws-net-note"'), end = html.indexOf("</details>'+", note), pay = html.indexOf('id="wholesalerPayBtn"', note);
   assert.ok(note > 0 && end > note && pay > end, "buttons must sit after the rolled-up section");
+});
+
+test("Record sales: wholesaler side counts DP value only; the mark-up is the dealer's saving", () => {
+  const x = createHarness();
+  const line = (quantity) => ({ key: "p1", product: { name: "P1", DP: 96, MRP: 150, pv: 1 }, quantity, freeQuantity: 0 });
+  const data = {
+    stockIns: [{ id: "A", createdAt: "2026-11-01T10:00:00Z", items: [line(10)] }],
+    stockClears: [],
+    sales: [
+      { id: "r", saleType: "record", stockDeducted: true, createdAt: "2026-11-02T10:00:00Z", customerName: "R", total: 200, paymentEntries: [{ date: "2026-11-02", amount: 150 }], items: [line(2)] },
+      { id: "a", saleType: "actual", createdAt: "2026-11-03T10:00:00Z", customerName: "S", total: 96, paymentEntries: [], items: [line(1)] }
+    ],
+    wholesalerPayments: []
+  };
+  const m = x.context.buildWholesalerAccount(data, "2026-12-21");
+  assert.equal(x.context.saleDpValue(data.sales[0]), 192);
+  assert.equal(x.context.saleRecordSaving(data.sales[0]), 8);
+  assert.equal(x.context.saleRecordSaving(data.sales[1]), 0);
+  assert.equal(m.parts.salesTotal, 288); // 192 + 96
+  assert.equal(m.parts.salesFullTotal, 296);
+  assert.equal(m.customersOwe, 138); // (192-150) + 96: received money covers the DP part first
+  assert.equal(m.customersOweFull, 146); // what customers really owe, including mark-up
+  assert.ok(html.includes("Saved with Record Sales") && html.includes("salesSavedValue"));
 });
 
 test("Wholesaler breakdown: free items, Clear Stock and sale-before-stock-in still balance", () => {
@@ -1679,8 +1702,8 @@ test("Wholesaler extras: opening balance, free breakdown, net position, statemen
   assert.equal(JSON.stringify(a.freeLines.map(l => [l.name, l.units, l.amount])), JSON.stringify([["Shampoo", 2, 200], ["Soap", 1, 20]]));
   assert.equal(m.stockAmountTotal, 1480);
   assert.equal(m.owed, 880);
-  assert.equal(m.customersOwe, 400);
-  assert.equal(m.net, 400 - 880);
+  assert.equal(m.customersOwe, 220); // DP value of the sale (320) minus the 100 received
+  assert.equal(m.net, 220 - 880);
   assert.equal(m.changes.length, 0, "legacy payments without a snapshot never warn");
   const st = x.context.buildWholesalerStatement(data, "2026-12-21");
   assert.equal(st.entries.length, 2);

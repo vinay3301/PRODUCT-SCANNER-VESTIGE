@@ -3506,7 +3506,7 @@ function renderWholesalerAccount(){
     (m.advance>0?row("Advance paid",money(m.advance)):"")+
     row("= You owe wholesaler now",money(m.dueNow),"ws-net")+
     '</div><div class="ws-part"><div class="ws-heading ws-sub">Customers</div>'+
-    row("Sales made since the app",money(P.salesTotal),"","at the price customers pay")+
+    row("Sales made since the app",money(P.salesTotal),"","DP value only, record mark-up not counted"+(P.salesFullTotal-P.salesTotal>0.004?" ("+money(P.salesFullTotal-P.salesTotal)+")":""))+
     row("− Received",money(P.salesReceived))+
     row("= Customers owe you",money(m.customersOwe),"ws-net")+
     '</div><div class="ws-part"><div class="ws-heading ws-sub">Your position</div>'+
@@ -3644,7 +3644,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.30-6";
+const APP_VERSION="2026.12.30-7";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -3963,7 +3963,7 @@ function setupSalesUI(){
   const historyToggle=document.createElement("button");historyToggle.type="button";historyToggle.id="saleHistoryToggleBtn";historyToggle.className="secondary sale-history-toggle-btn";historyToggle.textContent="SHOW SALE HISTORY";historyToggle.style.cssText="width:100%;min-height:42px;margin-top:9px";
   $("cartSection").appendChild(historyToggle);$("cartSection").insertAdjacentElement("afterend",section);
   const salesOverview=document.createElement("section");salesOverview.id="salesOverviewSection";salesOverview.className="business-panel hidden";
-  salesOverview.innerHTML='<h2>Sale Statistics</h2><div class="sales-overview"><div class="business-stat sales-today-stat"><label for="salesMonthSelect">Select Month</label><select id="salesMonthSelect" class="business-input"></select><small>Today\'s Sale</small><strong id="salesTodayValue">₹0.00</strong></div><div class="business-stat monthly-sales-stat"><small>Sale Value</small><strong id="salesMonthValue">₹0.00</strong><small>Money Collected</small><strong id="salesCollectedValue">₹0.00</strong><small>Balance Remaining</small><strong id="salesOutstandingValue">₹0.00</strong></div></div>';
+  salesOverview.innerHTML='<h2>Sale Statistics</h2><div class="sales-overview"><div class="business-stat sales-today-stat"><label for="salesMonthSelect">Select Month</label><select id="salesMonthSelect" class="business-input"></select><small>Today\'s Sale</small><strong id="salesTodayValue">₹0.00</strong></div><div class="business-stat monthly-sales-stat"><small>Sale Value</small><strong id="salesMonthValue">₹0.00</strong><small>Money Collected</small><strong id="salesCollectedValue">₹0.00</strong><small>Balance Remaining</small><strong id="salesOutstandingValue">₹0.00</strong><small>Saved with Record Sales</small><strong id="salesSavedValue">₹0.00</strong></div></div>';
   section.insertAdjacentElement("afterend",salesOverview);
   // Bind controls only after their dynamically-created section is attached to the document.
   $("shareSaleHistoryBtn").addEventListener("click",()=>openHistoryShareDialog("sale"));
@@ -4377,6 +4377,8 @@ function showSalePaymentDialog(onChoice,total){
   dialog.hidden=false;
 }
 function salePaymentEntries(sale){return Array.isArray(sale?.paymentEntries)?sale.paymentEntries:[];}
+function saleDpValue(sale){return Math.round((sale&&Array.isArray(sale.items)?sale.items:[]).reduce((n,i)=>n+(numericValue(i&&i.product&&i.product.DP))*(Number(i&&i.quantity)||0),0)*100)/100;}
+function saleRecordSaving(sale){return sale&&sale.saleType==='record'?Math.max(0,Math.round(((Number(sale.total)||0)-saleDpValue(sale))*100)/100):0;}
 function salePaidAmount(sale){return salePaymentEntries(sale).reduce((sum,p)=>sum+Math.max(0,Number(p.amount)||0),0);}
 function saleBalance(sale){return Number(sale?.total||0)-salePaidAmount(sale);}
 function salePaymentStatus(sale){const paid=salePaidAmount(sale),balance=saleBalance(sale);if(balance<0)return "adjustment";if(balance===0)return "paid";if(paid>0)return "partial";return sale?.paymentStatus==="unknown"?"unknown":"unpaid";}
@@ -4429,7 +4431,7 @@ function renderSalesHistory(){
   limitListToThreeHistoryCards(el);
   refreshCustomers();
 }
-function renderSelectedMonthlySales(){const month=$("salesMonthSelect")?.value||"",sales=(businessData.sales||[]).filter(s=>{const d=new Date(s.saleDate||s.createdAt);return !Number.isNaN(d.getTime())&&d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")===month;}),sold=sales.reduce((a,s)=>a+(Number(s.total)||0),0),collected=sales.reduce((a,s)=>a+salePaidAmount(s),0),outstanding=sales.reduce((a,s)=>a+saleBalance(s),0);$("salesMonthValue").textContent=formatCartMoney(sold);$("salesCollectedValue").textContent=formatCartMoney(collected);$("salesOutstandingValue").textContent=formatCartMoney(outstanding);}
+function renderSelectedMonthlySales(){const month=$("salesMonthSelect")?.value||"",sales=(businessData.sales||[]).filter(s=>{const d=new Date(s.saleDate||s.createdAt);return !Number.isNaN(d.getTime())&&d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")===month;}),sold=sales.reduce((a,s)=>a+(Number(s.total)||0),0),collected=sales.reduce((a,s)=>a+salePaidAmount(s),0),outstanding=sales.reduce((a,s)=>a+saleBalance(s),0),saved=sales.reduce((a,s)=>a+saleRecordSaving(s),0);$("salesSavedValue").textContent=formatCartMoney(saved);$("salesMonthValue").textContent=formatCartMoney(sold);$("salesCollectedValue").textContent=formatCartMoney(collected);$("salesOutstandingValue").textContent=formatCartMoney(outstanding);}
 function openOutstandingSalesDialog(){let dialog=$("outstandingSalesDialog");if(!dialog){dialog=document.createElement("div");dialog.id="outstandingSalesDialog";dialog.className="sale-payment-dialog";dialog.innerHTML='<div class="sale-payment-panel outstanding-sales-panel" role="dialog" aria-modal="true"><h3>Outstanding Sales</h3><p>Oldest outstanding sales first. Select a sale to track its payments.</p><div id="outstandingSalesRows" class="outstanding-sales-rows"></div><button type="button" class="secondary" data-outstanding-close>CLOSE</button></div>';document.body.appendChild(dialog);dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.closest("[data-outstanding-close]")){dialog.hidden=true;return;}const button=event.target.closest("[data-outstanding-sale]");if(button){dialog.hidden=true;openSalePaymentTracker(button.dataset.outstandingSale);}});}const rows=(businessData.sales||[]).filter(s=>saleBalance(s)>0).sort((a,b)=>new Date(a.saleDate||a.createdAt)-new Date(b.saleDate||b.createdAt));dialog.querySelector("#outstandingSalesRows").innerHTML=rows.length?rows.map(s=>'<button type="button" class="outstanding-sales-row" data-outstanding-sale="'+escapeHtml(s.id)+'"><strong>'+escapeHtml(s.customerName||"Sale")+'</strong><small>'+escapeHtml(new Date(s.saleDate||s.createdAt).toLocaleDateString("en-IN"))+' · '+formatCartMoney(saleBalance(s))+' outstanding</small></button>').join(""):'<p class="business-muted">No outstanding sales.</p>';dialog.hidden=false;}
 function openSalePaymentTracker(id){const sale=businessData.sales.find(s=>s.id===id);if(!sale)return;let dialog=$("salePaymentTrackerDialog");if(!dialog){dialog=document.createElement("div");dialog.id="salePaymentTrackerDialog";dialog.className="sale-payment-dialog";dialog.innerHTML='<div class="sale-payment-panel payment-tracker-panel" role="dialog" aria-modal="true"><h3>Track Amount</h3><div id="paymentTrackerMeta" class="payment-tracker-meta"></div><div class="payment-table-wrap"><table class="payment-table"><thead><tr><th>Date</th><th>Amount given</th><th>Balance</th></tr></thead><tbody id="paymentTrackerRows"></tbody></table></div><div class="sale-payment-options"><button type="button" class="primary" id="savePaymentTrackerBtn">SAVE CHANGES</button><button type="button" class="secondary" data-payment-tracker-close>CLOSE</button></div></div>';document.body.appendChild(dialog);dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.closest("[data-payment-tracker-close]"))dialog.hidden=true;});dialog.querySelector("#savePaymentTrackerBtn").addEventListener("click",()=>savePaymentTracker(dialog));}dialog.dataset.saleId=id;renderPaymentTrackerRows(dialog,sale);dialog.hidden=false;}
 function renderPaymentTrackerRows(dialog,sale){
@@ -4925,13 +4927,16 @@ function buildWholesalerAccount(data,todayText){
   let shelfValue=0;for(const k of Object.keys(lots))for(const lot of lots[k])shelfValue+=lot.left*lot.dp;
   const openingBalance=opening?wholesalerMoney(opening.amount):0;
   const entriesValue=wholesalerMoney(entries.filter(e=>!e.isOpening).reduce((n,e)=>n+e.stockValue,0));
-  const salesTotal=wholesalerMoney(sales.reduce((n,x)=>n+(Number(x&&x.total)||0),0));
-  const parts={openingBalance,entriesValue,intake:wholesalerMoney(openingBalance+entriesValue),soldBeforeApp:openingBalance,soldValue:wholesalerMoney(soldValue),freeValue:wholesalerMoney(freeValueAll),clearedValue:wholesalerMoney(clearedValue),shelfValue:wholesalerMoney(shelfValue),unmatchedSold,salesTotal,salesReceived:wholesalerMoney(Math.max(0,salesTotal-customersOwe))};
+  const salesFullTotal=wholesalerMoney(sales.reduce((n,x)=>n+(Number(x&&x.total)||0),0));
+  // The wholesaler is paid the DP value only; record-sale mark-up is the dealer's own saving.
+  let dpTotal=0,dpOwe=0;for(const x of sales){const dp=Math.min(saleDpValue(x),Math.max(0,Number(x&&x.total)||0)),paid=salePaidAmount(x);dpTotal+=dp;dpOwe+=Math.max(0,dp-paid);}
+  const salesTotal=wholesalerMoney(dpTotal),customersOweFull=customersOwe;customersOwe=wholesalerMoney(dpOwe);
+  const parts={openingBalance,entriesValue,intake:wholesalerMoney(openingBalance+entriesValue),soldBeforeApp:openingBalance,soldValue:wholesalerMoney(soldValue),freeValue:wholesalerMoney(freeValueAll),clearedValue:wholesalerMoney(clearedValue),shelfValue:wholesalerMoney(shelfValue),unmatchedSold,salesTotal,salesFullTotal,salesReceived:wholesalerMoney(Math.max(0,salesTotal-customersOwe))};
   parts.accounted=wholesalerMoney(parts.soldBeforeApp+parts.soldValue+parts.freeValue+parts.clearedValue+parts.shelfValue);
   parts.gap=wholesalerMoney(parts.intake-parts.accounted);
   const dueNow=wholesalerMoney(Math.min(owed,Math.max(0,openingBalance+parts.soldValue-totalPaid)));
   const payLater=wholesalerMoney(owed-dueNow);
-  return {entries,stockAmountTotal,totalPaid,owed,dueNow,payLater,netNow:wholesalerMoney(customersOwe-dueNow),advance:pool,paidThisMonth,unmatchedFree,changes,customersOwe,net:wholesalerMoney(customersOwe-owed),parts};
+  return {entries,stockAmountTotal,totalPaid,owed,dueNow,payLater,netNow:wholesalerMoney(customersOwe-dueNow),advance:pool,paidThisMonth,unmatchedFree,changes,customersOwe,customersOweFull,net:wholesalerMoney(customersOwe-owed),parts};
 }
 function previewWholesalerPayment(model,amount){
   let left=wholesalerMoney(amount);const lines=[];
