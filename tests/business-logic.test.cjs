@@ -1573,6 +1573,56 @@ test("Wholesaler account: Clear Stock closes older stock so later free units are
   assert.equal(m.unmatchedFree, 1);
 });
 
+test("Wholesaler breakdown adds up to total intake (opening + entries = sold before + sold + free + cleared + shelf)", () => {
+  const x = createHarness();
+  const line = (quantity, freeQuantity = 0) => ({ key: "p1", product: { name: "P1", DP: 100, MRP: 150, pv: 1 }, quantity, freeQuantity });
+  const stock = (id, at, q) => ({ id, name: id, createdAt: at, items: [line(q)] });
+  // His example: opening 20,000; entries 30,000 + 20,000 + 30,000; 500 units sold; 300 on the shelf; 30,000 paid
+  const data = {
+    stockIns: [stock("A", "2026-11-01T10:00:00Z", 300), stock("B", "2026-11-02T10:00:00Z", 200), stock("C", "2026-11-03T10:00:00Z", 300)],
+    stockClears: [],
+    sales: [{ id: "s", saleType: "actual", createdAt: "2026-11-05T10:00:00Z", saleDate: "2026-11-05", customerName: "R", total: 60000, paymentEntries: [{ date: "2026-11-05", amount: 40000 }], items: [line(500)] }],
+    wholesalerOpening: { amount: 20000, date: "2026-10-01" },
+    wholesalerPayments: [{ id: "w1", date: "2026-12-01", amount: 30000, createdAt: "2026-12-01T10:00:00Z" }]
+  };
+  const m = x.context.buildWholesalerAccount(data, "2026-12-21");
+  const P = JSON.parse(JSON.stringify(m.parts));
+  assert.equal(P.intake, 100000);
+  assert.equal(P.openingBalance, 20000);
+  assert.equal(P.entriesValue, 80000);
+  assert.equal(P.soldValue, 50000);
+  assert.equal(P.shelfValue, 30000);
+  assert.equal(P.gap, 0);
+  assert.equal(m.owed, 70000); // opening balance is still unpaid
+  assert.equal(m.customersOwe, 20000); // from sales entered in the app only
+  assert.equal(P.salesTotal - P.salesReceived, 20000);
+});
+
+test("Wholesaler breakdown: free items, Clear Stock and sale-before-stock-in still balance", () => {
+  const x = createHarness();
+  const line = (quantity, freeQuantity = 0) => ({ key: "p1", product: { name: "P1", DP: 100, MRP: 150, pv: 1 }, quantity, freeQuantity });
+  const data = {
+    stockIns: [{ id: "A", createdAt: "2026-11-01T10:00:00Z", items: [line(10)] }, { id: "B", createdAt: "2026-11-10T10:00:00Z", items: [line(4)] }],
+    stockClears: [{ createdAt: "2026-11-08T10:00:00Z" }],
+    sales: [
+      { id: "s1", saleType: "actual", createdAt: "2026-11-02T10:00:00Z", total: 300, items: [line(2, 1)] },
+      { id: "s2", saleType: "actual", createdAt: "2026-11-09T10:00:00Z", total: 100, items: [line(1)] }
+    ]
+  };
+  const P = JSON.parse(JSON.stringify(x.context.buildWholesalerAccount(data, "2026-12-21").parts));
+  assert.equal(P.soldValue, 300);
+  assert.equal(P.freeValue, 100);
+  assert.equal(P.clearedValue, 700);
+  assert.equal(P.unmatchedSold, 0);
+  assert.equal(P.shelfValue, 300); // entry B has 4 units; the one sold before B was created is settled against it
+  assert.equal(P.intake, 1400);
+  assert.equal(P.gap, 0);
+});
+
+test("Wholesaler card renders the Layout A breakdown with a tie-out line", () => {
+  for (const needle of ["Total intake stock value", "Where the stock went (stock value)", "Sold since the app", "On the shelf now", "Matches total intake", "Does not match total intake", "= You still owe wholesaler", "= Customers owe you"]) assert.ok(html.includes(needle), "missing " + needle);
+});
+
 test("Wholesaler payments are validated, normalised and wired to the Stock tab", () => {
   assert.ok(html.includes("d.wholesalerPayments!==undefined"));
   assert.ok(html.includes("copy.wholesalerPayments=") );

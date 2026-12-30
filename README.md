@@ -267,6 +267,12 @@ The temporary "Combine entries" tool was removed after it was used once for the 
 
 Sold and free units use up the oldest stock-in of that product first (paid units first, then free units). Clear Stock closes older stock. Payments are saved as `wholesalerPayments` in the business data; stock quantities, sales and customer payments are never changed. Everything else is calculated, so edited sales and stock-ins are picked up automatically. Payments are not yet in the Overview Excel export.
 
+**Stock breakdown (inside the Wholesaler account)**
+- **Total intake stock value** = Opening balance (stock sold before using the app, still owed to the wholesaler until you pay it) + all stock entries at DP.
+- **Where the stock went** splits that same total into Sold before the app, Sold since the app, Free items given, Cleared stock (only if Clear Stock was used) and On the shelf now. A green "Matches total intake" line confirms the parts add up; otherwise a red line shows the difference.
+- **Wholesaler:** Stock amount (intake minus free items) − Paid so far = You still owe wholesaler. **Customers:** Sales made since the app − Received = Customers owe you (only sales entered in the app; old customer dues are not included).
+- Stock values use DP while "Sales made" uses the customer price, so the two can differ slightly. Nothing is saved; it is all calculated.
+
 **Wholesaler account extras**
 - **Net position ("Your position"):** Customers owe you (+), You owe wholesaler (−), then "You are short by" / "You are ahead by" with a one-line explanation. The card shows Bought from wholesaler − Paid so far, so the owed amount is visibly the difference; "this month" appears only when it differs from the total paid.
 - **Opening balance:** what you owed before using the app; it is the oldest entry and is settled first.
