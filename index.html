@@ -500,7 +500,7 @@ main {
 .ws-row small{display:block;font-size:11px;font-weight:500;color:var(--subtle-text)}
 .ws-part{background:var(--secondary-bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
 .ws-sub{margin:0 0 4px}
-.ws-roll .ws-row,.ws-roll .ws-row b,.ws-roll .ws-net,.ws-roll .ws-tie{font-weight:400}.ws-roll .ws-net{border-top:0;padding-top:4px;margin-top:0}.ws-roll .ws-heading{font-weight:800}
+.ws-roll .ws-row,.ws-roll .ws-row b,.ws-roll .ws-net,.ws-roll .ws-tie{font-weight:800}.ws-roll .ws-row small,.ws-roll .ws-note{font-weight:400}.ws-roll .ws-free-line{font-weight:400}.ws-roll .ws-net{border-top:0;padding-top:4px;margin-top:0}.ws-roll .ws-heading{font-weight:800}
 .ws-roll>summary{list-style:none;cursor:pointer}.ws-roll>summary::-webkit-details-marker{display:none}.ws-roll .ws-tap{display:block;margin-top:4px;font-size:12px;font-weight:700;color:var(--green)}.ws-roll .ws-tap::after{content:' ▾'}.ws-roll[open] .ws-tap::after{content:' ▴'}
 .ws-row.c-g b{color:var(--green)}.ws-row.c-r b{color:var(--danger-text)}.ws-row.c-w b{color:#c26a1a}.ws-row.c-b b{color:#2f7fc1}
 .ws-net{border-top:1px solid var(--line);padding-top:8px;margin-top:4px;font-weight:800}
@@ -3644,7 +3644,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.30-5";
+const APP_VERSION="2026.12.30-6";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
