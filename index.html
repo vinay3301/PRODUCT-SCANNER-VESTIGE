@@ -501,7 +501,7 @@ main {
 .ws-sub{margin:4px 0 2px}
 .ws-net{border-top:1px solid var(--line);padding-top:8px;margin-top:4px;font-weight:800}
 .ws-net-note{margin:2px 0 8px}
-.ws-tie{font-weight:700;margin:2px 0 6px}.ws-tie.ok{color:var(--green)}.ws-tie.bad{color:#b3261e}
+.ws-later{display:block;opacity:.85;margin-top:2px}.ws-tie{font-weight:700;margin:2px 0 6px}.ws-tie.ok{color:var(--green)}.ws-tie.bad{color:#b3261e}
 .ws-divider{border-top:1px solid var(--line);margin:8px 0}
 .ws-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .ws-two button{min-height:42px;font-size:13px}
@@ -3477,14 +3477,14 @@ function renderWholesalerAccount(){
   };
   const unpaid=m.entries.filter(e=>e.status!=="paid"),settled=m.entries.filter(e=>e.status==="paid").reverse();
   const payments=[...(businessData.wholesalerPayments||[])].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.createdAt).localeCompare(String(a.createdAt)));
-  const netClass=m.net>=0?"ws-pos":"ws-neg";
+  const netClass=m.netNow>=0?"ws-pos":"ws-neg";
   let html='';
   if(m.changes.length)html+='<div class="ws-card ws-warn"><b>Stock Amount changed after you paid</b>'+m.changes.map(c=>'<p class="ws-note">'+escapeHtml((c.createdAt&&!Number.isNaN(new Date(c.createdAt).getTime())?formatCustomerDate(c.createdAt)+" ":"")+c.name)+': was '+money(c.was)+', now '+money(c.now)+'</p>').join("")+'<button type="button" class="secondary" id="wholesalerAckBtn">Got it</button></div>';
   const P=m.parts,row=(label,val,cls,small)=>'<div class="ws-row'+(cls?' '+cls:'')+'"><span>'+label+(small?'<small>'+small+'</small>':'')+'</span><b>'+val+'</b></div>';
   const entryList=m.entries.filter(e=>!e.isOpening).map(e=>'<div class="ws-free-line"><span>'+escapeHtml((e.createdAt&&!Number.isNaN(new Date(e.createdAt).getTime())?formatCustomerDate(e.createdAt)+" · ":"")+e.name)+'</span><span>'+money(e.stockValue)+'</span></div>').join("");
   const entryCount=m.entries.filter(e=>!e.isOpening).length;
   const okTie=Math.abs(P.gap)<0.5&&P.unmatchedSold===0;
-  html+='<div class="ws-card ws-owed"><small>Owed to wholesaler now</small><strong>'+money(m.owed)+'</strong>'+
+  html+='<div class="ws-card ws-owed"><small>Owed to wholesaler now</small><strong>'+money(m.dueNow)+'</strong><small class="ws-later">for stock already sold'+(m.payLater>0?' · '+money(m.payLater)+' more on the shelf, pay when sold':'')+'</small>'+
     '<div class="ws-heading ws-sub">Total intake stock value</div>'+
     (P.openingBalance>0?row("Opening balance",money(P.openingBalance),"","sold before using the app"):"")+
     '<details class="ws-free"><summary class="ws-row"><span>Stock entries ('+entryCount+') ›</span><span>'+money(P.entriesValue)+'</span></summary>'+entryList+'</details>'+
@@ -3498,19 +3498,20 @@ function renderWholesalerAccount(){
     row("Total",money(P.accounted),"ws-net")+
     (okTie?'<p class="ws-note ws-tie ok">✓ Matches total intake</p>':'<p class="ws-note ws-tie bad">Does not match total intake by '+money(Math.abs(P.gap))+(P.unmatchedSold>0?'; '+P.unmatchedSold+' sold unit(s) have no stock-in':'')+'. Some stock records may be missing.</p>')+
     '<div class="ws-heading ws-sub">Wholesaler</div>'+
-    row("Stock amount",money(m.stockAmountTotal),"","total intake minus free items")+
+    row("Sold stock to pay for",money(P.openingBalance+P.soldValue),"","opening balance + sold since the app")+
     row("− Paid so far",money(m.totalPaid),"",(m.paidThisMonth>0&&Math.abs(m.paidThisMonth-m.totalPaid)>0.004?'this month '+money(m.paidThisMonth):""))+
     (m.advance>0?row("Advance paid",money(m.advance)):"")+
-    row("= You still owe wholesaler",money(m.owed),"ws-net")+
+    row("= You owe wholesaler now",money(m.dueNow),"ws-net")+
+    (m.payLater>0?row("On the shelf, pay when sold",money(m.payLater),"","not owed yet"):"")+
     '<div class="ws-heading ws-sub">Customers</div>'+
     row("Sales made since the app",money(P.salesTotal),"","at the price customers pay")+
     row("− Received",money(P.salesReceived))+
     row("= Customers owe you",money(m.customersOwe),"ws-net")+
     '<div class="ws-heading ws-sub">Your position</div>'+
     '<div class="ws-row"><span>Customers owe you</span><b class="ws-pos">+ '+money(m.customersOwe)+'</b></div>'+
-    '<div class="ws-row"><span>You owe wholesaler</span><b class="ws-neg">− '+money(m.owed)+'</b></div>'+
-    '<div class="ws-row ws-net"><span>'+(m.net<0?"You are short by":"You are ahead by")+'</span><b class="'+netClass+'">'+money(Math.abs(m.net))+'</b></div>'+
-    '<p class="ws-note ws-net-note">'+(m.net<0?"Even if every customer pays you, you would still be short by this amount.":"If every customer pays you, you would have this much left after paying the wholesaler.")+'</p>'+
+    '<div class="ws-row"><span>You owe wholesaler now</span><b class="ws-neg">− '+money(m.dueNow)+'</b></div>'+
+    '<div class="ws-row ws-net"><span>'+(m.netNow<0?"You are short by":"You are ahead by")+'</span><b class="'+netClass+'">'+money(Math.abs(m.netNow))+'</b></div>'+
+    '<p class="ws-note ws-net-note">'+(m.netNow<0?"Even if every customer pays you, you would still be short by this amount.":"If every customer pays you, you would have this much left after paying the wholesaler.")+'</p>'+
     '<button type="button" class="ws-pay-btn" id="wholesalerPayBtn">PAY WHOLESALER</button>'+
     '<div class="ws-two"><button type="button" class="secondary" id="wholesalerStatementBtn">Statement PDF</button><button type="button" class="secondary" id="wholesalerOpeningBtn">Opening balance</button></div></div>';
   if(m.unmatchedFree>0)html+='<p class="ws-note">'+m.unmatchedFree+' free unit(s) could not be matched to any stock-in, so no amount was deducted for them.</p>';
@@ -3563,7 +3564,7 @@ function openWholesalerPayDialog(editId){
   $("wsPayTitle").textContent=editing?"Edit payment":"Pay wholesaler";
   $("wsPaySave").textContent=editing?"Save changes":"Save payment";
   const m=buildWholesalerAccount(editing?wholesalerDataWithout(editing.id):businessData,localDateText());
-  $("wsPayOwed").textContent="Owed now "+formatCartMoney(m.owed);
+  $("wsPayOwed").textContent="Owed now "+formatCartMoney(m.dueNow)+(m.payLater>0?" (+ "+formatCartMoney(m.payLater)+" on shelf, pay when sold)":"");
   $("wsPayAmount").value=editing?String(editing.amount):"";$("wsPayDate").value=editing?editing.date:localDateText();
   $("wsPayMode").value=editing&&editing.mode?editing.mode:"";$("wsPayNote").value=editing&&editing.note?editing.note:"";
   $("wsPayError").textContent="";
@@ -3643,7 +3644,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.30-2";
+const APP_VERSION="2026.12.30-3";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -4928,7 +4929,9 @@ function buildWholesalerAccount(data,todayText){
   const parts={openingBalance,entriesValue,intake:wholesalerMoney(openingBalance+entriesValue),soldBeforeApp:openingBalance,soldValue:wholesalerMoney(soldValue),freeValue:wholesalerMoney(freeValueAll),clearedValue:wholesalerMoney(clearedValue),shelfValue:wholesalerMoney(shelfValue),unmatchedSold,salesTotal,salesReceived:wholesalerMoney(Math.max(0,salesTotal-customersOwe))};
   parts.accounted=wholesalerMoney(parts.soldBeforeApp+parts.soldValue+parts.freeValue+parts.clearedValue+parts.shelfValue);
   parts.gap=wholesalerMoney(parts.intake-parts.accounted);
-  return {entries,stockAmountTotal,totalPaid,owed,advance:pool,paidThisMonth,unmatchedFree,changes,customersOwe,net:wholesalerMoney(customersOwe-owed),parts};
+  const dueNow=wholesalerMoney(Math.min(owed,Math.max(0,openingBalance+parts.soldValue-totalPaid)));
+  const payLater=wholesalerMoney(owed-dueNow);
+  return {entries,stockAmountTotal,totalPaid,owed,dueNow,payLater,netNow:wholesalerMoney(customersOwe-dueNow),advance:pool,paidThisMonth,unmatchedFree,changes,customersOwe,net:wholesalerMoney(customersOwe-owed),parts};
 }
 function previewWholesalerPayment(model,amount){
   let left=wholesalerMoney(amount);const lines=[];
