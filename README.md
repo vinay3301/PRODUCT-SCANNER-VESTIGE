@@ -273,7 +273,7 @@ Sold and free units use up the oldest stock-in of that product first (paid units
 - **Wholesaler (you pay only when stock is sold):** Opening balance + Sold since the app − Paid so far = You owe wholesaler now. Stock still on the shelf is shown as "On the shelf, pay when sold" and is left out of the big number, "Your position" and "You are short by". Free items are never charged. The statement PDF and Excel still show the total stock amount including shelf stock. **Customers:** Sales made since the app − Received = Customers owe you (only sales entered in the app; old customer dues are not included).
 - **Customers (DP basis):** sales since the app are counted at their **DP value only**, because the wholesaler is paid DP. A Record Sale's rounded-up mark-up is your own saving and is left out here. Money received on a sale covers its DP part first. Customers owe you = DP value − received, so it can be lower than the real balance in Sale History.
 - **Sale Statistics → Saved with Record Sales:** for the selected month, Record Sale value − DP value of the same items.
-- Stock values use DP while "Sales made" uses the customer price, so the two can differ slightly. Nothing is saved; it is all calculated.
+- Stock values use the DP recorded on each stock-in and "Sales made" uses the DP on each sale, so the two can differ slightly if a product's DP changed. Nothing is saved; it is all calculated.
 
 **Wholesaler account extras**
 - **Net position ("Your position"):** Customers owe you (+), You owe wholesaler (−), then "You are short by" / "You are ahead by" with a one-line explanation. The card shows Bought from wholesaler − Paid so far, so the owed amount is visibly the difference; "this month" appears only when it differs from the total paid.
