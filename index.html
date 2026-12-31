@@ -414,6 +414,8 @@ main {
   transition:transform .08s,box-shadow .08s}
 .sale-mode-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line),0 2px 4px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.4)}
 .sale-mode-btn.is-record{color:#fff;background:linear-gradient(180deg,var(--green) 0%,#0f5c36 100%)!important;border-color:#0b4a2b!important;text-shadow:0 1px 0 rgba(0,0,0,.3);box-shadow:0 3px 0 #0b4a2b,0 5px 9px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.35)}
+#manualProductResults .manual-search-result-content{display:grid;grid-template-columns:minmax(0,1fr) 58px 48px 70px;gap:6px;align-items:center}
+#manualProductResults .manual-search-dp,#manualProductResults .manual-search-showing,#manualProductResults .manual-search-stock{text-align:right;margin-left:0}
 .manual-search-dp{flex:none;font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
 .search-language-toggle {
   width:40px;
@@ -2366,12 +2368,10 @@ function renderManualProductSearch() {
     dpTag.className = "manual-search-dp";
     dpTag.textContent = "DP " + formatMoney(currentMode === "selling" && saleType === "record" ? getRecordSaleDP(product) : numericValue(product.DP));
     content.appendChild(dpTag);
-    if (index === 0) {
-      const tag = document.createElement("span");
-      tag.className = "manual-search-showing";
-      tag.textContent = "Showing";
-      content.appendChild(tag);
-    }
+    const tag = document.createElement("span");
+    tag.className = "manual-search-showing";
+    tag.textContent = index === 0 ? "Showing" : "";
+    content.appendChild(tag);
     content.appendChild(stock);
     option.appendChild(content);
 
@@ -3642,7 +3642,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.31-4";
+const APP_VERSION="2026.12.31-5";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
