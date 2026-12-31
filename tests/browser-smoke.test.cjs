@@ -74,12 +74,12 @@ const need = (cond, msg) => { if (!cond) throw new Error(msg); };
       need((await pg.evaluate(() => localStorage.getItem("productScannerBusinessData_v1"))) === before, "data changed");
     });
     await step("Mode button switches Actual and Record and search shows the matching DP", async () => {
-      await pg.waitForFunction(() => /ACTUAL|RECORD/.test(document.querySelector("#saleModeBtn").textContent));
+      await pg.waitForFunction(() => /Act\.|Rec\./.test(document.querySelector("#saleModeBtn").textContent));
       const before = (await pg.innerText("#saleModeBtn")).trim();
       await pg.click("#saleModeBtn");
       const after = (await pg.innerText("#saleModeBtn")).trim();
-      need(before !== after && /ACTUAL|RECORD/.test(after), "mode did not toggle: " + before + " -> " + after);
-      need((await pg.getAttribute("#actualSaleBtn", "aria-checked")) === String(after === "ACTUAL"), "cart toggle out of sync");
+      need(before !== after && /Act\.|Rec\./.test(after), "mode did not toggle: " + before + " -> " + after);
+      need((await pg.getAttribute("#actualSaleBtn", "aria-checked")) === String(after === "Act."), "cart toggle out of sync");
     });
     await pg.context().close();
 

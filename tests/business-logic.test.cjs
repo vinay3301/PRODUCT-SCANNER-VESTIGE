@@ -1421,6 +1421,7 @@ test("Sale mode button replaces Top 10; Telugu names stay display-only", () => {
   assert.ok(html.includes('id="saleModeBtn"') && !html.includes('id="topSellersBtn"') && !html.includes("showTopSellers"));
   assert.ok(html.includes('setSaleType(saleType==="record"?"actual":"record")') && html.includes("function updateSaleModeButton()"));
   assert.ok(html.includes('dpTag.textContent = "DP " + formatMoney(currentMode === "selling" && saleType === "record" ? getRecordSaleDP(product) : numericValue(product.DP))'));
+  assert.ok(html.includes('limitListTo(results, 3, "auto");\n  // Auto-show') && html.includes('>Act.</button>') && html.includes('rec?"Rec.":"Act."'));
   assert.ok(html.includes("font-size:13px;\n  overflow-wrap:anywhere;"));
   assert.ok(!html.includes('id="searchLanguageToggleBtn"'));
   assert.ok(!html.includes("psv-search-language"));
