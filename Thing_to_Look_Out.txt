@@ -864,3 +864,7 @@ or live D1 state; verify those independently.
 ## Search auto-shows the top result
 - renderManualProductSearch schedules previewSearchProduct(matches[0]) after SEARCH_AUTO_SELECT_DELAY_MS (250 ms); the timer is cleared on every render and when a result is tapped.
   Because the first result is now acted on automatically, changes to findManualProductMatches ranking directly change what gets shown. APP_VERSION 2026.12.30-1.
+
+## Sale mode button (replaced Top 10)
+- #saleModeBtn toggles saleType through setSaleType (same path as the cart Actual/Record toggle); updateSaleModeButton keeps its label in step.
+- Search results show DP by mode (record DP only in selling mode). The Top 10 popup and buildTopSellers were removed.

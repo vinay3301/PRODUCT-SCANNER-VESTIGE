@@ -284,11 +284,11 @@ Sold and free units use up the oldest stock-in of that product first (paid units
 - **Statement PDF:** summary, stock entries and payments (needs the PDF library to load, like other PDFs).
 - **Overview Excel:** new "Wholesaler" and "Wholesaler Payments" sheets.
 
-### Top 10 button (next to product search)
+### Sale-mode button (next to product search)
 
 | Button | What it does |
 |---|---|
-| **Round "Top 10" button** (replaces the old Telugu/English toggle) | Opens a popup listing the 10 best-selling products by paid units across all saved sales. Each row shows the English name, the Telugu name (when the dictionary has one), the record DP (as used for record sales) and units sold (plus free units). It is read-only and changes no data. Search results now always show English names; the Telugu dictionary is used only in this popup. |
+| **Round sale-mode button** (replaces the old Top 10 button) | A single round button beside the search box that shows **ACTUAL** or **RECORD**. Tap it to switch the sale mode; it stays in step with the Actual/Record toggle in the Sale Cart. Search results show each product's DP for the current mode (Record mode shows the rounded-up record DP), in a smaller font. |
 
 ### 10. Theme control
 

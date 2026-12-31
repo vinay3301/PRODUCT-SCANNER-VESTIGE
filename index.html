@@ -407,6 +407,9 @@ main {
   outline:2px solid var(--green);
   outline-offset:1px;
 }
+.sale-mode-btn{font-size:9px!important;letter-spacing:.2px;cursor:pointer}
+.sale-mode-btn.is-record{background:var(--pill-bg);color:var(--green);border-color:var(--green)}
+.manual-search-dp{flex:none;font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
 .search-language-toggle {
   width:40px;
   height:40px;
@@ -423,19 +426,6 @@ main {
   font-weight:800;
   line-height:1;
 }
-.top10-btn{display:grid;place-content:center;gap:0;line-height:1;font-size:11px;font-weight:800;letter-spacing:.2px}
-.top10-btn span{display:block}
-.top10-btn span+span{font-size:13px}
-.top10-dialog .app-dialog-panel{max-height:82vh;display:flex;flex-direction:column;gap:8px;width:min(94vw,460px)}
-.top10-dialog h3{margin:0}
-.top10-note{margin:0;color:var(--muted);font-size:13px}
-.top10-list{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:8px}
-.top10-item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:var(--text);font:inherit;cursor:pointer}
-.top10-item:focus-visible{outline:3px solid var(--green);outline-offset:2px}
-.top10-names strong{display:block;font-size:15px;color:var(--text)}
-.top10-names span{display:block;font-size:14px;font-weight:400;color:var(--text);margin-top:2px}
-.top10-figs{text-align:right;font-size:13px;color:var(--muted)}
-.top10-figs b{display:block;font-size:15px;color:var(--text)}
 .wholesaler-toggle{width:100%;min-height:42px;margin-top:9px}
 .wholesaler-toggle.active{background:var(--green);color:var(--primary-text)}
 .wholesaler-panel{margin-top:10px;display:grid;gap:10px;padding-bottom:72px}
@@ -547,15 +537,15 @@ main {
 }
 .manual-search-result {
   width:100%;
-  min-height:42px;
-  padding:9px 11px;
+  min-height:36px;
+  padding:7px 10px;
   text-align:left;
-  line-height:1.35;
+  line-height:1.3;
   background:var(--raised);
   color:var(--text);
   border:1px solid var(--line);
   border-radius:9px;
-  font-size:15px;
+  font-size:13px;
   overflow-wrap:anywhere;
 }
 .manual-search-result-content {
@@ -572,7 +562,7 @@ main {
 }
 .manual-search-stock {
   flex:none;
-  font-size:13px;
+  font-size:11px;
   font-weight:750;
   white-space:nowrap;
 }
@@ -1402,12 +1392,11 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
       >
       <button
         type="button"
-        id="topSellersBtn"
-        class="search-language-toggle top10-btn"
-        aria-label="Top 10 best-selling products"
-        title="Top 10 best-selling products"
-        aria-haspopup="dialog"
-      ><span>TOP</span><span>10</span></button>
+        id="saleModeBtn"
+        class="search-language-toggle sale-mode-btn"
+        aria-label="Sale mode: Actual. Tap to switch to Record."
+        title="Switch between Actual and Record sale"
+      >ACTUAL</button>
       <button
         type="button"
         id="showCameraScannerBtn"
@@ -1926,7 +1915,7 @@ async function initializeAppForIdentity(){
     syncBadge.addEventListener("click",openCloudSyncDiagnostic);
     syncBadge.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openCloudSyncDiagnostic();}});
   }
-  $("topSellersBtn").addEventListener("click",showTopSellers);
+  $("saleModeBtn").addEventListener("click",()=>setSaleType(saleType==="record"?"actual":"record"));
   $("checkDataBtn").addEventListener("click",openDataCheckDialog);
   document.addEventListener("click",event=>{const b=event.target.closest("[data-trail-key]");if(b)openProductTrailDialog(b.dataset.trailKey);});
   document.addEventListener("click",event=>{const b=event.target.closest("[data-edit-sale]");if(b){event.stopPropagation();openSaleEditDialog(b.dataset.editSale,Number(b.dataset.editIndex));}},true);
@@ -2368,6 +2357,10 @@ function renderManualProductSearch() {
     stock.textContent = stockStatus;
 
     content.appendChild(name);
+    const dpTag = document.createElement("span");
+    dpTag.className = "manual-search-dp";
+    dpTag.textContent = "DP " + formatMoney(currentMode === "selling" && saleType === "record" ? getRecordSaleDP(product) : numericValue(product.DP));
+    content.appendChild(dpTag);
     if (index === 0) {
       const tag = document.createElement("span");
       tag.className = "manual-search-showing";
@@ -3644,7 +3637,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.30-7";
+const APP_VERSION="2026.12.31-2";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -3750,46 +3743,6 @@ function openProductTrailDialog(key){
   dialog.onclick=e=>{if(e.target===dialog)close();};
   dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
   dialog.hidden=false;
-}
-function catalogueProductFor(row){
-  const key=normalizeText(row.name);
-  const found=(typeof products!=="undefined"&&Array.isArray(products))?products.find(p=>normalizeText(p.name)===key):null;
-  return found||row.product;
-}
-function showTopSellers(){
-  const rows=buildTopSellers(businessData&&businessData.sales,10);
-  let dialog=document.getElementById("topSellersDialog");
-  if(!dialog){dialog=document.createElement("div");dialog.id="topSellersDialog";dialog.className="app-dialog top10-dialog";dialog.hidden=true;document.body.appendChild(dialog);}
-  const panel=document.createElement("div");
-  panel.className="app-dialog-panel";panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-labelledby","topSellersTitle");
-  const title=document.createElement("h3");title.id="topSellersTitle";title.textContent="Top 10 best-selling products";panel.appendChild(title);
-  const note=document.createElement("p");note.className="top10-note";note.textContent=rows.length?"By units sold (paid) across all saved sales. DP is the record DP.":"No sales recorded yet.";panel.appendChild(note);
-  const list=document.createElement("ol");list.className="top10-list";
-  let closeTop=()=>{};
-  rows.forEach(r=>{
-    const li=document.createElement("li");
-    const row=document.createElement("button");row.type="button";row.className="top10-item";
-    row.setAttribute("aria-label","Select "+r.name);
-    const names=document.createElement("div");names.className="top10-names";
-    const en=document.createElement("strong");en.textContent=r.name;names.appendChild(en);
-    const te=getTeluguProductName(r.name);
-    if(te){const t=document.createElement("span");t.lang="te";t.textContent=te;names.appendChild(t);}
-    const figs=document.createElement("div");figs.className="top10-figs";
-    const dp=document.createElement("b");dp.textContent="DP ₹"+r.dp.toLocaleString("en-IN");figs.appendChild(dp);
-    figs.appendChild(document.createTextNode("Sold "+r.sold+(r.free?" + "+r.free+" free":"")));
-    row.append(names,figs);
-    row.addEventListener("click",()=>{closeTop();selectManualProduct(catalogueProductFor(r));});
-    li.appendChild(row);list.appendChild(li);
-  });
-  panel.appendChild(list);
-  const actions=document.createElement("div");actions.className="app-dialog-actions";
-  const close=document.createElement("button");close.type="button";close.className="app-dialog-confirm";close.textContent="Close";actions.appendChild(close);panel.appendChild(actions);
-  dialog.replaceChildren(panel);dialog.hidden=false;
-  const finish=()=>{dialog.hidden=true;dialog.onclick=null;dialog.onkeydown=null;};
-  closeTop=finish;
-  close.onclick=finish;dialog.onclick=e=>{if(e.target===dialog)finish();};
-  dialog.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();finish();}};
-  close.focus();
 }
 function showAppAlert(message,title){return showAppDialog(message,{confirm:false,title:title||"Notice"});}
 function showAppConfirm(message){return showAppDialog(message,{confirm:true});}
@@ -3963,7 +3916,7 @@ function setupSalesUI(){
   const historyToggle=document.createElement("button");historyToggle.type="button";historyToggle.id="saleHistoryToggleBtn";historyToggle.className="secondary sale-history-toggle-btn";historyToggle.textContent="SHOW SALE HISTORY";historyToggle.style.cssText="width:100%;min-height:42px;margin-top:9px";
   $("cartSection").appendChild(historyToggle);$("cartSection").insertAdjacentElement("afterend",section);
   const salesOverview=document.createElement("section");salesOverview.id="salesOverviewSection";salesOverview.className="business-panel hidden";
-  salesOverview.innerHTML='<h2>Sale Statistics</h2><div class="sales-overview"><div class="business-stat sales-today-stat"><label for="salesMonthSelect">Select Month</label><select id="salesMonthSelect" class="business-input"></select><small>Today\'s Sale</small><strong id="salesTodayValue">₹0.00</strong></div><div class="business-stat monthly-sales-stat"><small>Sale Value</small><strong id="salesMonthValue">₹0.00</strong><small>Money Collected</small><strong id="salesCollectedValue">₹0.00</strong><small>Balance Remaining</small><strong id="salesOutstandingValue">₹0.00</strong><small>Saved with Record Sales</small><strong id="salesSavedValue">₹0.00</strong></div></div>';
+  salesOverview.innerHTML='<h2>Sale Statistics</h2><div class="sales-overview"><div class="business-stat sales-today-stat"><label for="salesMonthSelect">Select Month</label><select id="salesMonthSelect" class="business-input"></select><small>Today\'s Sale</small><strong id="salesTodayValue">₹0.00</strong><small>Saved with Record Sales</small><strong id="salesSavedValue">₹0.00</strong></div><div class="business-stat monthly-sales-stat"><small>Sale Value</small><strong id="salesMonthValue">₹0.00</strong><small>Money Collected</small><strong id="salesCollectedValue">₹0.00</strong><small>Balance Remaining</small><strong id="salesOutstandingValue">₹0.00</strong></div></div>';
   section.insertAdjacentElement("afterend",salesOverview);
   // Bind controls only after their dynamically-created section is attached to the document.
   $("shareSaleHistoryBtn").addEventListener("click",()=>openHistoryShareDialog("sale"));
@@ -4269,7 +4222,14 @@ async function setSaleType(type){
   saleType=next;if(saleType==="record"&&(!editingSaleId||!$("saleDateInput").value))$("saleDateInput").value=formatLocalDateTimeInput(new Date());
   $("actualSaleBtn").classList.toggle("active",saleType==="actual");$("recordSaleBtn").classList.toggle("active",saleType==="record");
   $("actualSaleBtn").setAttribute("aria-checked",String(saleType==="actual"));$("recordSaleBtn").setAttribute("aria-checked",String(saleType==="record"));
-  $("saleDateField").classList.toggle("hidden",saleType!=="record");renderCart();
+  $("saleDateField").classList.toggle("hidden",saleType!=="record");updateSaleModeButton();renderCart();
+  if(typeof renderManualProductSearch==="function"&&$("manualProductSearch")&&$("manualProductSearch").value.trim()&&typeof products!=="undefined"&&products.length)renderManualProductSearch();
+  if(typeof renderSelectedProductDP==="function")renderSelectedProductDP();
+}
+function updateSaleModeButton(){
+  const b=$("saleModeBtn");if(!b)return;const rec=saleType==="record";
+  b.textContent=rec?"RECORD":"ACTUAL";b.classList.toggle("is-record",rec);
+  b.setAttribute("aria-label","Sale mode: "+(rec?"Record":"Actual")+". Tap to switch to "+(rec?"Actual":"Record")+".");
 }
 async function setBusinessMode(mode){
   const requested=mode==="selling"?"selling":"stocking";
@@ -4838,25 +4798,6 @@ function sortedByProductName(items){
 }
 // Top sellers: paid units sold per product across all saved sales (free units are shown separately, not counted).
 // DP is the record-sale DP of the product as saved on its most recent sale line. Read-only; changes no data.
-function buildTopSellers(sales,limit=10){
-  const map=new Map();
-  const ordered=[...(sales||[])].sort((a,b)=>new Date(a?.createdAt||a?.saleDate||0)-new Date(b?.createdAt||b?.saleDate||0));
-  for(const sale of ordered){
-    for(const item of (sale.items||[])){
-      const name=String(item?.product?.name||"").trim();
-      const key=normalizeText(name);
-      if(!key)continue;
-      const row=map.get(key)||{key,name,sold:0,free:0,dp:0,product:null};
-      row.sold+=Math.max(0,Number(item.quantity)||0);
-      row.free+=Math.max(0,Number(item.freeQuantity)||0);
-      row.name=name;
-      row.dp=getRecordSaleDP(item.product);
-      row.product=item.product;
-      map.set(key,row);
-    }
-  }
-  return [...map.values()].filter(r=>r.sold>0).sort((a,b)=>b.sold-a.sold||b.free-a.free||a.name.localeCompare(b.name,"en",{sensitivity:"base"})).slice(0,Math.max(0,limit));
-}
 // WHOLESALER ACCOUNT (read-only calculation; payments, an optional opening balance and "got it" notes are the only saved data).
 // Stock Value = DP value of a stock-in (reference only). Stock Amount = Stock Value minus the actual DP of free units
 // given from that stock-in; it is what the wholesaler is paid. Sold units use up the oldest stock-in of that product first
