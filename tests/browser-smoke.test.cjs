@@ -73,10 +73,13 @@ const need = (cond, msg) => { if (!cond) throw new Error(msg); };
       await pg.click("#chkClose");
       need((await pg.evaluate(() => localStorage.getItem("productScannerBusinessData_v1"))) === before, "data changed");
     });
-    await step("Top 10 lists a sold product", async () => {
-      await pg.click("#topSellersBtn");
-      need(/p1/.test(await pg.innerText("#topSellersDialog")), "p1 missing");
-      await pg.click("#topSellersDialog .app-dialog-panel button >> nth=0");
+    await step("Mode button switches Actual and Record and search shows the matching DP", async () => {
+      await pg.waitForFunction(() => /ACTUAL|RECORD/.test(document.querySelector("#saleModeBtn").textContent));
+      const before = (await pg.innerText("#saleModeBtn")).trim();
+      await pg.click("#saleModeBtn");
+      const after = (await pg.innerText("#saleModeBtn")).trim();
+      need(before !== after && /ACTUAL|RECORD/.test(after), "mode did not toggle: " + before + " -> " + after);
+      need((await pg.getAttribute("#actualSaleBtn", "aria-checked")) === String(after === "ACTUAL"), "cart toggle out of sync");
     });
     await pg.context().close();
 

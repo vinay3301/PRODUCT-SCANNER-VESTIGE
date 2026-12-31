@@ -1416,9 +1416,12 @@ test("PDF filename formats retain sale/customer and stock/reference conventions"
 });
 
 
-test("Top 10 button replaces the Telugu toggle; Telugu names stay display-only", () => {
+test("Sale mode button replaces Top 10; Telugu names stay display-only", () => {
   assert.ok(html.includes("grid-template-columns:minmax(0,4fr) 40px minmax(0,1fr)"));
-  assert.ok(html.includes('id="topSellersBtn"'));
+  assert.ok(html.includes('id="saleModeBtn"') && !html.includes('id="topSellersBtn"') && !html.includes("showTopSellers"));
+  assert.ok(html.includes('setSaleType(saleType==="record"?"actual":"record")') && html.includes("function updateSaleModeButton()"));
+  assert.ok(html.includes('dpTag.textContent = "DP " + formatMoney(currentMode === "selling" && saleType === "record" ? getRecordSaleDP(product) : numericValue(product.DP))'));
+  assert.ok(html.includes("font-size:13px;\n  overflow-wrap:anywhere;"));
   assert.ok(!html.includes('id="searchLanguageToggleBtn"'));
   assert.ok(!html.includes("psv-search-language"));
   assert.ok(html.includes("name.textContent = getManualProductDisplayName(product)"));
@@ -1431,29 +1434,6 @@ test("Top 10 button replaces the Telugu toggle; Telugu names stay display-only",
   assert.ok(teluguNames.includes('"vestige kido shake": "వెస్టిజ్ కిడో షేక్"'));
   assert.equal((teluguNames.match(/^  "/gm) || []).length, 192);
 });
-
-test("Top 10 sellers rank by paid units, show record DP, and change nothing", () => {
-  const x = createHarness();
-  const line = (name, dp, quantity, freeQuantity = 0) => ({ key: name.toLowerCase(), product: { name, DP: dp, MRP: dp + 50, pv: 1 }, quantity, freeQuantity });
-  const sales = [
-    { id: "1", createdAt: "2026-12-01T10:00:00Z", items: [line("Alpha", 101, 3), line("Beta", 200, 5, 2)] },
-    { id: "2", createdAt: "2026-12-02T10:00:00Z", items: [line("alpha", 103, 4), line("Gamma", 50, 1), line("Assure Hair Shampoo 200ML", 166, 2)] }
-  ];
-  for (let i = 0; i < 12; i++) sales.push({ id: "x" + i, createdAt: "2026-12-03T10:00:00Z", items: [line("Filler " + i, 10, 1)] });
-  const before = JSON.stringify(sales);
-  const top = x.context.buildTopSellers(sales, 10);
-  assert.equal(top.length, 10);
-  assert.deepStrictEqual([top[0].name, top[0].sold, top[0].dp], ["alpha", 7, 110]);
-  assert.deepStrictEqual([top[1].name, top[1].sold, top[1].free], ["Beta", 5, 2]);
-  assert.equal(top[2].name, "Assure Hair Shampoo 200ML");
-  assert.equal(top[2].dp, 200);
-  assert.equal(x.context.buildTopSellers([], 10).length, 0);
-  assert.equal(JSON.stringify(sales), before);
-  assert.ok(html.includes("function showTopSellers()") && html.includes("getTeluguProductName(r.name)"));
-  assert.ok(html.includes("selectManualProduct(catalogueProductFor(r))"));
-  assert.ok(!html.includes("top10-rank"));
-});
-
 
 test("Numeric manual search matches DP or MRP within plus or minus ten, nearest first", () => {
   const start = html.indexOf("function findManualProductMatches(query)");
