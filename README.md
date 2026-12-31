@@ -284,7 +284,7 @@ Sold and free units use up the oldest stock-in of that product first (paid units
 - **Statement PDF:** summary, stock entries and payments (needs the PDF library to load, like other PDFs).
 - **Overview Excel:** new "Wholesaler" and "Wholesaler Payments" sheets.
 
-### Top 10 button (next to product search)
+### Sale-mode button (next to product search)
 
 | Button | What it does |
 |---|---|
