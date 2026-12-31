@@ -288,7 +288,7 @@ Sold and free units use up the oldest stock-in of that product first (paid units
 
 | Button | What it does |
 |---|---|
-| **Round sale-mode button** (replaces the old Top 10 button) | A single round button beside the search box that shows **ACTUAL** or **RECORD**. Tap it to switch the sale mode; it stays in step with the Actual/Record toggle in the Sale Cart. Search results show each product's DP for the current mode (Record mode shows the rounded-up record DP), in a smaller font. |
+| **Round sale-mode button** (replaces the old Top 10 button) | A single round button beside the search box that shows **Act.** or **Rec.**. Tap it to switch the sale mode; it stays in step with the Actual/Record toggle in the Sale Cart. Search results show each product's DP for the current mode (Record mode shows the rounded-up record DP), in a smaller font. Only the first 3 results are visible; scroll for the rest. The right-most tag is In-stock/Out-of-stock; next to it the top result says "Showing" and the others show their DP. |
 
 ### 10. Theme control
 

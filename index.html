@@ -407,7 +407,7 @@ main {
   outline:2px solid var(--green);
   outline-offset:1px;
 }
-.sale-mode-btn{font-size:9px!important;letter-spacing:.2px;cursor:pointer}
+.sale-mode-btn{font-size:12px!important;font-weight:800;cursor:pointer}
 .sale-mode-btn.is-record{background:var(--pill-bg);color:var(--green);border-color:var(--green)}
 .manual-search-dp{flex:none;font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
 .search-language-toggle {
@@ -1396,7 +1396,7 @@ body:not(.app-active)>header,body:not(.app-active)>main{display:none}
         class="search-language-toggle sale-mode-btn"
         aria-label="Sale mode: Actual. Tap to switch to Record."
         title="Switch between Actual and Record sale"
-      >ACTUAL</button>
+      >Act.</button>
       <button
         type="button"
         id="showCameraScannerBtn"
@@ -2357,15 +2357,16 @@ function renderManualProductSearch() {
     stock.textContent = stockStatus;
 
     content.appendChild(name);
-    const dpTag = document.createElement("span");
-    dpTag.className = "manual-search-dp";
-    dpTag.textContent = "DP " + formatMoney(currentMode === "selling" && saleType === "record" ? getRecordSaleDP(product) : numericValue(product.DP));
-    content.appendChild(dpTag);
     if (index === 0) {
       const tag = document.createElement("span");
       tag.className = "manual-search-showing";
       tag.textContent = "Showing";
       content.appendChild(tag);
+    } else {
+      const dpTag = document.createElement("span");
+      dpTag.className = "manual-search-dp";
+      dpTag.textContent = "DP " + formatMoney(currentMode === "selling" && saleType === "record" ? getRecordSaleDP(product) : numericValue(product.DP));
+      content.appendChild(dpTag);
     }
     content.appendChild(stock);
     option.appendChild(content);
@@ -2378,7 +2379,7 @@ function renderManualProductSearch() {
   });
 
   results.classList.remove("hidden");
-  limitListTo(results, 5, "auto");
+  limitListTo(results, 3, "auto");
   // Auto-show the top result in Product Details a moment after typing stops.
   const top = matches[0];
   searchAutoSelectTimer = setTimeout(() => {
@@ -3637,7 +3638,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.31-2";
+const APP_VERSION="2026.12.31-3";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -4228,7 +4229,7 @@ async function setSaleType(type){
 }
 function updateSaleModeButton(){
   const b=$("saleModeBtn");if(!b)return;const rec=saleType==="record";
-  b.textContent=rec?"RECORD":"ACTUAL";b.classList.toggle("is-record",rec);
+  b.textContent=rec?"Rec.":"Act.";b.classList.toggle("is-record",rec);
   b.setAttribute("aria-label","Sale mode: "+(rec?"Record":"Actual")+". Tap to switch to "+(rec?"Actual":"Record")+".");
 }
 async function setBusinessMode(mode){
