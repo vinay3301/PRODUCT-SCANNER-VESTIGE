@@ -3644,7 +3644,7 @@ async function shareWholesalerStatement(){
     st.payments.forEach(p=>{ensure(8);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(dateText(p.date),10,y);doc.text(money(p.amount),60,y,{align:"right"});doc.text(wholesalerModeLabel(p.mode),66,y);doc.text(String(p.note).slice(0,70),92,y);y+=5.5;});}
   await pdfShareOrDownload(doc,"WHOLESALER_STATEMENT_"+pdfDateStamp()+".PDF","Wholesaler Statement","Wholesaler account statement.");
 }
-const APP_VERSION="2026.12.30-7";
+const APP_VERSION="2026.12.31-1";
 const EXTERNAL_LIBS={pdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"};
 const externalLibLoads={};
 function loadExternalLib(name){
@@ -3963,7 +3963,7 @@ function setupSalesUI(){
   const historyToggle=document.createElement("button");historyToggle.type="button";historyToggle.id="saleHistoryToggleBtn";historyToggle.className="secondary sale-history-toggle-btn";historyToggle.textContent="SHOW SALE HISTORY";historyToggle.style.cssText="width:100%;min-height:42px;margin-top:9px";
   $("cartSection").appendChild(historyToggle);$("cartSection").insertAdjacentElement("afterend",section);
   const salesOverview=document.createElement("section");salesOverview.id="salesOverviewSection";salesOverview.className="business-panel hidden";
-  salesOverview.innerHTML='<h2>Sale Statistics</h2><div class="sales-overview"><div class="business-stat sales-today-stat"><label for="salesMonthSelect">Select Month</label><select id="salesMonthSelect" class="business-input"></select><small>Today\'s Sale</small><strong id="salesTodayValue">₹0.00</strong></div><div class="business-stat monthly-sales-stat"><small>Sale Value</small><strong id="salesMonthValue">₹0.00</strong><small>Money Collected</small><strong id="salesCollectedValue">₹0.00</strong><small>Balance Remaining</small><strong id="salesOutstandingValue">₹0.00</strong><small>Saved with Record Sales</small><strong id="salesSavedValue">₹0.00</strong></div></div>';
+  salesOverview.innerHTML='<h2>Sale Statistics</h2><div class="sales-overview"><div class="business-stat sales-today-stat"><label for="salesMonthSelect">Select Month</label><select id="salesMonthSelect" class="business-input"></select><small>Today\'s Sale</small><strong id="salesTodayValue">₹0.00</strong><small>Saved with Record Sales</small><strong id="salesSavedValue">₹0.00</strong></div><div class="business-stat monthly-sales-stat"><small>Sale Value</small><strong id="salesMonthValue">₹0.00</strong><small>Money Collected</small><strong id="salesCollectedValue">₹0.00</strong><small>Balance Remaining</small><strong id="salesOutstandingValue">₹0.00</strong></div></div>';
   section.insertAdjacentElement("afterend",salesOverview);
   // Bind controls only after their dynamically-created section is attached to the document.
   $("shareSaleHistoryBtn").addEventListener("click",()=>openHistoryShareDialog("sale"));
